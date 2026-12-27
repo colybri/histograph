@@ -10,7 +10,7 @@ Comprobado el 27 de diciembre de 2026. La elección se justifica en el [ADR 0009
 | [Mapterhorn](https://source.coop/mapterhorn/mapterhorn) | Relieve, con las alturas redondeadas | Suma de fuentes abiertas, [ya revisadas](../trials/relief.md) | Adoptada. Falta confirmar el permiso para los datos de Japón |
 | [Natural Earth](https://www.naturalearthdata.com/) | Mares, ríos y lagos, sin los embalses modernos | Dominio público | Adoptada |
 | [Pleiades](https://zenodo.org/records/14828116) | Lugares y topónimos antiguos | CC BY 3.0 | Adoptada para la fase 1 |
-| [Wikidata](https://www.wikidata.org/) | Identificadores, nombres y, más adelante, batallas y personas | CC0 | Adoptada |
+| [Wikidata](https://www.wikidata.org/) | Nombres en español y, más adelante, batallas y personas | CC0 | Adoptada |
 | [OpenHistoricalMap](https://wiki.openstreetmap.org/wiki/OpenHistoricalMap/License) | Fronteras de detalle | CC0, con excepciones etiquetadas y costas derivadas de OSM | Complemento, caso a caso |
 | [historical-basemaps](https://github.com/aourednik/historical-basemaps) | Culturas desde 123 000 a. C. | GPL-3.0 | Solo consulta |
 
@@ -47,6 +47,15 @@ Entidades presentes en cada año:
 - **Una sola versión.** Los autores avisan de que recoge una interpretación posible. El modelo de datos admite hipótesis alternativas.
 
 Las decisiones sobre grupos y homónimos están en [`data/cliopatria.json`](../../data/cliopatria.json), donde se pueden corregir.
+
+## Nombres en español
+
+Cliopatria trae los nombres en inglés. [`data/names-es.json`](../../data/names-es.json) los traduce en dos bloques:
+
+- `wikidata`: el nombre en español de Wikidata, cuando el identificador que da Cliopatria designa de verdad a ese estado. Se comprueba comparando el nombre inglés, sus alias y el título de Wikipedia, porque a veces apunta a otra cosa, como una persona o un periodo.
+- `project`: los traducidos por el proyecto, donde Wikidata no tiene nombre o el suyo no sirve para un mapa. Tienen prioridad.
+
+**Para corregir un nombre**, se añade a `project` y se repite `make seed`. Los que falten salen en inglés, y `make seed` los enumera.
 
 ## Reglas para incorporar una fuente
 
