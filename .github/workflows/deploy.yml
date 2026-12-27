@@ -1,0 +1,123 @@
+name: Deploy
+
+# Every change in main, once CI passes. By hand it deploys any earlier commit, to go back.
+# Until the DOMAIN variable exists there is no production, and nothing runs.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Full hash of a commit of main that was deployed before
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository }}
+  VERSION: ${{ inputs.version || github.event.workflow_run.head_sha }}
+
+jobs:
+  images:
+    name: Build the images
+    if: >-
+      vars.DOMAIN != '' && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.VERSION }}
+          persist-credentials: false
+      - run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: |
+          docker build --target backend --build-arg APP_VERSION="$VERSION" --tag "$REGISTRY/histograph-backend:$VERSION" .
+          docker build --tag "$REGISTRY/histograph-backup:$VERSION" docker/backup
+          docker push "$REGISTRY/histograph-backend:$VERSION"
+          docker push "$REGISTRY/histograph-backup:$VERSION"
+
+  production:
+    name: Update production
+    needs: images
+    # Also by hand, when the images already exist and that job is skipped.
+    if: >-
+      !cancelled() && vars.DOMAIN != '' && github.ref == 'refs/heads/main' &&
+      (needs.images.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://${{ vars.DOMAIN }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DOMAIN: ${{ vars.DOMAIN }}
+      SERVER: ${{ vars.SERVER }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.VERSION }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Accept only versions of main
+        run: git merge-base --is-ancestor "$VERSION" origin/main
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Prepare the connection to the server
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          (umask 077 && echo "$SSH_KEY" > ~/.ssh/id_ed25519)
+          echo "${SERVER#*@} $SSH_HOST_KEY" > ~/.ssh/known_hosts
+      - name: Update the server
+        env:
+          TOKEN: ${{ github.token }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
+          S3_ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.R2_SECRET_KEY }}
+          S3_ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BACKUP_BUCKET: histograph-backups
+          COMPOSE_PROFILES: public
+        run: |
+          remote() { ssh -o BatchMode=yes "$SERVER" sudo "$@"; }
+          remote install -d -m 700 /opt/histograph
+          tar -C deploy -c compose.yaml prepare.sh deploy.sh | remote tar -x --no-same-owner -C /opt/histograph
+          remote /opt/histograph/prepare.sh
+          for name in REGISTRY POSTGRES_PASSWORD TUNNEL_TOKEN S3_ACCESS_KEY S3_SECRET_KEY S3_ENDPOINT BACKUP_BUCKET COMPOSE_PROFILES; do
+            echo "$name='${!name}'"
+          done | remote sh -c '"umask 077 && cat > /opt/histograph/.env"'
+          echo "$TOKEN" | remote docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'remote docker logout ghcr.io' EXIT
+          remote /opt/histograph/deploy.sh "$VERSION"
+
+      - name: Publish the site and the panel
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          pnpm --filter @histograph/web exec wrangler deploy --domain "$DOMAIN"
+          pnpm --filter @histograph/admin exec wrangler deploy --domain "admin.$DOMAIN" --var "API_URL:https://api.$DOMAIN"
+      - name: Check production from outside
+        run: node deploy/check.mjs "$DOMAIN" "$VERSION"

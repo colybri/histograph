@@ -13,6 +13,8 @@ catalog:
 # Dependencies that ask to run a script when installed. None of them needs it.
 allowBuilds:
   cpu-features: false
+  esbuild: false
   lefthook: false
   protobufjs: false
   ssh2: false
+  workerd: false

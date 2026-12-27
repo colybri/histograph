@@ -35,6 +35,8 @@ jobs:
       - &install
         run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: shellcheck deploy/*.sh docker/*/*.sh
+        if: ${{ !cancelled() }}
       - run: pnpm lint:docs
         if: ${{ !cancelled() }}
       - run: pnpm lint:boundaries
@@ -88,27 +90,16 @@ jobs:
           if-no-files-found: ignore
 
   containers:
-    name: Local environment and production image
+    name: Local environment and deployment
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - *checkout
       - run: make up
       - run: make test
-      - name: Start the production image
-        run: |
-          docker build --target backend --build-arg APP_VERSION="$GITHUB_SHA" --tag histograph-backend .
-          docker run --rm --network histograph_default \
-            --env DATABASE_URL=postgres://histograph:histograph@db:5432/histograph \
-            histograph-backend node packages/db/src/migrate.ts
-          docker run --detach --name production --network histograph_default \
-            --env DATABASE_URL=postgres://histograph:histograph@db:5432/histograph \
-            --publish 127.0.0.1:3900:3000 histograph-backend
-          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
-            http://127.0.0.1:3900/readyz
-      - run: |
-          docker compose logs
-          docker logs production
+      - name: Rehearse a deployment, an update and a rollback
+        run: deploy/rehearse.sh
+      - run: docker compose logs
         if: ${{ failure() }}
 
   # The only check of this workflow that main requires, so jobs can change freely.
