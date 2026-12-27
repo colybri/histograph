@@ -1,0 +1,126 @@
+import { type ChangesQuery, operations } from '@histograph/contracts/panel';
+import { useEffect, useState } from 'react';
+import { ask } from './api.ts';
+import { ErrorMessage, useAction } from './form.tsx';
+import t from './i18n/es.json';
+import { statusNote } from './review.tsx';
+import { formatDate, formatYear } from './years.ts';
+
+export type Change = ChangesQuery['proposedChanges'][number];
+
+function describe(change: Change): string {
+  if (change.__typename === 'RelationChange') {
+    const relation = `${t.relationTypes[change.type]} ${change.objectName}`;
+    return change.holds ? relation : `${t.notHeld}: ${relation}`;
+  }
+  const [kind = '', fresh = ''] = t.changeKinds[change.__typename];
+  return change.slug ? kind : fresh;
+}
+
+/** While the map is on its way to what the list says. */
+const REFRESH_MS = 5000;
+
+interface Props {
+  changes: Change[];
+  /** After one is deleted, and while the map catches up with them. */
+  onChange: () => Promise<void>;
+}
+export function ChangeTable({ changes, onChange }: Props) {
+  /** The one that waits for a second press before it is deleted. */
+  const [doomed, setDoomed] = useState('');
+  const { busy, error, run } = useAction();
+  const updating = changes.some((change) => change.updating);
+  useEffect(() => {
+    if (!updating) return;
+    // The next one will tell if this one fails.
+    const timer = setInterval(() => onChange().catch(() => {}), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [updating, changes.length]);
+  return (
+    <>
+      <ErrorMessage>{error}</ErrorMessage>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{t.what}</th>
+            <th scope="col">{t.years}</th>
+            <th scope="col">{t.author}</th>
+            <th scope="col">{t.status}</th>
+            <th scope="col">{t.actions}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {changes.map((change) => {
+            const {
+              id,
+              name,
+              batchRow,
+              from,
+              to,
+              author,
+              apiKey,
+              updatedAt,
+              status,
+              editable,
+              deletable,
+            } = change;
+            return (
+              <tr key={id}>
+                <th scope="row">
+                  {name}
+                  <small>
+                    {batchRow !== null && `${t.row} ${batchRow}. `}
+                    {describe(change)}
+                  </small>
+                </th>
+                <td>
+                  {formatYear(from)} – {formatYear(to)}
+                </td>
+                <td>
+                  {author}
+                  {apiKey && (
+                    <small>
+                      {t.withKey} {apiKey}
+                    </small>
+                  )}
+                  <small>{formatDate(updatedAt)}</small>
+                </td>
+                <td>
+                  {t.statuses[status]}
+                  <small>{statusNote(change)}</small>
+                </td>
+                <td className="actions">
+                  <a
+                    className="button secondary"
+                    href={`#/cambios/${id}`}
+                    aria-label={`${editable ? t.edit : t.see}: ${name}`}
+                  >
+                    {editable ? t.edit : t.see}
+                  </a>
+                  {deletable && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-label={`${doomed === id ? t.reallyDelete : t.delete}: ${name}`}
+                      disabled={busy}
+                      onBlur={() => setDoomed('')}
+                      onClick={() => {
+                        if (doomed !== id) return setDoomed(id);
+                        run(async () => {
+                          await ask(operations.DeleteChange, { id });
+                          await onChange();
+                        });
+                      }}
+                    >
+                      {doomed === id ? t.reallyDelete : t.delete}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
+  );
+}

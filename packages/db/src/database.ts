@@ -121,6 +121,8 @@ export interface Schema {
     author_id: string;
     api_key_id: Generated<string | null>;
     idempotency_key: Generated<string | null>;
+    batch_id: Generated<string | null>;
+    batch_row: Generated<number | null>;
     entity_id: string | null;
     new_name_es: string | null;
     new_name_en: string | null;
@@ -144,6 +146,18 @@ export interface Schema {
     expires_at: Date;
     revoked_at: Generated<Date | null>;
     last_used_at: Generated<Date | null>;
+    created_at: Generated<Date>;
+  };
+  change_batch: {
+    id: Generated<string>;
+    name: string;
+    format: 'geojson' | 'csv';
+    content: Buffer | null;
+    status: Generated<'waiting' | 'done' | 'failed'>;
+    errors: Generated<string>;
+    member_id: string;
+    api_key_id: string | null;
+    idempotency_key: string | null;
     created_at: Generated<Date>;
   };
   change_event: {

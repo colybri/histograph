@@ -52,7 +52,60 @@ EOF
 - **La fuente es obligatoria.**
 - **`idempotencyKey` evita duplicados.** Es un identificador tuyo para ese cambio. Si lo repites, recibes el cambio de la primera vez, sin modificarlo.
 
-## Saber qué ha pasado con él
+## Enviar un fichero
+
+Con muchos cambios es más cómodo un fichero. Se envía tal cual, por HTTP:
+
+```bash
+curl "https://api.TU_DOMINIO/batches?name=ciudades.csv" \
+  --header "Authorization: Bearer $HISTOGRAPH_KEY" \
+  --header "Content-Type: text/csv" \
+  --header "Idempotency-Key: ciudades-2026-12" \
+  --data-binary @ciudades.csv
+```
+
+La respuesta trae un `id` en cuanto llega el fichero, que se lee después. Hay que preguntar hasta que `status` deje de ser `WAITING`:
+
+```graphql
+{
+  batch(id: "…") {
+    status
+    total
+    errors { row column problem message }
+  }
+}
+```
+
+- `DONE`: todos sus cambios están guardados.
+- `FAILED`: alguna fila tiene un error, así que **no se ha guardado ninguna**. Se corrige y se envía entero otra vez, con otra `Idempotency-Key`.
+
+Un miembro del panel puede hacer lo mismo en «Cambios» > «Subir un fichero». Un administrador publica, rechaza o quita del mapa todos los cambios del fichero a la vez, o uno a uno.
+
+### Formatos
+
+| Formato | `Content-Type` | Para qué | Ejemplos |
+| --- | --- | --- | --- |
+| GeoJSON | `application/geo+json` | Estados, con un polígono por fila. También ciudades, con un punto | [estados.geojson](../../apps/admin/public/ejemplos/estados.geojson) |
+| CSV | `text/csv` | Ciudades y relaciones | [ciudades.csv](../../apps/admin/public/ejemplos/ciudades.csv), [relaciones.csv](../../apps/admin/public/ejemplos/relaciones.csv) |
+
+Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cada elemento.
+
+| Columna | Qué lleva |
+| --- | --- |
+| `slug` | El identificador de lo que ya está en el mapa. En una relación, el de quien la tiene |
+| `name`, `englishName`, `wikidataId` | Los nombres de lo que es nuevo, en lugar de `slug`. `wikidataId` es opcional |
+| `from`, `to` | El primer año y el último |
+| `latitude`, `longitude`, `since` | Para una ciudad. `since` es `founded`, `recorded`, `occupied`, `person` o `capital` |
+| `precision` | Para unas fronteras: `approximate`, `moderate` o `legal` |
+| `type`, `object`, `holds` | Para una relación: su tipo, el `slug` del otro extremo y `false` si no existió |
+| `sourceTitle`, `sourceUrl`, `locator` | La fuente. Solo el título es obligatorio |
+| `note` | Una nota para quien lo revise |
+
+- **Los años se escriben como `117`, `500 BC` o `500 a. C.`** A diferencia de GraphQL, no se admiten negativos ni el 0, porque cada fichero los usa con un significado distinto.
+- Sirve lo que guarda una hoja de cálculo en español: columnas separadas por punto y coma, comas en los decimales y la codificación de Windows.
+- Una columna desconocida es un error, para que una errata no pase inadvertida. Solo se ignoran `id` y `fid`, que añaden los programas de mapas.
+
+## Saber qué ha pasado con un cambio
 
 ```graphql
 {
@@ -77,4 +130,4 @@ Vienen en `errors`, con un código en `extensions.code`:
 | `NOT_ON_MAP` | El estado o la ciudad ya no está en el mapa |
 | `QUERY_TOO_EXPENSIVE` | La consulta pide demasiado de una vez |
 
-Si algo falla, no se guarda nada.
+`POST /batches` responde con `code` y `message`. Si algo falla, no se guarda nada.

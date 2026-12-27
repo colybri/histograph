@@ -19,6 +19,29 @@ type ApiKey {
   revoked: Boolean!
 }
 
+enum BatchStatus {
+  """All its changes are saved."""
+  DONE
+
+  """It has errors, so nothing is saved."""
+  FAILED
+
+  """It is being read."""
+  WAITING
+}
+
+"""What can be done at once with all the changes of a file."""
+enum BatchStep {
+  """The ones in review."""
+  PUBLISH
+
+  """The ones in review. It needs a note."""
+  REJECT
+
+  """Takes the published ones off the map."""
+  UNDO
+}
+
 """How exact the borders are, according to their source."""
 enum BorderPrecision {
   APPROXIMATE
@@ -33,6 +56,10 @@ interface Change {
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
   deletable: Boolean!
 
   """Whether the one who asks can edit it."""
@@ -60,6 +87,25 @@ interface Change {
 
   """Whether the map does not show yet what the status says."""
   updating: Boolean!
+}
+
+"""A file with many changes. Either all of them are saved or none is."""
+type ChangeBatch {
+  apiKey: String
+  author: String!
+  createdAt: String!
+
+  """The first 100."""
+  errors: [RowError!]!
+  id: ID!
+  inReview: Int!
+  name: String!
+  published: Int!
+  status: BatchStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [BatchStep!]!
+  total: Int!
 }
 
 type ChangeEvent {
@@ -138,6 +184,10 @@ type CityChange implements Change {
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
   deletable: Boolean!
 
   """Whether the one who asks can edit it."""
@@ -354,6 +404,17 @@ type Mutation {
   setMemberRole(memberId: ID!, role: MemberRole!): Member!
 
   """
+  The same with all the changes of a file. If one cannot move, none moves.
+  """
+  stepBatch(
+    id: ID!
+
+    """It stays in the history of each change."""
+    note: String
+    step: BatchStep!
+  ): ChangeBatch!
+
+  """
   Sends a change to review, publishes it, or any other step in its `steps`.
   """
   stepChange(
@@ -391,6 +452,12 @@ input NewState {
 type Query {
   """Only for administrators."""
   apiKeys: [ApiKey!]!
+
+  """Only for members, and for the program that sent it."""
+  batch(id: ID!): ChangeBatch
+
+  """Only for members. The last ones go first."""
+  batches(first: Int = 20): [ChangeBatch!]!
   change(id: ID!): StateChange @deprecated(reason: "Use `proposedChange`, which also finds cities and relations.")
   changes(first: Int = 50): [StateChange!]! @deprecated(reason: "Use `proposedChanges`, which also has cities and relations.")
   entity(slug: String!): Entity
@@ -401,8 +468,15 @@ type Query {
   """Only for members, and for the program that sent it."""
   proposedChange(id: ID!): Change
 
-  """Only for members. The last ones that someone touched go first."""
-  proposedChanges(first: Int = 50): [Change!]!
+  """
+  Only for members. The last ones that someone touched go first, without the ones that came in a file.
+  """
+  proposedChanges(
+    """Only the ones of this file, in its order."""
+    batch: ID
+    first: Int = 50
+    skip: Int = 0
+  ): [Change!]!
   relationTypes: [RelationKinds!]!
 
   """
@@ -439,6 +513,10 @@ type RelationChange implements Change {
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
   deletable: Boolean!
 
   """Whether the one who asks can edit it."""
@@ -520,6 +598,43 @@ enum RelationType {
   VASSAL_OF
 }
 
+type RowError {
+  column: String
+  message: String!
+  problem: RowProblem!
+
+  """
+  As a spreadsheet counts them, or the number of the feature, from 1. Nothing for the whole file.
+  """
+  row: Int
+}
+
+enum RowProblem {
+  EMPTY
+
+  """Anything else. The message says what."""
+  INVALID
+  MISSING
+  NOT_AN_OPTION
+  NOT_A_NUMBER
+  NOT_A_YEAR
+  NOT_ON_MAP
+
+  """It is not a CSV or a GeoJSON."""
+  NOT_READABLE
+
+  """It has both, or neither."""
+  SLUG_OR_NAME
+
+  """The file has too many rows."""
+  TOO_MANY
+  UNKNOWN_COLUMN
+  WRONG_SHAPE
+
+  """The last year is before the first."""
+  YEARS_ORDER
+}
+
 input SourceInput {
   """The place inside it, such as a page."""
   locator: String!
@@ -535,6 +650,10 @@ type StateChange implements Change {
   apiKey: String
   areaKm2: Float!
   author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
   borderPrecision: BorderPrecision!
   borders: MultiPolygon!
   deletable: Boolean!

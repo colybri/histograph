@@ -1,0 +1,13 @@
+query Batches {
+  batches(first: 20) {
+    id
+    name
+    author
+    apiKey
+    createdAt
+    status
+    total
+    inReview
+    published
+  }
+}

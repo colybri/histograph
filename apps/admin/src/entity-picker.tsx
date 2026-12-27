@@ -17,7 +17,8 @@ export type EntityKind = Found[number]['kind'];
 const PAUSE_MS = 250;
 
 interface Props {
-  kind: EntityKind;
+  /** Without it, any of them. */
+  kind?: EntityKind;
   label: string;
   hint?: string;
   entity: Entity | null;
@@ -35,7 +36,7 @@ export function EntityPicker({ kind, label, hint, entity, onChoose }: Props) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       ask(operations.FindEntities, { text: query }, controller.signal).then(
-        ({ search }) => setFound(search.filter((one) => one.kind === kind)),
+        ({ search }) => setFound(search.filter((one) => !kind || one.kind === kind)),
         (problem) => {
           if (!controller.signal.aborted) setError(errorText(problem));
         },
@@ -64,7 +65,7 @@ export function EntityPicker({ kind, label, hint, entity, onChoose }: Props) {
         {error || (found?.length === 0 && t.nothingFound)}
         {entity && (
           <>
-            {t.chosen} <strong>{entity.name}</strong>.
+            {t.chosen} <strong>{entity.name}</strong>, <code>{entity.slug}</code>.
           </>
         )}
       </p>

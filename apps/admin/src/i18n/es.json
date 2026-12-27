@@ -70,7 +70,8 @@
     "NOT_BOTH": "Elige los dos extremos de la relación.",
     "NO_REASON": "Escribe por qué lo rechazas.",
     "NOT_ON_MAP": "Lo que cambia ya no está en el mapa. Devuélvelo a borrador y elígelo de nuevo.",
-    "IN_USE": "Otros cambios publicados dependen de lo que este añadió. Deshaz antes esos."
+    "IN_USE": "Otros cambios publicados dependen de lo que este añadió. Deshaz antes esos.",
+    "TOO_BIG": "El fichero es demasiado grande: el máximo son 20 MB."
   },
   "changes": "Cambios",
   "changesHint": "Un borrador no se ve en el mapa público. Llega a él cuando un administrador lo publica, en menos de cinco minutos.",
@@ -257,5 +258,62 @@
     "90": "90 días",
     "365": "Un año"
   },
-  "withKey": "Con la clave"
+  "withKey": "Con la clave",
+  "files": "Ficheros",
+  "file": "Fichero",
+  "upload": "Subir un fichero",
+  "send": "Enviar",
+  "uploadHint": "Un CSV con ciudades o relaciones, o un GeoJSON con fronteras de estados. Todos sus cambios van a revisión. Si alguna fila tiene un error no se guarda ninguna, y verás qué hay que corregir. Caben 2000 filas y 20 MB.",
+  "examples": "Para empezar, descarga un ejemplo:",
+  "columns": "Columnas",
+  "columnTexts": {
+    "slug": "El identificador de lo que ya está en el mapa, como roman-empire.",
+    "name, englishName, wikidataId": "Los nombres en español y en inglés de lo que es nuevo, en lugar de slug. El de Wikidata es opcional.",
+    "from, to": "El primer año y el último, como 117 o 500 a. C. No valen años negativos.",
+    "latitude, longitude, since": "Para una ciudad. En since va qué se sabe de su primer año: founded, recorded, occupied, person o capital.",
+    "precision": "Para las fronteras: approximate, moderate o legal. Su forma va en el GeoJSON.",
+    "type, object, holds": "Para una relación: su tipo, como capital_of, el identificador del otro extremo, y false si no existió.",
+    "sourceTitle, sourceUrl, locator": "La fuente. Solo el título es obligatorio.",
+    "note": "Una nota para quien lo revise, opcional."
+  },
+  "batchStatuses": {
+    "WAITING": "Leyendo el fichero…",
+    "FAILED": "Con errores: no se ha guardado nada"
+  },
+  "changeCount": ["cambio", "cambios"],
+  "countInReview": "en revisión",
+  "countPublished": ["publicado", "publicados"],
+  "batchFailed": "Corrige estas filas y vuelve a subir el fichero entero. No quedará nada repetido.",
+  "rowErrors": "Errores del fichero",
+  "row": "Fila",
+  "column": "Columna",
+  "rowProblem": "Qué pasa",
+  "wholeFile": "Todo el fichero",
+  "uploadAgain": "Subirlo corregido",
+  "fileNotFound": "Este fichero ya no existe.",
+  "more": "Ver más",
+  "wholeFileSteps": "Todo el fichero a la vez",
+  "batchSteps": {
+    "PUBLISH": "Publicar todos",
+    "REJECT": "Rechazar todos",
+    "UNDO": "Quitar todos del mapa"
+  },
+  "rowProblems": {
+    "NOT_READABLE": "No se puede leer: no es un CSV ni un GeoJSON correcto.",
+    "EMPTY": "No tiene ninguna fila.",
+    "TOO_MANY": "Tiene más de 2000 filas. Pártelo en varios.",
+    "UNKNOWN_COLUMN": "Esa columna no existe.",
+    "MISSING": "Está vacía y es obligatoria.",
+    "NOT_A_YEAR": "No es un año del mapa. Escríbelo como 117 o 500 a. C.",
+    "YEARS_ORDER": "El último año es anterior al primero.",
+    "NOT_A_NUMBER": "No es un número de grados válido.",
+    "NOT_AN_OPTION": "No es uno de los valores posibles.",
+    "SLUG_OR_NAME": "Hace falta slug, si ya está en el mapa, o name, si es nuevo. Y no los dos.",
+    "WRONG_SHAPE": "La forma no sirve: un estado es un polígono cerrado, y una ciudad, un punto.",
+    "NOT_ON_MAP": "No hay nada en el mapa con ese identificador, o es de otra clase.",
+    "INVALID": "El valor no es válido."
+  },
+  "findSlug": "Encontrar un identificador",
+  "findAny": "Buscar un estado o una ciudad",
+  "findSlugHint": "Elige uno para ver qué escribir en slug o en object."
 }

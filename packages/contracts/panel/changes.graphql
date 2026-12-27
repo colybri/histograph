@@ -1,5 +1,5 @@
-query Changes {
-  proposedChanges(first: 100) {
+query Changes($first: Int!, $skip: Int, $batch: ID) {
+  proposedChanges(first: $first, skip: $skip, batch: $batch) {
     __typename
     id
     status
@@ -12,6 +12,7 @@ query Changes {
     problem
     name
     slug
+    batchRow
     from
     to
     ... on RelationChange {

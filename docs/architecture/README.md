@@ -144,7 +144,7 @@ Publicar, rechazar y quitar del mapa son pasos de los administradores. Los demá
 - Terceros: lectura sin clave, con límite de profundidad, coste y frecuencia por consulta.
 - Escritura con [clave](../api/README.md), que caduca y se puede anular. Lo que envía entra en revisión, salvo que la clave pueda publicar. De la clave solo se guarda su hash.
 - Las altas admiten un identificador propio, `idempotencyKey`, para que reintentar no duplique datos.
-- Las cargas grandes de GeoJSON o CSV van por HTTP normal, como lotes asíncronos con informe de errores por fila.
+- Las [cargas de GeoJSON o CSV](../api/README.md#enviar-un-fichero) van por HTTP normal, como lotes asíncronos con informe de errores por fila. La API los lee de uno en uno, y se guarda todo el fichero o nada. Si se para a medias, empieza de nuevo al arrancar.
 
 ### Roles
 
