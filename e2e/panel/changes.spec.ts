@@ -154,6 +154,39 @@ test('says that a relation did not exist', async ({ page }) => {
   await expect(row(page, 'Toledo').first()).toContainText('No existió: Capital de Imperio romano');
 });
 
+test('changes a name and a colour', async ({ page }) => {
+  await page.getByRole('link', { name: 'Cambiar un nombre' }).click();
+  await page.getByLabel('Buscar un estado o una ciudad').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await expect(page.getByText('Ahora se llama Imperio romano')).toBeVisible();
+  await expect(page.getByLabel('Primer año', { exact: true })).toHaveValue('31');
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Escribe al menos uno de los dos nombres.');
+  const name = `Roma ${Date.now().toString(36)}`;
+  await page.getByLabel('Nombre en español').fill(name);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Nombre en español')).toHaveValue(name);
+  await page.getByRole('link', { name: 'Volver a los cambios' }).click();
+  await expect(row(page, `Imperio romano\\s*Cambiar un nombre: ${name}`)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Cambiar un color' }).click();
+  await page.getByLabel('Buscar un estado').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await expect(page.getByText('Has elegido Imperio romano')).toBeVisible();
+  await page.getByLabel('Turquesa').check();
+  await page.getByLabel('Claro').check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Turquesa')).toBeChecked();
+  await expect(page.getByLabel('Claro')).toBeChecked();
+});
+
 test('publishes a city, sees it on the map, and takes it off', async ({ page }) => {
   // The worker rebuilds the years that change.
   test.setTimeout(240_000);

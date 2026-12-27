@@ -1,0 +1,5 @@
+mutation SaveColourChange($id: ID, $change: ColourChangeInput!) {
+  saveColourChange(id: $id, change: $change) {
+    id
+  }
+}

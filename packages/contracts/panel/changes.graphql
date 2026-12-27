@@ -15,6 +15,10 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
     batchRow
     from
     to
+    ... on NameChange {
+      newName
+      newEnglishName
+    }
     ... on RelationChange {
       typeName
       holds

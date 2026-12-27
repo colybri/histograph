@@ -35,7 +35,30 @@ export interface Schema {
     shade: Generated<number>;
     change_id: Generated<string | null>;
   };
-  entity_name: { entity_id: string; lang: string; name: string; valid: Generated<string> };
+  name_version: {
+    entity_id: string;
+    lang: string;
+    name: string;
+    valid: Generated<string>;
+    change_id: Generated<string | null>;
+    layer: Generated<string>;
+    shown: Generated<string>;
+  };
+  /** A view: the names that show. The same one can be there in several periods. */
+  entity_name: {
+    entity_id: GeneratedAlways<string>;
+    lang: GeneratedAlways<string>;
+    name: GeneratedAlways<string>;
+    valid: GeneratedAlways<string>;
+  };
+  /** Empty for what nobody has given another colour. */
+  colour_version: {
+    entity_id: string;
+    layer: string;
+    hue: number;
+    shade: number;
+    change_id: string | null;
+  };
   territory_version: {
     id: Generated<string>;
     entity_id: string;
@@ -235,6 +258,13 @@ export interface Schema {
     valid: string;
     holds: boolean;
   };
+  change_name: {
+    change_id: string;
+    valid: string;
+    name_es: string | null;
+    name_en: string | null;
+  };
+  change_colour: { change_id: string; valid: string; hue: number; shade: number };
   /** Better Auth writes this table and the next one. */
   member_session: { id: Generated<string>; member_id: string; expires_at: Date };
   member_link: { id: Generated<string>; value: string; expires_at: Date };

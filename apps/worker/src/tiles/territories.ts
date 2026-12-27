@@ -54,10 +54,10 @@ export async function prepareTerritories(
   await sql`DROP TABLE IF EXISTS pg_temp.tile_territory`.execute(database);
   await sql`
     CREATE TEMP TABLE tile_territory AS
-    SELECT t.id, t.entity_id, t.realm_id, t.composed, t.area_km2, t.geom, t.valid,
+    SELECT t.id, t.entity_id, t.realm_id, t.composed, t.area_km2, t.geom, named.valid,
       t.border_precision <> 'approximate' AS exact,
-      ${yearOf(sql`lower(t.valid)`)} AS from_year,
-      ${yearOf(sql`upper(t.valid) - 1`)} AS to_year,
+      ${yearOf(sql`lower(named.valid)`)} AS from_year,
+      ${yearOf(sql`upper(named.valid) - 1`)} AS to_year,
       e.slug, coalesce(es.name, en.name, e.slug) AS name,
       coalesce(realm.hue, e.hue) AS hue,
       CASE WHEN t.realm_id IS NULL THEN 1 ELSE e.shade END AS shade,
@@ -65,8 +65,17 @@ export async function prepareTerritories(
     FROM map_territory t
     JOIN entity e ON e.id = t.entity_id
     LEFT JOIN entity realm ON realm.id = t.realm_id
-    LEFT JOIN entity_name es ON es.entity_id = e.id AND es.lang = 'es' AND es.valid @> lower(t.valid)
-    LEFT JOIN entity_name en ON en.entity_id = e.id AND en.lang = 'en' AND en.valid @> lower(t.valid)
+    -- The same borders go once for each name that the state had while it kept them.
+    CROSS JOIN LATERAL (
+      SELECT daterange(day, lead(day, 1, upper(t.valid)) OVER (ORDER BY day)) AS valid
+      FROM (
+        SELECT lower(t.valid) AS day
+        UNION SELECT unnest(ARRAY[lower(n.valid), upper(n.valid)])
+        FROM entity_name n WHERE n.entity_id = e.id AND n.valid && t.valid
+      ) AS days WHERE t.valid @> day
+    ) AS named
+    LEFT JOIN entity_name es ON es.entity_id = e.id AND es.lang = 'es' AND es.valid @> lower(named.valid)
+    LEFT JOIN entity_name en ON en.entity_id = e.id AND en.lang = 'en' AND en.valid @> lower(named.valid)
     CROSS JOIN LATERAL (
       SELECT ST_Transform(ST_ClipByBox2D(part.geom, ST_MakeEnvelope(-180, -85, 180, 85, 4326)), 3857) AS geom
       FROM ST_Dump(t.geom) AS part ORDER BY ST_Area(part.geom) DESC LIMIT 1

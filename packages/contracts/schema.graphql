@@ -267,6 +267,73 @@ enum CitySince {
   RECORDED
 }
 
+"""
+How the map paints a state. The members of an empire take its hue, and differ in shade.
+"""
+type Colour {
+  """From 0 to 11."""
+  hue: Int!
+
+  """From 0 to 2. It only shows while the state is part of an empire."""
+  shade: Int!
+}
+
+"""
+The colour of a state in all its years, which are the ones of the change.
+"""
+type ColourChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
+  colour: Colour!
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+  id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  problem: ChangeProblem
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+input ColourChangeInput {
+  """From 0 to 11."""
+  hue: Int!
+  note: String
+
+  """From 0 to 2."""
+  shade: Int!
+  slug: String!
+}
+
 """A state, a name that groups several, or a city."""
 type Entity {
   """The ones of a state in a year."""
@@ -279,6 +346,9 @@ type Entity {
 
   """Nothing for a state."""
   city: City
+
+  """Only of a state."""
+  colour: Colour
   englishName: String
 
   """
@@ -390,6 +460,18 @@ type Mutation {
   """
   For programs, with a key. It goes to review, or to the map if the key can publish.
   """
+  proposeNameChange(
+    change: NameChangeInput!
+
+    """
+    Anything that names this change for you. Sending it again returns the same change.
+    """
+    idempotencyKey: String
+  ): Change!
+
+  """
+  For programs, with a key. It goes to review, or to the map if the key can publish.
+  """
   proposeRelationChange(
     change: RelationChangeInput!
 
@@ -416,6 +498,12 @@ type Mutation {
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveCityChange(change: CityChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveColourChange(change: ColourChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveNameChange(change: NameChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveRelationChange(change: RelationChangeInput!, id: ID): Change!
@@ -448,6 +536,70 @@ type Mutation {
     note: String
     step: ChangeStep!
   ): Change!
+}
+
+"""In those years, it had these names."""
+type NameChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+  id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  newEnglishName: String
+
+  """In Spanish. Nothing if it does not change, like the next one."""
+  newName: String
+  note: String!
+  problem: ChangeProblem
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+"""
+It needs at least one of the two names. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input NameChangeInput {
+  englishName: String
+  from: Int!
+
+  """In Spanish."""
+  name: String
+  note: String
+
+  """It does not change with the name."""
+  slug: String!
+  source: SourceInput!
+  to: Int!
 }
 
 type NewApiKey {

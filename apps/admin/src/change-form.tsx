@@ -24,13 +24,16 @@ interface Props {
   to: number;
   /** What is edited out of the form, such as the map. When it changes, it is no longer saved. */
   drawn?: unknown;
+  /** False for what is not a fact, such as a colour. */
+  sourced?: boolean;
   /** Returns the id of the change. */
   onSave: (id: string | null, common: Common, values: Record<string, string>) => Promise<string>;
   children: ReactNode;
 }
 
 /** What every change has: where it comes from, and that it stays as a draft. */
-export function ChangeForm({ change, label, from, to, drawn, onSave, children }: Props) {
+export function ChangeForm(props: Props) {
+  const { change, label, from, to, drawn, sourced = true, onSave, children } = props;
   const readOnly = change !== null && !change.editable;
   const [id, setId] = useState(change?.id ?? null);
   const [saved, setSaved] = useState(false);
@@ -67,35 +70,37 @@ export function ChangeForm({ change, label, from, to, drawn, onSave, children }:
       >
         {readOnly && <p className="message">{t.notEditable}</p>}
         {children}
-        <fieldset>
-          <legend>{t.source}</legend>
-          <Field
-            label={t.sourceTitle}
-            name="sourceTitle"
-            hint={t.sourceTitleHint}
-            maxLength={300}
-            defaultValue={change?.sourceTitle}
-          />
-          <Field
-            label={t.sourceUrl}
-            name="sourceUrl"
-            type="url"
-            maxLength={2000}
-            required={false}
-            defaultValue={change?.sourceUrl ?? ''}
-          />
-          <Field
-            label={t.locator}
-            name="locator"
-            maxLength={300}
-            required={false}
-            defaultValue={change?.locator}
-          />
-          <label className="field">
-            {t.note}
-            <textarea name="note" rows={3} maxLength={2000} defaultValue={change?.note} />
-          </label>
-        </fieldset>
+        {sourced && (
+          <fieldset>
+            <legend>{t.source}</legend>
+            <Field
+              label={t.sourceTitle}
+              name="sourceTitle"
+              hint={t.sourceTitleHint}
+              maxLength={300}
+              defaultValue={change?.sourceTitle}
+            />
+            <Field
+              label={t.sourceUrl}
+              name="sourceUrl"
+              type="url"
+              maxLength={2000}
+              required={false}
+              defaultValue={change?.sourceUrl ?? ''}
+            />
+            <Field
+              label={t.locator}
+              name="locator"
+              maxLength={300}
+              required={false}
+              defaultValue={change?.locator}
+            />
+          </fieldset>
+        )}
+        <label className="field">
+          {t.note}
+          <textarea name="note" rows={3} maxLength={2000} defaultValue={change?.note} />
+        </label>
         <p role="status">{saved && t.draftSaved}</p>
       </Form>
       {id && <ReviewSection id={id} unsaved={typed || drawn !== savedDrawing} />}

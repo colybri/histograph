@@ -1,7 +1,7 @@
 import type { ExpressionSpecification, HillshadeLayerSpecification } from 'maplibre-gl';
 
 /** Twelve hues that stay apart from the sea and the bare land, as [hue, saturation]. */
-const HUES: [number, number][] = [
+export const HUES: [number, number][] = [
   [8, 58],
   [205, 42],
   [84, 36],
@@ -16,7 +16,7 @@ const HUES: [number, number][] = [
   [305, 26],
 ];
 /** The members of an empire share its hue: the middle shade is the one of independent states. */
-const LIGHTNESS = [44, 55, 66];
+export const LIGHTNESS = [44, 55, 66];
 
 export const SEA = '#1d4256';
 export const LAND = '#e9dfc9';

@@ -59,7 +59,19 @@ export interface RelationChange extends Common {
   objectSlug: string | null;
   objectName: string;
 }
-export type Change = StateChange | CityChange | RelationChange;
+/** In those years, it had these names. Nothing in the language that does not change. */
+export interface NameChange extends Common {
+  kind: 'name';
+  newName: string | null;
+  newEnglishName: string | null;
+}
+/** Its years are the ones that the state has on the map, because a colour has none. */
+export interface ColourChange extends Common {
+  kind: 'colour';
+  hue: number;
+  shade: number;
+}
+export type Change = StateChange | CityChange | RelationChange | NameChange | ColourChange;
 
 /** Of what a program sends, or comes in a file. */
 export interface Origin {
@@ -93,6 +105,18 @@ export interface RelationChangeInput extends CommonInput {
   holds: boolean;
 }
 
+export interface NameChangeInput extends CommonInput {
+  slug: string;
+  name?: Text;
+  englishName?: Text;
+}
+export interface ColourChangeInput {
+  slug: string;
+  hue: number;
+  shade: number;
+  note?: Text;
+}
+
 const nameOf = (entity: RawBuilder<unknown>) => sql`(
   SELECT name FROM entity_name n WHERE n.entity_id = ${entity} AND lang IN ('es', 'en')
   ORDER BY lang DESC, valid DESC LIMIT 1
@@ -111,12 +135,15 @@ const select = sql`
     c.updated_at AS "updatedAt", e.slug,
     coalesce(c.new_name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
-      WHEN y.change_id IS NOT NULL THEN 'city' ELSE 'relation' END AS kind,
+      WHEN y.change_id IS NOT NULL THEN 'city'
+      WHEN n.change_id IS NOT NULL THEN 'name'
+      WHEN h.change_id IS NOT NULL THEN 'colour' ELSE 'relation' END AS kind,
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
+    n.name_es AS "newName", n.name_en AS "newEnglishName", h.hue, h.shade,
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
@@ -124,6 +151,8 @@ const select = sql`
   LEFT JOIN change_territory t ON t.change_id = c.id
   LEFT JOIN change_city y ON y.change_id = c.id
   LEFT JOIN change_relation r ON r.change_id = c.id
+  LEFT JOIN change_name n ON n.change_id = c.id
+  LEFT JOIN change_colour h ON h.change_id = c.id
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
@@ -278,6 +307,75 @@ export async function saveRelationChange(
   );
 }
 
+export async function saveNameChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: NameChangeInput,
+  origin?: Origin,
+): Promise<NameChange> {
+  const row = {
+    name_es: input.name?.trim() ? text('name', input.name, 1, 200) : null,
+    name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+  };
+  if (!row.name_es && !row.name_en) throw badInput('A change of name needs a name');
+  const entity = { ...NOT_NEW, entity_id: await findId(database, input.slug) };
+  return save(
+    database,
+    viewer,
+    id,
+    'name',
+    input,
+    entity,
+    origin,
+    async (transaction, changeId, valid) => {
+      await transaction
+        .insertInto('change_name')
+        .values({ change_id: changeId, valid, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet({ valid, ...row }))
+        .execute();
+    },
+  );
+}
+
+/** A colour is a decision of whoever edits the map, so it cites no source. */
+const OWN_SOURCE = { title: 'Histograph', locator: '' };
+
+export async function saveColourChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  { slug, hue, shade, note }: ColourChangeInput,
+): Promise<ColourChange> {
+  if (hue < 0 || hue > 11 || shade < 0 || shade > 2) {
+    throw badInput('"hue" goes from 0 to 11, and "shade" from 0 to 2');
+  }
+  const entity = { ...NOT_NEW, entity_id: await findId(database, slug, 'polity') };
+  const { rows } = await sql<Period>`
+    SELECT ${years(sql`range_merge(range_agg(valid))`)} FROM map_territory
+    WHERE entity_id = ${entity.entity_id} HAVING count(*) > 0
+  `.execute(database);
+  const life = rows[0] && toPeriod(rows[0]);
+  if (!life) throw badInput(`"${slug}" has no borders on the map`);
+  return save(
+    database,
+    viewer,
+    id,
+    'colour',
+    { ...life, source: OWN_SOURCE, note },
+    entity,
+    undefined,
+    async (transaction, changeId, valid) => {
+      const row = { valid, hue, shade };
+      await transaction
+        .insertInto('change_colour')
+        .values({ change_id: changeId, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+    },
+  );
+}
+
 /** Creates a draft, or replaces the content of one. `write` saves what is particular of its kind. */
 async function save<Kind extends Change['kind']>(
   database: Database,
@@ -378,7 +476,8 @@ async function readEntity(
 async function findId(
   database: Database,
   slug: string,
-  kind: string,
+  /** Without it, any of them. */
+  kind?: string,
   column = 'slug',
 ): Promise<string> {
   const entity = await database
@@ -387,8 +486,8 @@ async function findId(
     .where('slug', '=', slug)
     .where('status', '=', 'published')
     .executeTakeFirst();
-  if (entity?.kind !== kind)
-    throw badInput(`There is no ${kind} "${slug}"`, { column, problem: 'not_on_map' });
+  if (!entity || (kind && entity.kind !== kind))
+    throw badInput(`There is no ${kind ?? 'entity'} "${slug}"`, { column, problem: 'not_on_map' });
   return entity.id;
 }
 

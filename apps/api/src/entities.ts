@@ -16,6 +16,8 @@ export interface Entity {
   englishName: string | null;
   wikidataId: string | null;
   kind: 'polity' | 'group' | 'city';
+  hue: number;
+  shade: number;
 }
 
 export interface City extends Period {
@@ -58,7 +60,7 @@ export const toPeriod = <T extends Period>(row: T): T => ({
 });
 
 const entityColumns = sql`
-  e.id, e.slug, e.kind, e.wikidata_id AS "wikidataId",
+  e.id, e.slug, e.kind, e.wikidata_id AS "wikidataId", e.hue, e.shade,
   coalesce(
     (SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang = 'es' ORDER BY valid DESC LIMIT 1),
     (SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang = 'en' ORDER BY valid DESC LIMIT 1),

@@ -165,7 +165,7 @@ async function saveEntity(tx: Transaction<Schema>, state: Contribution): Promise
     .values({ id, kind: 'polity', slug, wikidata_id: wikidata, status: 'published' })
     .execute();
   await tx
-    .insertInto('entity_name')
+    .insertInto('name_version')
     .values([
       { entity_id: id, lang: 'es', name: es },
       { entity_id: id, lang: 'en', name: en },

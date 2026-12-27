@@ -44,7 +44,7 @@ beforeAll(async () => {
       .execute();
     const names = [{ entity_id: id(n), lang: 'en', name: en }];
     if (es) names.push({ entity_id: id(n), lang: 'es', name: es });
-    await database.insertInto('entity_name').values(names).execute();
+    await database.insertInto('name_version').values(names).execute();
   }
   const territories = [
     { n: 1, from: -26, to: 0, side: 2 },
@@ -95,7 +95,7 @@ beforeAll(async () => {
       .values({ id: id(n), kind: 'city', slug, status: 'published' })
       .execute();
     await database
-      .insertInto('entity_name')
+      .insertInto('name_version')
       .values([
         { entity_id: id(n), lang: 'en', name: en },
         { entity_id: id(n), lang: 'es', name: es },

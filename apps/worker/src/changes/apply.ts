@@ -3,7 +3,7 @@ import { type RawBuilder, sql, type Transaction } from 'kysely';
 import { toSlug } from '../import/cliopatria.ts';
 import { colour } from '../import/contributions.ts';
 import { affect, findAffected, locateCities } from './city-states.ts';
-import { stackCity, stackRelations, stackTerritories } from './layers.ts';
+import { stackCity, stackColours, stackNames, stackRelations, stackTerritories } from './layers.ts';
 
 /** Why a published change cannot reach the map. The panel explains it. */
 type Reason = 'no_land' | 'no_entity' | 'no_years';
@@ -18,7 +18,7 @@ class CannotApply extends Error {
 
 interface Published {
   id: string;
-  kind: 'state' | 'city' | 'relation';
+  kind: 'state' | 'city' | 'relation' | 'name' | 'colour';
   entityId: string | null;
   nameEs: string | null;
   nameEn: string | null;
@@ -30,7 +30,7 @@ interface Published {
   type: string | null;
   objectId: string | null;
   holds: boolean | null;
-  /** Without the years after the end of the map. */
+  /** Without the years after the end of the map. A colour has no years, and here it is ''. */
   valid: string;
 }
 
@@ -77,14 +77,18 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
       new_wikidata_id AS "wikidataId", source_title AS "sourceTitle",
       source_url AS "sourceUrl", locator, r.type, r.object_id AS "objectId", r.holds,
       CASE WHEN t.change_id IS NOT NULL THEN 'state'
-        WHEN y.change_id IS NOT NULL THEN 'city' ELSE 'relation' END AS kind,
-      (coalesce(t.valid, y.valid, r.valid) * daterange(NULL, (
+        WHEN y.change_id IS NOT NULL THEN 'city'
+        WHEN n.change_id IS NOT NULL THEN 'name'
+        WHEN h.change_id IS NOT NULL THEN 'colour' ELSE 'relation' END AS kind,
+      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid) * daterange(NULL, (
         SELECT max(upper(valid)) FROM territory_version WHERE change_id IS NULL
-      )))::text AS valid
+      )))::text, '') AS valid
     FROM change c
     LEFT JOIN change_territory t ON t.change_id = c.id
     LEFT JOIN change_city y ON y.change_id = c.id
     LEFT JOIN change_relation r ON r.change_id = c.id
+    LEFT JOIN change_name n ON n.change_id = c.id
+    LEFT JOIN change_colour h ON h.change_id = c.id
     WHERE ${which}
   `.execute(tx);
   return rows;
@@ -106,21 +110,27 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
     SELECT nextval('change_layer')::text AS layer
   `.execute(tx);
   const layer = rows[0]?.layer ?? '';
-  await { state: applyBorders, city: applyCity, relation: applyRelation }[change.kind](
-    tx,
-    change,
-    entity,
-    layer,
-  );
-  await redraw(tx, change);
+  const how = {
+    ...{ state: applyBorders, city: applyCity, relation: applyRelation },
+    ...{ name: applyName, colour: applyColour },
+  };
+  await how[change.kind](tx, change, entity, layer);
+  await redraw(tx, change, entity);
 }
+
+/** Everything that a change can have added to the map. The entities go last. */
+const TABLES = [
+  ...(['territory_version', 'entity_relation', 'city_version'] as const),
+  ...(['name_version', 'colour_version', 'entity'] as const),
+] as const;
 
 /** The versions that the change covered show again, except where a later one covers them. */
 async function takeAway(tx: Transaction<Schema>, change: Published): Promise<void> {
   const { id, kind, valid } = change;
   const entity = change.entityId ?? id;
   if (kind === 'state') await findAffected(tx, entity, valid);
-  for (const table of ['territory_version', 'entity_relation', 'city_version', 'entity'] as const) {
+  if (kind === 'name') await redraw(tx, change, entity);
+  for (const table of TABLES) {
     await tx.deleteFrom(table).where('change_id', '=', id).execute();
   }
   if (kind === 'state') {
@@ -130,20 +140,39 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackCity(tx, entity);
     await affect(tx, entity);
     await locateCities(tx);
+  } else if (kind === 'name') {
+    await stackNames(tx, entity);
+  } else if (kind === 'colour') {
+    await stackColours(tx, entity);
   } else {
     await settleRelation(tx, change, entity);
   }
   // After working out the cities again, because some of them cited it.
   await tx.deleteFrom('source').where('change_id', '=', id).execute();
-  await redraw(tx, change);
+  await redraw(tx, change, entity);
 }
 
-/** The map draws the borders, and gives the members of an empire its colour. */
-async function redraw(tx: Transaction<Schema>, { kind, type, valid }: Published): Promise<void> {
-  const drawn = kind === 'state' || type === 'part_of';
+/** Which years of the map have to be drawn again. */
+async function redraw(
+  tx: Transaction<Schema>,
+  { id, kind, type, valid }: Published,
+  entity: string,
+): Promise<void> {
+  // The map draws the borders, and gives the members of an empire its colour.
+  const drawn =
+    kind === 'state' || type === 'part_of' ? sql`${valid}::daterange::datemultirange` : null;
+  const life = sql`(
+    SELECT range_agg(valid) FROM map_territory
+    WHERE entity_id = ${entity} OR (${kind === 'colour'} AND realm_id = ${entity})
+  )`;
+  const years =
+    kind === 'colour'
+      ? life
+      : kind === 'name'
+        ? sql`${life} * (SELECT range_agg(valid) FROM name_version WHERE change_id = ${id})`
+        : drawn;
   await sql`
-    UPDATE map_update SET pending = true,
-      years = CASE WHEN ${drawn} THEN years + ${valid}::daterange::datemultirange ELSE years END
+    UPDATE map_update SET pending = true, years = years + coalesce(${years}, '{}'::datemultirange)
   `.execute(tx);
 }
 
@@ -167,7 +196,7 @@ async function addEntity(tx: Transaction<Schema>, change: Published): Promise<st
     })
     .execute();
   await tx
-    .insertInto('entity_name')
+    .insertInto('name_version')
     .values([
       { entity_id: id, lang: 'es', name: nameEs },
       { entity_id: id, lang: 'en', name: nameEn },
@@ -234,6 +263,58 @@ async function applyCity(
   await stackCity(tx, city);
   await affect(tx, city);
   await locateCities(tx);
+}
+
+/**
+ * A name that reaches one end of the life of what it names has no limit there. So it is still the
+ * one that shows afterwards, and it also covers the years that someone adds later.
+ */
+async function applyName(
+  tx: Transaction<Schema>,
+  { id, valid }: Published,
+  entity: string,
+  layer: string,
+): Promise<void> {
+  await sql`
+    INSERT INTO name_version (entity_id, lang, name, valid, change_id, layer, shown)
+    SELECT ${entity}, lang, name, daterange(
+      CASE WHEN lower(own) > lower(life) THEN lower(own) END,
+      CASE WHEN upper(own) < upper(life) THEN upper(own) END
+    ), ${id}, ${layer}, '{}'
+    FROM change_name,
+      LATERAL (VALUES ('es', name_es), ('en', name_en)) AS named (lang, name),
+      LATERAL (SELECT ${valid}::daterange AS own) AS years,
+      LATERAL (
+        SELECT range_merge(range_agg(period)) AS life FROM (
+          SELECT valid AS period FROM map_territory WHERE entity_id = ${entity}
+          UNION ALL SELECT valid FROM city WHERE entity_id = ${entity}
+          -- A name for several states lives as long as they are in it.
+          UNION ALL SELECT valid FROM map_relation
+            WHERE object_id = ${entity} AND type = 'belongs_to_group'
+        ) AS periods
+      ) AS lived
+    WHERE change_id = ${id} AND name IS NOT NULL
+  `.execute(tx);
+  await stackNames(tx, entity);
+}
+
+async function applyColour(
+  tx: Transaction<Schema>,
+  { id }: Published,
+  entity: string,
+  layer: string,
+): Promise<void> {
+  // The one that it had before the first change, to give it back.
+  await sql`
+    INSERT INTO colour_version (entity_id, layer, hue, shade)
+    SELECT id, 0, hue, shade FROM entity WHERE id = ${entity}
+    ON CONFLICT DO NOTHING
+  `.execute(tx);
+  await sql`
+    INSERT INTO colour_version (entity_id, layer, hue, shade, change_id)
+    SELECT ${entity}, ${layer}, hue, shade, ${id} FROM change_colour WHERE change_id = ${id}
+  `.execute(tx);
+  await stackColours(tx, entity);
 }
 
 async function applyRelation(

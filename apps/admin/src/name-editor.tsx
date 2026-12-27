@@ -1,0 +1,80 @@
+import { type NamesQuery, operations } from '@histograph/contracts/panel';
+import { useEffect, useState } from 'react';
+import { ApiError, ask } from './api.ts';
+import { ChangeForm, type ChangeOf, YearsFields } from './change-form.tsx';
+import { type Entity, EntityPicker } from './entity-picker.tsx';
+import { ErrorMessage, Field, useAction } from './form.tsx';
+import t from './i18n/es.json';
+
+export function NameEditor({ change }: { change: ChangeOf<'NameChange'> | null }) {
+  const [entity, setEntity] = useState<Entity | null>(
+    change?.slug ? { slug: change.slug, name: change.name } : null,
+  );
+  const [current, setCurrent] = useState<NamesQuery['entity']>(null);
+  const [from, setFrom] = useState(change?.from ?? 1);
+  const [to, setTo] = useState(change?.to ?? 100);
+  const { error, run } = useAction();
+
+  const read = (slug: string, withYears: boolean) =>
+    run(async () => {
+      const { entity: found } = await ask(operations.Names, { slug });
+      setCurrent(found);
+      if (!withYears) return;
+      setFrom(found?.firstYear ?? from);
+      setTo(found?.lastYear ?? to);
+    });
+  // Only when the page opens.
+  useEffect(() => {
+    if (change?.slug) read(change.slug, false);
+  }, []);
+
+  const hint = (name: string | null | undefined) => (name ? `${t.nowCalled} ${name}` : '');
+  return (
+    <ChangeForm
+      change={change}
+      label={t.newChanges.nombre}
+      from={from}
+      to={to}
+      drawn={entity?.slug}
+      onSave={async (id, common, { newName = '', newEnglishName = '' }) => {
+        if (!entity) throw new ApiError('NOT_CHOSEN', 'Nothing chosen');
+        if (!newName.trim() && !newEnglishName.trim()) throw new ApiError('NO_NAME', 'No name');
+        const names = { name: newName, englishName: newEnglishName };
+        const input = { ...common, slug: entity.slug, ...names };
+        return (await ask(operations.SaveNameChange, { id, change: input })).saveNameChange.id;
+      }}
+    >
+      <ErrorMessage>{error}</ErrorMessage>
+      <EntityPicker
+        label={t.findAny}
+        entity={entity}
+        onChoose={(chosen) => {
+          setEntity(chosen);
+          // Nearly always it is the name of its whole life that is wrong.
+          read(chosen.slug, true);
+        }}
+      />
+      <fieldset>
+        <legend>{t.newNames}</legend>
+        <small>{t.newNamesHint}</small>
+        <Field
+          label={t.spanishName}
+          name="newName"
+          hint={hint(current?.name)}
+          maxLength={200}
+          required={false}
+          defaultValue={change?.newName ?? ''}
+        />
+        <Field
+          label={t.englishName}
+          name="newEnglishName"
+          hint={hint(current?.englishName)}
+          maxLength={200}
+          required={false}
+          defaultValue={change?.newEnglishName ?? ''}
+        />
+      </fieldset>
+      <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
+    </ChangeForm>
+  );
+}
