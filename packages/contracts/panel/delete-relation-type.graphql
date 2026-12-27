@@ -1,0 +1,3 @@
+mutation DeleteRelationType($code: String!) {
+  deleteRelationType(code: $code)
+}

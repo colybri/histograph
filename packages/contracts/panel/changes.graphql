@@ -16,7 +16,7 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
     from
     to
     ... on RelationChange {
-      type
+      typeName
       holds
       objectName
     }

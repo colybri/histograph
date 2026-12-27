@@ -1,10 +1,8 @@
-import { queries, type StateCardQuery } from '@histograph/contracts';
+import { queries } from '@histograph/contracts';
 import { Citations } from './citations.tsx';
+import { Relations } from './relations.tsx';
 import { formatArea, formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
-
-type Card = NonNullable<StateCardQuery['entity']>;
-type Relation = Card['relations'][number];
 
 /** The rest of what is known about a state. The map already shows its name and its extent. */
 export default function StateCard({
@@ -54,29 +52,7 @@ export default function StateCard({
             </dd>
           </div>
         )}
-        {groupRelations(entity, year).map(({ label, relations }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              {relations.map(({ type, entity: other }, i) => (
-                <span key={other.slug}>
-                  {i > 0 && ', '}
-                  {type === 'BELONGS_TO_GROUP' ? (
-                    other.name
-                  ) : (
-                    <button
-                      type="button"
-                      className="atlas-link"
-                      onClick={() => onGo(other.slug, year)}
-                    >
-                      {other.name}
-                    </button>
-                  )}
-                </span>
-              ))}
-            </dd>
-          </div>
-        ))}
+        <Relations entity={entity} year={year} onGo={onGo} onGoToCity={onGoToCity} />
         <Cities apiUrl={apiUrl} slug={slug} year={year} onGoToCity={onGoToCity} />
       </dl>
       {territory && (
@@ -129,18 +105,4 @@ function Cities({
       </dd>
     </div>
   );
-}
-
-/** The ones of this year, with the same words together. */
-export function groupRelations(
-  { name, relations }: Pick<Card, 'name' | 'relations'>,
-  year: number,
-): { label: string; relations: Relation[] }[] {
-  const current = relations.filter(
-    ({ from, to, entity }) =>
-      // The heart of an empire has its name, and says nothing new.
-      from <= year && to >= year && entity.name !== name,
-  );
-  const groups = Map.groupBy(current, ({ type, inverse }) => t.relations[type][inverse ? 1 : 0]);
-  return [...groups].map(([label = '', group]) => ({ label, relations: group }));
 }

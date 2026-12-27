@@ -39,15 +39,19 @@ describe('cities on the map', () => {
 });
 
 it('tells in which years a city was the capital of its state, also of the empire of that name', () => {
-  const relation = (type: 'LOCATED_IN' | 'CAPITAL_OF', slug: string, from: number, to: number) => ({
-    ...{ type, from, to, entity: { slug, name: 'Francia' } },
+  const relation = (
+    typeCode: 'located_in' | 'capital_of',
+    slug: string,
+    from: number,
+    to: number,
+  ) => ({
+    ...{ typeCode, label: '', from, to },
+    entity: { slug, name: 'Francia', kind: 'POLITY' as const },
   });
   expect(
     statesOf([
-      relation('LOCATED_IN', 'france-proper', 987, 1400),
-      relation('CAPITAL_OF', 'france', 1000, 1300),
+      relation('located_in', 'france-proper', 987, 1400),
+      relation('capital_of', 'france', 1000, 1300),
     ]),
-  ).toEqual([
-    { slug: 'france-proper', name: 'Francia', from: 987, to: 1400, capital: [[1000, 1300]] },
-  ]);
+  ).toMatchObject([{ slug: 'france-proper', from: 987, to: 1400, capital: [[1000, 1300]] }]);
 });

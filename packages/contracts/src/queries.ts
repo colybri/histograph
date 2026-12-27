@@ -26,18 +26,6 @@ export type EntityKind =
   /** A state, or an empire made of several. */
   | 'POLITY';
 
-export type RelationType =
-  | 'ALLIED_WITH'
-  /** The group is a name for independent states, such as the Warring States. */
-  | 'BELONGS_TO_GROUP'
-  | 'CAPITAL_OF'
-  /** From a city to the state that has it. */
-  | 'LOCATED_IN'
-  | 'NOMINAL_VASSAL_OF'
-  | 'PART_OF'
-  | 'PERSONAL_UNION_WITH'
-  | 'VASSAL_OF';
-
 export type CityCardQueryVariables = Exact<{
   slug: string;
 }>;
@@ -53,10 +41,11 @@ export type CityCardQuery = {
       citations: Array<{ locator: string; title: string; url: string; license: string }>;
     } | null;
     relations: Array<{
-      type: RelationType;
+      typeCode: string;
+      label: string;
       from: number;
       to: number;
-      entity: { slug: string; name: string };
+      entity: { slug: string; name: string; kind: EntityKind };
     }>;
   } | null;
 };
@@ -96,11 +85,11 @@ export type StateCardQuery = {
       citations: Array<{ locator: string; title: string; url: string; license: string }>;
     }>;
     relations: Array<{
-      type: RelationType;
-      inverse: boolean;
+      typeCode: string;
+      label: string;
       from: number;
       to: number;
-      entity: { slug: string; name: string };
+      entity: { slug: string; name: string; kind: EntityKind };
     }>;
   } | null;
 };
@@ -127,7 +116,7 @@ export type VersionQuery = { version: string };
 export type QueryHash<Result, Variables> = string & { __types?: [Result, Variables] };
 
 export const queries = {
-  CityCard: '515b8fa2236f09da4b9f66ebab820d3155fafea8e7622f084d9e181f277c4bf4' as QueryHash<
+  CityCard: '7d94442076a0e51a8555171feac818d32996f3a986ca279853d5f59d08f0762e' as QueryHash<
     CityCardQuery,
     CityCardQueryVariables
   >,
@@ -135,7 +124,7 @@ export const queries = {
     SearchQuery,
     SearchQueryVariables
   >,
-  StateCard: 'a9405b29eed53320f4fcef0991a89c271eeaaf3c32c073612bd9e9d81e42149d' as QueryHash<
+  StateCard: 'fd39898fd3b2b19b3907f10d2ec1ae6d67345de2bb087a17acccca4f2cbb8acc' as QueryHash<
     StateCardQuery,
     StateCardQueryVariables
   >,

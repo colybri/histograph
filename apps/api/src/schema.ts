@@ -40,6 +40,12 @@ import {
   requireRole,
 } from './members.ts';
 import { propose, requireProgram } from './proposals.ts';
+import {
+  addRelationType,
+  deleteRelationType,
+  listRelationTypes,
+  type RelationKind,
+} from './relation-types.ts';
 
 const builder = createBuilder();
 
@@ -73,8 +79,23 @@ const RelationType = builder.enumType('RelationType', {
     PERSONAL_UNION_WITH: { value: 'personal_union_with' },
     LOCATED_IN: { value: 'located_in', description: 'From a city to the state that has it.' },
     CAPITAL_OF: { value: 'capital_of' },
+    OTHER: { value: 'other', description: 'One that members have added. `typeCode` says which.' },
   },
 } as const);
+type KnownType = (typeof RelationType)['$inferType'];
+const KNOWN_TYPES: readonly KnownType[] = [
+  'part_of',
+  'belongs_to_group',
+  'vassal_of',
+  'nominal_vassal_of',
+  'allied_with',
+  'personal_union_with',
+  'located_in',
+  'capital_of',
+];
+const knownType = (code: string): KnownType => KNOWN_TYPES.find((type) => type === code) ?? 'other';
+const OLD_TYPE = 'Use `typeCode`: members can add types.';
+const TYPE_CODE = 'One of the codes in `relationTypes`, such as "vassal_of".';
 
 const EntityKind = builder.enumType('EntityKind', {
   values: {
@@ -167,7 +188,12 @@ const RelationObject = builder.objectRef<Relation>('Relation').implement({
   fields: (t) => ({
     type: t.field({
       type: RelationType,
-      resolve: ({ type }) => type as (typeof RelationType)['$inferType'],
+      deprecationReason: OLD_TYPE,
+      resolve: ({ type }) => knownType(type),
+    }),
+    typeCode: t.exposeString('type', { description: TYPE_CODE }),
+    label: t.exposeString('label', {
+      description: 'What this entity is for the other, in Spanish: "Vasallo de" or "Sus vasallos".',
     }),
     inverse: t.exposeBoolean('inverse', {
       description: 'The relation goes from the other entity to this one: it is part of this one.',
@@ -442,8 +468,11 @@ builder.objectRef<RelationChange>('RelationChange').implement({
   fields: (t) => ({
     type: t.field({
       type: RelationType,
-      resolve: ({ type }) => type as (typeof RelationType)['$inferType'],
+      deprecationReason: OLD_TYPE,
+      resolve: ({ type }) => knownType(type),
     }),
+    typeCode: t.exposeString('type', { description: TYPE_CODE }),
+    typeName: t.exposeString('typeName', { description: 'In Spanish.' }),
     holds: t.exposeBoolean('holds', {
       description: 'False to take from the map a relation that did not exist.',
     }),
@@ -455,25 +484,30 @@ builder.objectRef<RelationChange>('RelationChange').implement({
   }),
 });
 
-const RelationKinds = builder
-  .objectRef<{ code: string; subject_kind: string; object_kind: string }>('RelationKinds')
-  .implement({
-    description: 'What a relation can go from and to.',
-    fields: (t) => ({
-      type: t.field({
-        type: RelationType,
-        resolve: ({ code }) => code as (typeof RelationType)['$inferType'],
-      }),
-      subject: t.field({
-        type: EntityKind,
-        resolve: ({ subject_kind }) => subject_kind as Entity['kind'],
-      }),
-      object: t.field({
-        type: EntityKind,
-        resolve: ({ object_kind }) => object_kind as Entity['kind'],
-      }),
+const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement({
+  description: 'What a relation can go from and to.',
+  fields: (t) => ({
+    type: t.field({
+      type: RelationType,
+      deprecationReason: OLD_TYPE,
+      resolve: ({ code }) => knownType(code),
     }),
-  });
+    code: t.exposeString('code'),
+    name: t.exposeString('name', { description: 'In Spanish: "Vasallo de".' }),
+    inverse: t.exposeString('inverse', {
+      description: 'The same from the other side: "Sus vasallos".',
+    }),
+    custom: t.exposeBoolean('custom', { description: 'Whether a member added it.' }),
+    subject: t.field({
+      type: EntityKind,
+      resolve: ({ subject_kind }) => subject_kind as Entity['kind'],
+    }),
+    object: t.field({
+      type: EntityKind,
+      resolve: ({ object_kind }) => object_kind as Entity['kind'],
+    }),
+  }),
+});
 
 const NewState = builder.inputType('NewState', {
   fields: (t) => ({
@@ -527,7 +561,8 @@ const RelationChangeInput = builder.inputType('RelationChangeInput', {
   description: `Both entities are on the map. ${YEAR}`,
   fields: (t) => ({
     subject: t.string({ required: true, description: 'The slug of the one it goes from.' }),
-    type: t.field({ type: RelationType, required: true }),
+    type: t.field({ type: RelationType, deprecationReason: OLD_TYPE }),
+    typeCode: t.string({ description: TYPE_CODE }),
     object: t.string({ required: true, description: 'The slug of the one it goes to.' }),
     holds: t.boolean({
       required: true,
@@ -635,6 +670,17 @@ const NewApiKey = builder.objectRef<{ apiKey: ApiKey; secret: string }>('NewApiK
   }),
 });
 
+/** The code goes first. The enum is for the clients from before it. */
+function readType<Input extends { type?: unknown; typeCode?: string | null | undefined }>({
+  type,
+  typeCode,
+  ...change
+}: Input) {
+  const code = typeCode ?? type;
+  if (typeof code !== 'string') throw badInput('"typeCode" is missing');
+  return { ...change, type: code };
+}
+
 const isStateChange = (change: Change): change is StateChange => change.kind === 'state';
 
 builder.queryType({
@@ -714,8 +760,7 @@ builder.queryType({
     }),
     relationTypes: t.field({
       type: [RelationKinds],
-      resolve: (_root, _args, { database }) =>
-        database.selectFrom('relation_type').selectAll().orderBy('code').execute(),
+      resolve: (_root, _args, { database }) => listRelationTypes(database),
     }),
     proposedChange: t.field({
       type: ChangeType,
@@ -814,7 +859,7 @@ builder.mutationType({
       resolve: (_root, { change, idempotencyKey }, { program, database }) => {
         const from = requireProgram(program);
         return propose(database, from, idempotencyKey, (transaction, origin) =>
-          saveRelationChange(transaction, from.member, null, change, origin),
+          saveRelationChange(transaction, from.member, null, readType(change), origin),
         );
       },
     }),
@@ -837,7 +882,7 @@ builder.mutationType({
       description: SAVE,
       args: { id: t.arg.id(), change: t.arg({ type: RelationChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
-        saveRelationChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+        saveRelationChange(database, requireRole(viewer, 'editor'), id ?? null, readType(change)),
     }),
     stepChange: t.field({
       type: ChangeType,
@@ -885,6 +930,31 @@ builder.mutationType({
       resolve: (_root, { id }, { viewer, database }) => {
         requireRole(viewer, 'admin');
         return revokeApiKey(database, id);
+      },
+    }),
+    addRelationType: t.field({
+      type: RelationKinds,
+      description: 'Only for administrators.',
+      args: {
+        name: t.arg.string({ required: true, description: 'In Spanish: "Vasallo de".' }),
+        inverse: t.arg.string({
+          description: 'From the other side. Nothing if it is the same, as in an alliance.',
+        }),
+        subject: t.arg({ type: EntityKind, required: true }),
+        object: t.arg({ type: EntityKind, required: true }),
+      },
+      resolve: (_root, args, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return addRelationType(database, args);
+      },
+    }),
+    deleteRelationType: t.field({
+      type: 'String',
+      description: 'Only one that a member added and nobody has used. Returns its code.',
+      args: { code: t.arg.string({ required: true }) },
+      resolve: (_root, { code }, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return deleteRelationType(database, code);
       },
     }),
     addMember: t.field({

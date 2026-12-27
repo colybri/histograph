@@ -152,7 +152,7 @@ Publicar, rechazar y quitar del mapa son pasos de los administradores. Los demá
 | --- | --- |
 | Lector | Ver el panel |
 | Editor | Lo anterior, preparar cambios, que solo él y los administradores pueden corregir, y enviarlos a revisión |
-| Administrador | Lo anterior, publicar los cambios, quitarlos del mapa y gestionar a las personas y las claves de la API |
+| Administrador | Lo anterior, publicar los cambios, quitarlos del mapa y gestionar a las personas, los tipos de relación y las claves de la API |
 
 Un cambio de rol se aplica al momento. A quien se le cierra el acceso pierde sus sesiones, pero su nombre se conserva, porque el historial lo cita. Siempre queda al menos un administrador.
 

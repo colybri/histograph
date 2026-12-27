@@ -135,7 +135,7 @@ Las ciudades de un imperio compuesto son las de sus miembros en ese año. La API
 
 ## Relaciones
 
-Los tipos viven en una tabla, así que se añaden desde el panel. Los primeros son `part_of`, `belongs_to_group`, `vassal_of`, `nominal_vassal_of`, `allied_with`, `personal_union_with`, `located_in` y `capital_of`. Después llegarán otros como `sucede_a`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
+Los tipos viven en una tabla, `relation_type`, con su nombre desde cada lado: «Vasallo de» y «Sus vasallos». Los administradores añaden otros desde el panel, y las fichas del mapa los muestran sin cambiar el código. Un tipo solo se puede borrar si nadie lo ha usado, y los del proyecto no se borran, porque el mapa se apoya en ellos. Los primeros son `part_of`, `belongs_to_group`, `vassal_of`, `nominal_vassal_of`, `allied_with`, `personal_union_with`, `located_in` y `capital_of`. Después llegarán otros como `sucede_a`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
 
 ### Genealogías en Neo4j
 

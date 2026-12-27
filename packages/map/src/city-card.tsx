@@ -1,9 +1,13 @@
 import { type CityCardQuery, queries } from '@histograph/contracts';
 import { Citations } from './citations.tsx';
+import { Relations } from './relations.tsx';
 import { formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
 
 type Relation = NonNullable<CityCardQuery['entity']>['relations'][number];
+
+/** The state of the city says them already. */
+const SHOWN = ['located_in', 'capital_of'];
 
 /** The state of a city in each year, and since when it is known. */
 export default function CityCard({
@@ -11,18 +15,20 @@ export default function CityCard({
   slug,
   year,
   onGo,
+  onGoToCity,
 }: {
   apiUrl: string;
   slug: string;
   year: number;
   /** Goes to a state in this year. */
   onGo: (slug: string, year: number) => void;
+  onGoToCity: (slug: string) => void;
 }) {
   const card = useCard(apiUrl, queries.CityCard, { slug });
   if (card === 'loading') return <p role="status">{t.cardLoading}</p>;
   if (card === 'failed' || !card.entity?.city) return <p role="status">{t.cardFailed}</p>;
 
-  const { city, firstYear, relations, wikidataId } = card.entity;
+  const { name, city, firstYear, relations, wikidataId } = card.entity;
   const states = statesOf(relations);
   const current = states.filter(({ from, to }) => from <= year && to >= year);
   return (
@@ -43,6 +49,15 @@ export default function CityCard({
             ))}
           </dd>
         </div>
+        <Relations
+          entity={{
+            name,
+            relations: relations.filter(({ typeCode }) => !SHOWN.includes(typeCode)),
+          }}
+          year={year}
+          onGo={onGo}
+          onGoToCity={onGoToCity}
+        />
         {firstYear !== null && (
           <div>
             <dt>{t.citySince[city.since]}</dt>
@@ -76,9 +91,9 @@ export default function CityCard({
 
 /** In order of time, each with the years in which the city was a capital, of it or of its empire. */
 export function statesOf(relations: readonly Relation[]) {
-  const capitals = relations.filter(({ type }) => type === 'CAPITAL_OF');
+  const capitals = relations.filter(({ typeCode }) => typeCode === 'capital_of');
   return relations
-    .filter(({ type }) => type === 'LOCATED_IN')
+    .filter(({ typeCode }) => typeCode === 'located_in')
     .map(({ from, to, entity }) => ({
       ...entity,
       from,

@@ -259,6 +259,28 @@ it('replaces the state of a city, and takes away a relation that did not exist',
   expect(await relations('middle-city', 'capital_of')).toEqual(['empire 1-99']);
 });
 
+it('takes a type that members added from any of its sides if it is the same from both', async () => {
+  const kinds = { subject_kind: 'polity', object_kind: 'polity', custom: true };
+  await database
+    .insertInto('relation_type')
+    .values([
+      { ...kinds, code: 'traded_with', name: 'Con', inverse: 'Con', both_ways: true },
+      { ...kinds, code: 'paid_to', name: 'Pagó a', inverse: 'Cobró de' },
+    ])
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
+  for (const type of ['traded_with', 'paid_to']) {
+    await publish({ entity: 'empire', type, object: 'neighbour' });
+    await publish({
+      ...{ entity: 'neighbour', type, object: 'empire', holds: false },
+      years: [100, 200],
+    });
+  }
+  await updateMap(database, storage);
+  expect(await relations('empire', 'traded_with')).toEqual(['neighbour 1-99']);
+  expect(await relations('empire', 'paid_to')).toEqual(['neighbour 1-200']);
+});
+
 it('says why a change cannot be applied, and applies the rest', async () => {
   const sea = await publish({ entity: 'empire', box: [0, -9, 10, -1] });
   const late = await publish({ entity: 'empire', box: [0, 0, 5, 10], years: [500, 600] });

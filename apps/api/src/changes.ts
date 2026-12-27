@@ -54,6 +54,7 @@ export interface CityChange extends Common, City {
 export interface RelationChange extends Common {
   kind: 'relation';
   type: string;
+  typeName: string;
   holds: boolean;
   objectSlug: string | null;
   objectName: string;
@@ -116,13 +117,14 @@ const select = sql`
       WHEN y.change_id IS NOT NULL THEN 'city' ELSE 'relation' END AS kind,
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
-    r.type, r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
+    r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
   LEFT JOIN api_key k ON k.id = c.api_key_id
   LEFT JOIN change_territory t ON t.change_id = c.id
   LEFT JOIN change_city y ON y.change_id = c.id
   LEFT JOIN change_relation r ON r.change_id = c.id
+  LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
 `;

@@ -122,7 +122,10 @@ export type RelationChangeInput = {
   /** The slug of the one it goes from. */
   subject: string;
   to: number;
-  type: RelationType;
+  /** @deprecated Use `typeCode`: members can add types. */
+  type: RelationType | null | undefined;
+  /** One of the codes in `relationTypes`, such as "vassal_of". */
+  typeCode: string | null | undefined;
 };
 
 export type RelationType =
@@ -133,6 +136,8 @@ export type RelationType =
   /** From a city to the state that has it. */
   | 'LOCATED_IN'
   | 'NOMINAL_VASSAL_OF'
+  /** One that members have added. `typeCode` says which. */
+  | 'OTHER'
   | 'PART_OF'
   | 'PERSONAL_UNION_WITH'
   | 'VASSAL_OF';
@@ -186,6 +191,15 @@ export type AddMemberMutationVariables = Exact<{
 export type AddMemberMutation = {
   addMember: { url: string; expiresAt: string; member: { name: string } };
 };
+
+export type AddRelationTypeMutationVariables = Exact<{
+  name: string;
+  inverse: string | null | undefined;
+  subject: EntityKind;
+  object: EntityKind;
+}>;
+
+export type AddRelationTypeMutation = { addRelationType: { code: string } };
 
 export type ApiKeysQueryVariables = Exact<{ [key: string]: never }>;
 
@@ -276,7 +290,7 @@ export type ChangeQuery = {
       }
     | {
         __typename: 'RelationChange';
-        type: RelationType;
+        typeCode: string;
         holds: boolean;
         objectSlug: string | null;
         objectName: string;
@@ -338,7 +352,7 @@ export type ChangesQuery = {
       }
     | {
         __typename: 'RelationChange';
-        type: RelationType;
+        typeName: string;
         holds: boolean;
         objectName: string;
         id: string;
@@ -412,6 +426,12 @@ export type DeleteChangeMutationVariables = Exact<{
 
 export type DeleteChangeMutation = { deleteChange: string };
 
+export type DeleteRelationTypeMutationVariables = Exact<{
+  code: string;
+}>;
+
+export type DeleteRelationTypeMutation = { deleteRelationType: string };
+
 export type FindEntitiesQueryVariables = Exact<{
   text: string;
 }>;
@@ -435,7 +455,14 @@ export type MembersQuery = {
 export type RelationTypesQueryVariables = Exact<{ [key: string]: never }>;
 
 export type RelationTypesQuery = {
-  relationTypes: Array<{ type: RelationType; subject: EntityKind; object: EntityKind }>;
+  relationTypes: Array<{
+    code: string;
+    name: string;
+    inverse: string;
+    custom: boolean;
+    subject: EntityKind;
+    object: EntityKind;
+  }>;
 };
 
 export type ReviewQueryVariables = Exact<{
@@ -524,6 +551,11 @@ export const operations = {
       AddMemberMutation,
       AddMemberMutationVariables
     >,
+  AddRelationType:
+    'mutation AddRelationType($name:String!$inverse:String$subject:EntityKind!$object:EntityKind!){addRelationType(name:$name inverse:$inverse subject:$subject object:$object){code}}' as Operation<
+      AddRelationTypeMutation,
+      AddRelationTypeMutationVariables
+    >,
   ApiKeys:
     'query ApiKeys{apiKeys{id name author canPublish expiresAt lastUsedAt revoked}}' as Operation<
       ApiKeysQuery,
@@ -545,12 +577,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on RelationChange{type holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on RelationChange{type holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -572,6 +604,11 @@ export const operations = {
     DeleteChangeMutation,
     DeleteChangeMutationVariables
   >,
+  DeleteRelationType:
+    'mutation DeleteRelationType($code:String!){deleteRelationType(code:$code)}' as Operation<
+      DeleteRelationTypeMutation,
+      DeleteRelationTypeMutationVariables
+    >,
   FindEntities:
     'query FindEntities($text:String!){search(text:$text first:30){kind slug name firstYear lastYear}}' as Operation<
       FindEntitiesQuery,
@@ -581,10 +618,11 @@ export const operations = {
     MembersQuery,
     MembersQueryVariables
   >,
-  RelationTypes: 'query RelationTypes{relationTypes{type subject object}}' as Operation<
-    RelationTypesQuery,
-    RelationTypesQueryVariables
-  >,
+  RelationTypes:
+    'query RelationTypes{relationTypes{code name inverse custom subject object}}' as Operation<
+      RelationTypesQuery,
+      RelationTypesQueryVariables
+    >,
   Review:
     'query Review($id:ID!){proposedChange(id:$id){status steps updating problem history{step author note at}}}' as Operation<
       ReviewQuery,

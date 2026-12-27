@@ -1,8 +1,4 @@
-import {
-  operations,
-  type RelationType,
-  type RelationTypesQuery,
-} from '@histograph/contracts/panel';
+import { operations, type RelationTypesQuery } from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import { ChangeForm, type ChangeOf, YearsFields } from './change-form.tsx';
@@ -14,7 +10,7 @@ type Kinds = RelationTypesQuery['relationTypes'][number];
 
 export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> | null }) {
   const [types, setTypes] = useState<Kinds[]>([]);
-  const [type, setType] = useState<RelationType>(change?.type ?? 'PART_OF');
+  const [type, setType] = useState(change?.typeCode ?? 'part_of');
   const [holds, setHolds] = useState(change?.holds ?? true);
   const [subject, setSubject] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
@@ -29,10 +25,10 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
   useEffect(() => {
     run(async () => setTypes((await ask(operations.RelationTypes, {})).relationTypes));
   }, []);
-  const kinds = types.find((one) => one.type === type);
+  const kinds = types.find((one) => one.code === type);
 
-  const changeType = (next: RelationType) => {
-    const after = types.find((one) => one.type === next);
+  const changeType = (next: string) => {
+    const after = types.find((one) => one.code === next);
     // A city cannot stay where a state goes.
     if (after?.subject !== kinds?.subject) setSubject(null);
     if (after?.object !== kinds?.object) setObject(null);
@@ -49,7 +45,7 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
       onSave={async (id, common) => {
         if (!subject || !object) throw new ApiError('NOT_BOTH', 'One is missing');
         const ends = { subject: subject.slug, object: object.slug };
-        const input = { ...common, ...ends, type, holds };
+        const input = { ...common, ...ends, type: null, typeCode: type, holds };
         const { saveRelationChange } = await ask(operations.SaveRelationChange, {
           id,
           change: input,
@@ -70,22 +66,19 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
           />
           <label className="field">
             {t.relationType}
-            <select
-              value={type}
-              onChange={({ target }) => changeType(target.value as RelationType)}
-            >
+            <select value={type} onChange={({ target }) => changeType(target.value)}>
               {types.map((one) => (
-                <option key={one.type} value={one.type}>
-                  {t.relationTypes[one.type]}
+                <option key={one.code} value={one.code}>
+                  {one.name}
                 </option>
               ))}
             </select>
           </label>
-          {type === 'LOCATED_IN' && <small>{t.oneState}</small>}
+          {type === 'located_in' && <small>{t.oneState}</small>}
           <EntityPicker
             key={`object ${kinds.object}`}
             kind={kinds.object}
-            label={`${t.relationTypes[type]} (${t.kinds[kinds.object].name.toLowerCase()})`}
+            label={`${kinds.name} (${t.kinds[kinds.object].name.toLowerCase()})`}
             entity={object}
             onChoose={setObject}
           />

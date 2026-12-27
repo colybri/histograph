@@ -162,7 +162,7 @@ describe('card of a state', () => {
 
   it('joins the periods of a relation that follow each other, and hides drafts', async () => {
     const { data } = await ask(queries.StateCard, { slug: 'roman-empire' });
-    const aragon = { type: 'PART_OF', inverse: true, entity: { slug: 'aragon' } };
+    const aragon = { typeCode: 'part_of', label: 'Formado por', entity: { slug: 'aragon' } };
     expect(data.entity.relations).toHaveLength(3);
     expect(data.entity.relations).toMatchObject([
       { from: -26, to: 200, entity: { slug: 'roman-empire-proper' } },
@@ -197,8 +197,20 @@ describe('cities', () => {
       lastYear: 2024,
       city: { since: 'FOUNDED', citations: [{ locator: 'city 7' }] },
       relations: [
-        { type: 'LOCATED_IN', from: 1, to: 100, entity: { slug: 'aragon' } },
-        { type: 'CAPITAL_OF', from: 20, to: 40, entity: { slug: 'roman-empire' } },
+        {
+          typeCode: 'located_in',
+          label: 'Pertenece a',
+          from: 1,
+          to: 100,
+          entity: { slug: 'aragon' },
+        },
+        {
+          typeCode: 'capital_of',
+          label: 'Capital de',
+          from: 20,
+          to: 40,
+          entity: { slug: 'roman-empire' },
+        },
       ],
     });
   });
@@ -222,8 +234,8 @@ describe('cities', () => {
 
   it('are not among the relations of the state', async () => {
     const { data } = await ask(queries.StateCard, { slug: 'aragon' });
-    const types = data.entity.relations.map(({ type }: { type: string }) => type);
-    expect(new Set(types)).toEqual(new Set(['PART_OF']));
+    const types = data.entity.relations.map(({ typeCode }: { typeCode: string }) => typeCode);
+    expect(new Set(types)).toEqual(new Set(['part_of']));
   });
 
   it('rejects a year out of range', async () => {

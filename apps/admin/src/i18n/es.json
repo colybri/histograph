@@ -32,7 +32,7 @@
     },
     "ADMIN": {
       "name": "Administrador",
-      "can": "Lo mismo que un editor, publica y deshace los cambios, y gestiona a las personas y las claves de la API."
+      "can": "Lo mismo que un editor, publica y deshace los cambios, y gestiona a las personas, los tipos de relación y las claves de la API."
     }
   },
   "role": "Función",
@@ -71,7 +71,10 @@
     "NO_REASON": "Escribe por qué lo rechazas.",
     "NOT_ON_MAP": "Lo que cambia ya no está en el mapa. Devuélvelo a borrador y elígelo de nuevo.",
     "IN_USE": "Otros cambios publicados dependen de lo que este añadió. Deshaz antes esos.",
-    "TOO_BIG": "El fichero es demasiado grande: el máximo son 20 MB."
+    "TOO_BIG": "El fichero es demasiado grande: el máximo son 20 MB.",
+    "TYPE_EXISTS": "Ya hay un tipo de relación con ese nombre.",
+    "TYPE_IN_USE": "Hay cambios que usan este tipo, así que no se puede borrar.",
+    "NO_INVERSE": "Escribe cómo se dice al revés: solo puede faltar si une dos cosas de la misma clase."
   },
   "changes": "Cambios",
   "changesHint": "Un borrador no se ve en el mapa público. Llega a él cuando un administrador lo publica, en menos de cinco minutos.",
@@ -193,16 +196,7 @@
   "stateOfCity": "El estado al que pertenece sale de las fronteras de cada año. Si no es el correcto, prepara también un cambio en su relación «Pertenece a».",
   "relation": "Relación",
   "relationType": "Tipo de relación",
-  "relationTypes": {
-    "PART_OF": "Parte de",
-    "BELONGS_TO_GROUP": "Dentro del grupo",
-    "VASSAL_OF": "Vasallo de",
-    "NOMINAL_VASSAL_OF": "Vasallo nominal de",
-    "ALLIED_WITH": "Aliado de",
-    "PERSONAL_UNION_WITH": "Unión personal con",
-    "LOCATED_IN": "Pertenece a",
-    "CAPITAL_OF": "Capital de"
-  },
+  "relationTypes": "Tipos de relación",
   "oneState": "Una ciudad está en un solo estado cada año: este ocupará el lugar del que tenga en el mapa.",
   "holds": "Existió en esos años",
   "doesNotHold": "No existió en esos años",
@@ -315,5 +309,14 @@
   },
   "findSlug": "Encontrar un identificador",
   "findAny": "Buscar un estado o una ciudad",
-  "findSlugHint": "Elige uno para ver qué escribir en slug o en object."
+  "findSlugHint": "Elige uno para ver qué escribir en slug o en object.",
+  "relationTypesHint": "Con ellos se dice qué unió a dos estados o ciudades. Los que añadas aparecen al preparar un cambio y, cuando se publique una relación de ese tipo, en las fichas del mapa.",
+  "inverseName": "Al revés",
+  "between": "Entre",
+  "typeCode": "Código",
+  "newRelationType": "Nuevo tipo de relación",
+  "typeNameHint": "Como se lee antes del otro nombre: «Vasallo de».",
+  "inverseHint": "Desde el otro lado: «Sus vasallos». Déjalo vacío si es igual, como «Aliado de».",
+  "goesFrom": "Desde",
+  "goesTo": "Hasta"
 }
