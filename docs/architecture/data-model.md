@@ -157,9 +157,15 @@ Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus 
 
 ## Cambios
 
-Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, con su autor, su fuente y su situación. `change_territory` añade las fronteras propuestas y sus años. El estado es uno del mapa o uno nuevo, con sus nombres. El porqué está en el [ADR 0013](../adr/0013-changes-as-proposals.md).
+Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, con su autor, su fuente y su situación. Cada cambio tiene además una fila en una de estas tablas, con sus años:
 
-De momento solo hay borradores de estados y fronteras. Todavía no se pueden revisar ni publicar.
+- `change_territory`: las fronteras de un estado.
+- `change_city`: el punto de una ciudad y qué se sabe de su primer año.
+- `change_relation`: que una entidad tuvo una relación con otra o, con `holds` a falso, que no la tuvo.
+
+El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0013](../adr/0013-changes-as-proposals.md).
+
+De momento solo hay borradores: todavía no se pueden revisar ni publicar. Al publicar, un `located_in` sustituirá al que tenga la ciudad en esos años, porque solo puede estar en un estado.
 
 ## Procedencia
 

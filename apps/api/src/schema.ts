@@ -3,12 +3,17 @@ import { bordersOf } from './borders.ts';
 import { createBuilder } from './builder.ts';
 import {
   bordersOfChange,
+  type Change,
+  type CityChange,
   canEdit,
   deleteChange,
   findChange,
   listChanges,
+  type RelationChange,
   type StateChange,
-  saveChange,
+  saveCityChange,
+  saveRelationChange,
+  saveStateChange,
 } from './changes.ts';
 import {
   type Citation,
@@ -312,8 +317,10 @@ const ChangeStatus = builder.enumType('ChangeStatus', {
   },
 } as const);
 
-const StateChangeType = builder.objectRef<StateChange>('StateChange').implement({
-  description: `A proposal: in those years, the state had these borders. ${YEAR}`,
+const ChangeType = builder.interfaceRef<Change>('Change').implement({
+  description: `What a member proposes. ${YEAR}`,
+  resolveType: ({ kind }) =>
+    ({ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
     status: t.field({ type: ChangeStatus, resolve: ({ status }) => status }),
@@ -325,19 +332,25 @@ const StateChangeType = builder.objectRef<StateChange>('StateChange').implement(
     }),
     slug: t.exposeString('slug', {
       nullable: true,
-      description: 'Nothing for a state that is not on the map yet.',
+      description: 'Of what changes. Nothing if it is not on the map yet.',
     }),
     name: t.exposeString('name'),
-    englishName: t.exposeString('englishName', {
-      nullable: true,
-      description: 'Only for a new state.',
-    }),
-    wikidataId: t.exposeString('wikidataId', {
-      nullable: true,
-      description: 'Only for a new state.',
-    }),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
+    sourceTitle: t.exposeString('sourceTitle'),
+    sourceUrl: t.exposeString('sourceUrl', { nullable: true }),
+    locator: t.exposeString('locator', { description: 'The place inside the source.' }),
+    note: t.exposeString('note'),
+  }),
+});
+
+const ONLY_NEW = 'Only if it is not on the map yet.';
+const StateChangeType = builder.objectRef<StateChange>('StateChange').implement({
+  description: 'In those years, the state had these borders.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    englishName: t.exposeString('englishName', { nullable: true, description: ONLY_NEW }),
+    wikidataId: t.exposeString('wikidataId', { nullable: true, description: ONLY_NEW }),
     borderPrecision: t.field({
       type: BorderPrecision,
       resolve: ({ borderPrecision }) => borderPrecision,
@@ -348,14 +361,66 @@ const StateChangeType = builder.objectRef<StateChange>('StateChange').implement(
       complexity: 100,
       resolve: ({ id }, _args, { database }) => bordersOfChange(database, id),
     }),
-    sourceTitle: t.exposeString('sourceTitle'),
-    sourceUrl: t.exposeString('sourceUrl', { nullable: true }),
-    locator: t.exposeString('locator', { description: 'The place inside the source.' }),
-    note: t.exposeString('note'),
+  }),
+});
+builder.objectRef<CityChange>('CityChange').implement({
+  description: 'The city was there in those years.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    englishName: t.exposeString('englishName', { nullable: true, description: ONLY_NEW }),
+    wikidataId: t.exposeString('wikidataId', { nullable: true, description: ONLY_NEW }),
+    longitude: t.exposeFloat('longitude'),
+    latitude: t.exposeFloat('latitude'),
+    since: t.field({ type: CitySince, resolve: ({ since }) => since }),
+  }),
+});
+builder.objectRef<RelationChange>('RelationChange').implement({
+  description: 'In those years, the entity had, or did not have, this relation with another.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    type: t.field({
+      type: RelationType,
+      resolve: ({ type }) => type as (typeof RelationType)['$inferType'],
+    }),
+    holds: t.exposeBoolean('holds', {
+      description: 'False to take from the map a relation that did not exist.',
+    }),
+    objectSlug: t.exposeString('objectSlug', {
+      nullable: true,
+      description: 'Nothing if the other entity is no longer on the map.',
+    }),
+    objectName: t.exposeString('objectName'),
   }),
 });
 
+const RelationKinds = builder
+  .objectRef<{ code: string; subject_kind: string; object_kind: string }>('RelationKinds')
+  .implement({
+    description: 'What a relation can go from and to.',
+    fields: (t) => ({
+      type: t.field({
+        type: RelationType,
+        resolve: ({ code }) => code as (typeof RelationType)['$inferType'],
+      }),
+      subject: t.field({
+        type: EntityKind,
+        resolve: ({ subject_kind }) => subject_kind as Entity['kind'],
+      }),
+      object: t.field({
+        type: EntityKind,
+        resolve: ({ object_kind }) => object_kind as Entity['kind'],
+      }),
+    }),
+  });
+
 const NewState = builder.inputType('NewState', {
+  fields: (t) => ({
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string({ required: true }),
+    wikidataId: t.string(),
+  }),
+});
+const NewCity = builder.inputType('NewCity', {
   fields: (t) => ({
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string({ required: true }),
@@ -382,6 +447,38 @@ const StateChangeInput = builder.inputType('StateChangeInput', {
     note: t.string(),
   }),
 });
+const CityChangeInput = builder.inputType('CityChangeInput', {
+  description: `It has either \`slug\` or \`newCity\`. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string(),
+    newCity: t.field({ type: NewCity }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    longitude: t.float({ required: true }),
+    latitude: t.float({ required: true }),
+    since: t.field({ type: CitySince, required: true }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+const RelationChangeInput = builder.inputType('RelationChangeInput', {
+  description: `Both entities are on the map. ${YEAR}`,
+  fields: (t) => ({
+    subject: t.string({ required: true, description: 'The slug of the one it goes from.' }),
+    type: t.field({ type: RelationType, required: true }),
+    object: t.string({ required: true, description: 'The slug of the one it goes to.' }),
+    holds: t.boolean({
+      required: true,
+      description: 'False to take from the map a relation that did not exist.',
+    }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
+const isStateChange = (change: Change): change is StateChange => change.kind === 'state';
 
 builder.queryType({
   fields: (t) => ({
@@ -399,8 +496,8 @@ builder.queryType({
         return listMembers(database);
       },
     }),
-    changes: t.field({
-      type: [StateChangeType],
+    proposedChanges: t.field({
+      type: [ChangeType],
       description: 'Only for members. The last ones that someone touched go first.',
       args: { first: t.arg.int({ defaultValue: 50 }) },
       complexity: ({ first }) => ({ field: 1, multiplier: first ?? 50 }),
@@ -409,14 +506,40 @@ builder.queryType({
         return listChanges(database, page(first ?? 50, MAX_PAGE));
       },
     }),
-    change: t.field({
-      type: StateChangeType,
+    changes: t.field({
+      type: [StateChangeType],
+      deprecationReason: 'Use `proposedChanges`, which also has cities and relations.',
+      args: { first: t.arg.int({ defaultValue: 50 }) },
+      complexity: ({ first }) => ({ field: 1, multiplier: first ?? 50 }),
+      resolve: async (_root, { first }, { viewer, database }) => {
+        requireRole(viewer, 'reader');
+        return (await listChanges(database, page(first ?? 50, MAX_PAGE))).filter(isStateChange);
+      },
+    }),
+    relationTypes: t.field({
+      type: [RelationKinds],
+      resolve: (_root, _args, { database }) =>
+        database.selectFrom('relation_type').selectAll().orderBy('code').execute(),
+    }),
+    proposedChange: t.field({
+      type: ChangeType,
       nullable: true,
       description: 'Only for members.',
       args: { id: t.arg.id({ required: true }) },
       resolve: (_root, { id }, { viewer, database }) => {
         requireRole(viewer, 'reader');
         return findChange(database, id);
+      },
+    }),
+    change: t.field({
+      type: StateChangeType,
+      nullable: true,
+      deprecationReason: 'Use `proposedChange`, which also finds cities and relations.',
+      args: { id: t.arg.id({ required: true }) },
+      resolve: async (_root, { id }, { viewer, database }) => {
+        requireRole(viewer, 'reader');
+        const change = await findChange(database, id);
+        return change && isStateChange(change) ? change : null;
       },
     }),
     version: t.string({
@@ -447,15 +570,30 @@ builder.queryType({
   }),
 });
 
+const SAVE = 'Creates a draft or, with an id, replaces the content of one.';
 builder.mutationType({
   description: 'Only for members: editors prepare changes, and administrators manage members.',
   fields: (t) => ({
     saveStateChange: t.field({
       type: StateChangeType,
-      description: 'Creates a draft or, with an id, replaces the content of one.',
+      description: SAVE,
       args: { id: t.arg.id(), change: t.arg({ type: StateChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
-        saveChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+        saveStateChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveCityChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: CityChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveCityChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveRelationChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: RelationChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveRelationChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     deleteChange: t.field({
       type: 'ID',

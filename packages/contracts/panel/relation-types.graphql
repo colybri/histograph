@@ -1,0 +1,7 @@
+query RelationTypes {
+  relationTypes {
+    type
+    subject
+    object
+  }
+}

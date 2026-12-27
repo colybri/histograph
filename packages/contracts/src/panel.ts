@@ -11,6 +11,31 @@ export type ChangeStatus =
   /** Its author is still working on it. */
   'DRAFT' | 'PUBLISHED' | 'REJECTED' | 'REVIEW';
 
+/** It has either `slug` or `newCity`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type CityChangeInput = {
+  from: number;
+  latitude: number;
+  longitude: number;
+  newCity: NewCity | null | undefined;
+  note: string | null | undefined;
+  since: CitySince;
+  slug: string | null | undefined;
+  source: SourceInput;
+  to: number;
+};
+
+/** What is known of the first year of a city. */
+export type CitySince =
+  /** It was already the capital of a state. */
+  | 'CAPITAL'
+  | 'FOUNDED'
+  /** The start of a period with remains in it. */
+  | 'OCCUPIED'
+  /** Someone was born or died there. */
+  | 'PERSON'
+  /** The oldest text that mentions it. */
+  | 'RECORDED';
+
 export type EntityKind =
   | 'CITY'
   /** A name for independent states. */
@@ -27,12 +52,46 @@ export type MemberRole =
   /** Sees the panel. */
   | 'READER';
 
+export type NewCity = {
+  englishName: string;
+  /** In Spanish. */
+  name: string;
+  wikidataId: string | null | undefined;
+};
+
 export type NewState = {
   englishName: string;
   /** In Spanish. */
   name: string;
   wikidataId: string | null | undefined;
 };
+
+/** Both entities are on the map. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type RelationChangeInput = {
+  from: number;
+  /** False to take from the map a relation that did not exist. */
+  holds: boolean;
+  note: string | null | undefined;
+  /** The slug of the one it goes to. */
+  object: string;
+  source: SourceInput;
+  /** The slug of the one it goes from. */
+  subject: string;
+  to: number;
+  type: RelationType;
+};
+
+export type RelationType =
+  | 'ALLIED_WITH'
+  /** The group is a name for independent states, such as the Warring States. */
+  | 'BELONGS_TO_GROUP'
+  | 'CAPITAL_OF'
+  /** From a city to the state that has it. */
+  | 'LOCATED_IN'
+  | 'NOMINAL_VASSAL_OF'
+  | 'PART_OF'
+  | 'PERSONAL_UNION_WITH'
+  | 'VASSAL_OF';
 
 export type SourceInput = {
   /** The place inside it, such as a page. */
@@ -78,38 +137,118 @@ export type ChangeQueryVariables = Exact<{
 }>;
 
 export type ChangeQuery = {
-  change: {
-    id: string;
-    editable: boolean;
-    slug: string | null;
-    name: string;
-    englishName: string | null;
-    wikidataId: string | null;
-    from: number;
-    to: number;
-    borderPrecision: BorderPrecision;
-    borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
-    sourceTitle: string;
-    sourceUrl: string | null;
-    locator: string;
-    note: string;
-  } | null;
+  proposedChange:
+    | {
+        __typename: 'CityChange';
+        englishName: string | null;
+        wikidataId: string | null;
+        longitude: number;
+        latitude: number;
+        since: CitySince;
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+      }
+    | {
+        __typename: 'RelationChange';
+        type: RelationType;
+        holds: boolean;
+        objectSlug: string | null;
+        objectName: string;
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+      }
+    | {
+        __typename: 'StateChange';
+        englishName: string | null;
+        wikidataId: string | null;
+        borderPrecision: BorderPrecision;
+        borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+      }
+    | null;
 };
 
 export type ChangesQueryVariables = Exact<{ [key: string]: never }>;
 
 export type ChangesQuery = {
-  changes: Array<{
-    id: string;
-    status: ChangeStatus;
-    author: string;
-    updatedAt: string;
-    editable: boolean;
-    name: string;
-    slug: string | null;
-    from: number;
-    to: number;
-  }>;
+  proposedChanges: Array<
+    | {
+        __typename: 'CityChange';
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        updatedAt: string;
+        editable: boolean;
+        name: string;
+        slug: string | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'RelationChange';
+        type: RelationType;
+        holds: boolean;
+        objectName: string;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        updatedAt: string;
+        editable: boolean;
+        name: string;
+        slug: string | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'StateChange';
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        updatedAt: string;
+        editable: boolean;
+        name: string;
+        slug: string | null;
+        from: number;
+        to: number;
+      }
+  >;
+};
+
+export type CityQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type CityQuery = {
+  entity: {
+    firstYear: number | null;
+    lastYear: number | null;
+    city: { longitude: number; latitude: number; since: CitySince } | null;
+  } | null;
 };
 
 export type CreateAccessLinkMutationVariables = Exact<{
@@ -126,11 +265,11 @@ export type DeleteChangeMutationVariables = Exact<{
 
 export type DeleteChangeMutation = { deleteChange: string };
 
-export type FindStatesQueryVariables = Exact<{
+export type FindEntitiesQueryVariables = Exact<{
   text: string;
 }>;
 
-export type FindStatesQuery = {
+export type FindEntitiesQuery = {
   search: Array<{
     kind: EntityKind;
     slug: string;
@@ -145,6 +284,26 @@ export type MembersQueryVariables = Exact<{ [key: string]: never }>;
 export type MembersQuery = {
   members: Array<{ id: string; name: string; email: string; role: MemberRole; active: boolean }>;
 };
+
+export type RelationTypesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type RelationTypesQuery = {
+  relationTypes: Array<{ type: RelationType; subject: EntityKind; object: EntityKind }>;
+};
+
+export type SaveCityChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: CityChangeInput;
+}>;
+
+export type SaveCityChangeMutation = { saveCityChange: { id: string } };
+
+export type SaveRelationChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: RelationChangeInput;
+}>;
+
+export type SaveRelationChangeMutation = { saveRelationChange: { id: string } };
 
 export type SaveStateChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -188,15 +347,19 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){change(id:$id){id editable slug name englishName wikidataId from to borderPrecision borders sourceTitle sourceUrl locator note}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on RelationChange{type holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes{changes(first:100){id status author updatedAt editable name slug from to}}' as Operation<
+    'query Changes{proposedChanges(first:100){__typename id status author updatedAt editable name slug from to ...on RelationChange{type holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
+  City: 'query City($slug:String!){entity(slug:$slug){firstYear lastYear city{longitude latitude since}}}' as Operation<
+    CityQuery,
+    CityQueryVariables
+  >,
   CreateAccessLink:
     'mutation CreateAccessLink($memberId:ID!){createAccessLink(memberId:$memberId){url expiresAt member{name}}}' as Operation<
       CreateAccessLinkMutation,
@@ -206,15 +369,29 @@ export const operations = {
     DeleteChangeMutation,
     DeleteChangeMutationVariables
   >,
-  FindStates:
-    'query FindStates($text:String!){search(text:$text first:20){kind slug name firstYear lastYear}}' as Operation<
-      FindStatesQuery,
-      FindStatesQueryVariables
+  FindEntities:
+    'query FindEntities($text:String!){search(text:$text first:30){kind slug name firstYear lastYear}}' as Operation<
+      FindEntitiesQuery,
+      FindEntitiesQueryVariables
     >,
   Members: 'query Members{members{id name email role active}}' as Operation<
     MembersQuery,
     MembersQueryVariables
   >,
+  RelationTypes: 'query RelationTypes{relationTypes{type subject object}}' as Operation<
+    RelationTypesQuery,
+    RelationTypesQueryVariables
+  >,
+  SaveCityChange:
+    'mutation SaveCityChange($id:ID$change:CityChangeInput!){saveCityChange(id:$id change:$change){id}}' as Operation<
+      SaveCityChangeMutation,
+      SaveCityChangeMutationVariables
+    >,
+  SaveRelationChange:
+    'mutation SaveRelationChange($id:ID$change:RelationChangeInput!){saveRelationChange(id:$id change:$change){id}}' as Operation<
+      SaveRelationChangeMutation,
+      SaveRelationChangeMutationVariables
+    >,
   SaveStateChange:
     'mutation SaveStateChange($id:ID$change:StateChangeInput!){saveStateChange(id:$id change:$change){id}}' as Operation<
       SaveStateChangeMutation,

@@ -12,6 +12,31 @@ enum BorderPrecision {
   MODERATE
 }
 
+"""
+What a member proposes. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+interface Change {
+  author: String!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  id: ID!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+  to: Int!
+  updatedAt: String!
+}
+
 enum ChangeStatus {
   """Its author is still working on it."""
   DRAFT
@@ -40,6 +65,53 @@ type City {
   latitude: Float!
   longitude: Float!
   since: CitySince!
+}
+
+"""The city was there in those years."""
+type CityChange implements Change {
+  author: String!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+
+  """Only if it is not on the map yet."""
+  englishName: String
+  from: Int!
+  id: ID!
+  latitude: Float!
+
+  """The place inside the source."""
+  locator: String!
+  longitude: Float!
+  name: String!
+  note: String!
+  since: CitySince!
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+  to: Int!
+  updatedAt: String!
+
+  """Only if it is not on the map yet."""
+  wikidataId: String
+}
+
+"""
+It has either `slug` or `newCity`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input CityChangeInput {
+  from: Int!
+  latitude: Float!
+  longitude: Float!
+  newCity: NewCity
+  note: String
+  since: CitySince!
+  slug: String
+  source: SourceInput!
+  to: Int!
 }
 
 """What is known of the first year of a city."""
@@ -146,11 +218,25 @@ type Mutation {
   deleteChange(id: ID!): ID!
 
   """Creates a draft or, with an id, replaces the content of one."""
+  saveCityChange(change: CityChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveRelationChange(change: RelationChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
   saveStateChange(change: StateChangeInput!, id: ID): StateChange!
 
   """Opens or closes their access. Closing it ends their sessions."""
   setMemberActive(active: Boolean!, memberId: ID!): Member!
   setMemberRole(memberId: ID!, role: MemberRole!): Member!
+}
+
+input NewCity {
+  englishName: String!
+
+  """In Spanish."""
+  name: String!
+  wikidataId: String
 }
 
 input NewState {
@@ -162,15 +248,19 @@ input NewState {
 }
 
 type Query {
-  """Only for members."""
-  change(id: ID!): StateChange
-
-  """Only for members. The last ones that someone touched go first."""
-  changes(first: Int = 50): [StateChange!]!
+  change(id: ID!): StateChange @deprecated(reason: "Use `proposedChange`, which also finds cities and relations.")
+  changes(first: Int = 50): [StateChange!]! @deprecated(reason: "Use `proposedChanges`, which also has cities and relations.")
   entity(slug: String!): Entity
 
   """Only for administrators."""
   members: [Member!]!
+
+  """Only for members."""
+  proposedChange(id: ID!): Change
+
+  """Only for members. The last ones that someone touched go first."""
+  proposedChanges(first: Int = 50): [Change!]!
+  relationTypes: [RelationKinds!]!
 
   """
   States and cities by their name, without minding accents or small typos.
@@ -196,6 +286,66 @@ type Relation {
   """
   inverse: Boolean!
   to: Int!
+  type: RelationType!
+}
+
+"""
+In those years, the entity had, or did not have, this relation with another.
+"""
+type RelationChange implements Change {
+  author: String!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+
+  """False to take from the map a relation that did not exist."""
+  holds: Boolean!
+  id: ID!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  objectName: String!
+
+  """Nothing if the other entity is no longer on the map."""
+  objectSlug: String
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+  to: Int!
+  type: RelationType!
+  updatedAt: String!
+}
+
+"""
+Both entities are on the map. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input RelationChangeInput {
+  from: Int!
+
+  """False to take from the map a relation that did not exist."""
+  holds: Boolean!
+  note: String
+
+  """The slug of the one it goes to."""
+  object: String!
+  source: SourceInput!
+
+  """The slug of the one it goes from."""
+  subject: String!
+  to: Int!
+  type: RelationType!
+}
+
+"""What a relation can go from and to."""
+type RelationKinds {
+  object: EntityKind!
+  subject: EntityKind!
   type: RelationType!
 }
 
@@ -225,10 +375,8 @@ input SourceInput {
   url: String
 }
 
-"""
-A proposal: in those years, the state had these borders. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
-"""
-type StateChange {
+"""In those years, the state had these borders."""
+type StateChange implements Change {
   areaKm2: Float!
   author: String!
   borderPrecision: BorderPrecision!
@@ -237,7 +385,7 @@ type StateChange {
   """Whether the one who asks can edit it."""
   editable: Boolean!
 
-  """Only for a new state."""
+  """Only if it is not on the map yet."""
   englishName: String
   from: Int!
   id: ID!
@@ -247,7 +395,7 @@ type StateChange {
   name: String!
   note: String!
 
-  """Nothing for a state that is not on the map yet."""
+  """Of what changes. Nothing if it is not on the map yet."""
   slug: String
   sourceTitle: String!
   sourceUrl: String
@@ -255,7 +403,7 @@ type StateChange {
   to: Int!
   updatedAt: String!
 
-  """Only for a new state."""
+  """Only if it is not on the map yet."""
   wikidataId: String
 }
 

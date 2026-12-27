@@ -12,9 +12,15 @@ test.beforeEach(async ({ page }, { project, testId }) => {
   await choosePassword(page, addAdmin(email, 'Editora'));
   await signIn(page, email);
   await page.getByRole('link', { name: 'Cambios' }).click();
-  await page.getByRole('link', { name: 'Nuevo cambio' }).click();
-  await expect(page.locator('.border-map[data-ready=true][aria-busy=false]')).toBeVisible();
 });
+
+async function open(page: Page, name: string) {
+  await page.getByRole('link', { name }).click();
+  await mapReady(page);
+}
+async function mapReady(page: Page) {
+  await expect(page.locator('.editor-map[data-ready=true][aria-busy=false]')).toBeVisible();
+}
 
 /** A triangle around the middle of the map. */
 async function drawTriangle(page: Page) {
@@ -33,6 +39,7 @@ async function drawTriangle(page: Page) {
 }
 
 test('changes the borders of a state, starting from the ones it has', async ({ page }) => {
+  await open(page, 'Cambiar un estado');
   await page.getByLabel('Buscar un estado').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await page.getByLabel('Primer año', { exact: true }).fill('117');
@@ -54,6 +61,7 @@ test('changes the borders of a state, starting from the ones it has', async ({ p
 });
 
 test('draws a new state, and deletes the draft', async ({ page }) => {
+  await open(page, 'Cambiar un estado');
   const name = `Tartessos ${Date.now().toString(36)}`;
   await page.getByLabel('Uno nuevo').check();
   await page.getByLabel('Nombre en español').fill(name);
@@ -84,4 +92,61 @@ test('draws a new state, and deletes the draft', async ({ page }) => {
   await page.getByRole('button', { name: `Borrar: ${name}` }).click();
   await page.getByRole('button', { name: `¿Borrar del todo?: ${name}` }).click();
   await expect(row(page, name)).toHaveCount(0);
+});
+
+test('moves a city that is on the map, and places a new one', async ({ page }) => {
+  await open(page, 'Cambiar una ciudad');
+  await page.getByLabel('Buscar una ciudad').fill('toledo');
+  await page
+    .getByRole('button', { name: /^Toledo/ })
+    .first()
+    .click();
+  await expect(page.getByLabel('Latitud')).toHaveValue(/^39\.8/);
+  await expect(page.getByLabel('Situar la ciudad')).toBeChecked();
+  const longitude = await page.getByLabel('Longitud').inputValue();
+  await mapReady(page);
+  await map(page).click({ position: { x: 60, y: 60 } });
+  await expect(page.getByLabel('Longitud')).not.toHaveValue(longitude);
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: 'Volver a los cambios' }).click();
+  await open(page, 'Cambiar una ciudad');
+  const name = `Gadir ${Date.now().toString(36)}`;
+  await page.getByLabel('Una nueva').check();
+  await page.getByLabel('Nombre en español').fill(name);
+  await page.getByLabel('Nombre en inglés').fill('Gades');
+  await page.getByLabel('Latitud').fill('36.53');
+  await page.getByLabel('Longitud').fill('-6.3');
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Nombre en español')).toHaveValue(name);
+  await expect(page.getByLabel('Latitud')).toHaveValue('36.53');
+});
+
+test('says that a relation did not exist', async ({ page }) => {
+  await page.getByRole('link', { name: 'Cambiar una relación' }).click();
+  await page.getByLabel('Tipo de relación').selectOption('Capital de');
+  await page.getByLabel('Buscar una ciudad').fill('toledo');
+  await page
+    .getByRole('button', { name: /^Toledo/ })
+    .first()
+    .click();
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Elige los dos extremos de la relación.');
+
+  await page.getByLabel('Capital de (estado)').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await page.getByLabel('No existió en esos años').check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Volver a los cambios' }).click();
+  await expect(row(page, 'Toledo').first()).toContainText('No existió: Capital de Imperio romano');
 });

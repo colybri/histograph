@@ -4,7 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./editor": "./src/border-map.tsx"
+    "./editor": "./src/editor.ts"
   },
   "scripts": {
     "typecheck": "tsc"

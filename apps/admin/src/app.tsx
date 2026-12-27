@@ -119,7 +119,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
         {current === 'cambios' && !detail && <Changes canCreate={viewer.role !== 'READER'} />}
         {editing && (
           <Suspense fallback={<p>{t.loading}</p>}>
-            <ChangeEditor key={detail} id={detail === 'nuevo' ? null : detail} />
+            <ChangeEditor key={detail} page={detail} />
           </Suspense>
         )}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}

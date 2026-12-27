@@ -132,6 +132,19 @@ export interface Schema {
     area_km2: GeneratedAlways<number>;
     border_precision: 'approximate' | 'moderate' | 'legal';
   };
+  change_city: {
+    change_id: string;
+    valid: string;
+    location: string;
+    since: 'founded' | 'recorded' | 'occupied' | 'person' | 'capital';
+  };
+  change_relation: {
+    change_id: string;
+    type: string;
+    object_id: string;
+    valid: string;
+    holds: boolean;
+  };
   /** Better Auth writes this table and the next one. */
   member_session: { id: Generated<string>; member_id: string; expires_at: Date };
   member_link: { id: Generated<string>; value: string; expires_at: Date };

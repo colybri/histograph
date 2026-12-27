@@ -49,8 +49,8 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 ## Fase 2. Administración y API pública
 
 - Panel con acceso por [roles](architecture/README.md#roles): lector, editor y administrador. **Hecho.**
-- Edición de territorios sobre el mapa, con sus fechas y su fuente obligatoria. **Hecho, como borradores.**
-- Relaciones entre entidades, con catálogo de tipos ampliable.
+- Edición de territorios y ciudades sobre el mapa, con sus fechas y su fuente obligatoria. **Hecho, como borradores.**
+- Relaciones entre entidades. **Hecho, como borradores.** Falta añadir tipos nuevos al catálogo desde el panel.
 - Borrador, revisión y publicación, con historial y vuelta atrás.
 - API GraphQL pública, de lectura y, con clave, de escritura. Lo que llega de fuera entra en revisión salvo que la clave sea de confianza.
 - Carga por lotes en GeoJSON y CSV por HTTP, con informe de errores por fila.

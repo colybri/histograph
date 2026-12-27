@@ -264,6 +264,10 @@ dd {
   color: var(--sea);
 }
 
+nav.actions {
+  margin-bottom: 1.5rem;
+}
+
 main.wide {
   max-width: none;
 }
@@ -366,7 +370,7 @@ fieldset p {
   gap: 0.5rem 1.25rem;
 }
 
-.border-map {
+.editor-map {
   height: calc(100vh - 11rem);
   min-height: 24rem;
   background: var(--sea);
@@ -383,7 +387,7 @@ fieldset p {
     grid-row: 1;
   }
 
-  .border-map {
+  .editor-map {
     height: 60vh;
     min-height: 18rem;
   }

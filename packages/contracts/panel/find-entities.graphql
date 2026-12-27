@@ -1,0 +1,9 @@
+query FindEntities($text: String!) {
+  search(text: $text, first: 30) {
+    kind
+    slug
+    name
+    firstYear
+    lastYear
+  }
+}

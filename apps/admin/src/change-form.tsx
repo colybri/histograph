@@ -1,0 +1,198 @@
+import type { ChangeQuery, SourceInput } from '@histograph/contracts/panel';
+import { type ReactNode, useEffect, useState } from 'react';
+import { ApiError } from './api.ts';
+import { type Entity, EntityPicker } from './entity-picker.tsx';
+import { Field, Form, YearField } from './form.tsx';
+import t from './i18n/es.json';
+
+export const TILES_URL = import.meta.env.VITE_TILES_URL ?? 'http://localhost:8333/tiles';
+
+export type Change = NonNullable<ChangeQuery['proposedChange']>;
+export type ChangeOf<Kind extends Change['__typename']> = Extract<Change, { __typename: Kind }>;
+
+interface Common {
+  from: number;
+  to: number;
+  source: SourceInput;
+  note: string;
+}
+interface Props {
+  change: Change | null;
+  label: string;
+  from: number;
+  to: number;
+  /** What is edited out of the form, such as the map. When it changes, it is no longer saved. */
+  drawn?: unknown;
+  /** Returns the id of the change. */
+  onSave: (id: string | null, common: Common, values: Record<string, string>) => Promise<string>;
+  children: ReactNode;
+}
+
+/** What every change has: where it comes from, and that it stays as a draft. */
+export function ChangeForm({ change, label, from, to, drawn, onSave, children }: Props) {
+  const readOnly = change !== null && !change.editable;
+  const [id, setId] = useState(change?.id ?? null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => setSaved(false), [drawn]);
+
+  const save = async (values: Record<string, string>) => {
+    setSaved(false);
+    if (to < from) throw new ApiError('WRONG_YEARS', 'Wrong years');
+    const { sourceTitle = '', sourceUrl = '', locator = '', note = '' } = values;
+    const source = { title: sourceTitle, url: sourceUrl, locator };
+    const savedId = await onSave(id, { from, to, source, note }, values);
+    setSaved(true);
+    // From now on it is this one that is saved, and the one that opens if the page loads again.
+    setId(savedId);
+    history.replaceState(history.state, '', `#/cambios/${savedId}`);
+  };
+
+  return (
+    <div onChange={() => setSaved(false)}>
+      <Form label={label} submit={t.saveDraft} disabled={readOnly} onSubmit={save}>
+        {readOnly && <p className="message">{t.notEditable}</p>}
+        {children}
+        <fieldset>
+          <legend>{t.source}</legend>
+          <Field
+            label={t.sourceTitle}
+            name="sourceTitle"
+            hint={t.sourceTitleHint}
+            maxLength={300}
+            defaultValue={change?.sourceTitle}
+          />
+          <Field
+            label={t.sourceUrl}
+            name="sourceUrl"
+            type="url"
+            maxLength={2000}
+            required={false}
+            defaultValue={change?.sourceUrl ?? ''}
+          />
+          <Field
+            label={t.locator}
+            name="locator"
+            maxLength={300}
+            required={false}
+            defaultValue={change?.locator}
+          />
+          <label className="field">
+            {t.note}
+            <textarea name="note" rows={3} maxLength={2000} defaultValue={change?.note} />
+          </label>
+        </fieldset>
+        <p role="status">{saved && t.draftSaved}</p>
+      </Form>
+    </div>
+  );
+}
+
+interface EntityFieldsProps {
+  kind: 'POLITY' | 'CITY';
+  change: ChangeOf<'StateChange' | 'CityChange'> | null;
+  isNew: boolean;
+  onNew: (isNew: boolean) => void;
+  entity: Entity | null;
+  onChoose: (entity: Entity) => void;
+}
+/** One that is on the map, or a new one. */
+export function EntityFields(props: EntityFieldsProps) {
+  const { kind, change, isNew, onNew, entity, onChoose } = props;
+  const texts = t.kinds[kind];
+  return (
+    <fieldset>
+      <legend>{texts.which}</legend>
+      {[false, true].map((value) => (
+        <label key={String(value)} className="choice">
+          <input
+            type="radio"
+            name="isNew"
+            checked={isNew === value}
+            onChange={() => onNew(value)}
+          />
+          {value ? texts.new : texts.existing}
+        </label>
+      ))}
+      {isNew ? (
+        <>
+          <Field
+            label={t.spanishName}
+            name="name"
+            maxLength={200}
+            defaultValue={change?.slug ? '' : change?.name}
+          />
+          <Field
+            label={t.englishName}
+            name="englishName"
+            maxLength={200}
+            defaultValue={change?.englishName ?? ''}
+          />
+          <Field
+            label={t.wikidataId}
+            name="wikidataId"
+            hint={t.wikidataHint}
+            pattern="Q[1-9][0-9]*"
+            required={false}
+            defaultValue={change?.wikidataId ?? ''}
+          />
+        </>
+      ) : (
+        <EntityPicker
+          kind={kind}
+          label={texts.find}
+          hint={texts.orPress}
+          entity={entity}
+          onChoose={onChoose}
+        />
+      )}
+    </fieldset>
+  );
+}
+
+/** Which one changes: its slug or, if it is a new one, its names. */
+export function readEntity(
+  isNew: boolean,
+  entity: Entity | null,
+  { name = '', englishName = '', wikidataId = '' }: Record<string, string>,
+) {
+  if (isNew) return { slug: null, fresh: { name, englishName, wikidataId } };
+  if (!entity) throw new ApiError('NOT_CHOSEN', 'Nothing chosen');
+  return { slug: entity.slug, fresh: null };
+}
+
+interface YearsFieldsProps {
+  from: number;
+  to: number;
+  onFrom: (year: number) => void;
+  onTo: (year: number) => void;
+}
+export function YearsFields({ from, to, onFrom, onTo }: YearsFieldsProps) {
+  return (
+    <fieldset>
+      <legend>{t.when}</legend>
+      <YearField label={t.from} value={from} onChange={onFrom} />
+      <YearField label={t.to} value={to} onChange={onTo} />
+    </fieldset>
+  );
+}
+
+interface ToolsProps<Tool extends string> {
+  /** With the name of each one. */
+  tools: Partial<Record<Tool, string>>;
+  tool: Tool;
+  onTool: (tool: Tool) => void;
+}
+/** What pressing the map does. */
+export function Tools<Tool extends string>({ tools, tool, onTool }: ToolsProps<Tool>) {
+  return (
+    <fieldset className="tools">
+      <legend>{t.tool}</legend>
+      {(Object.keys(tools) as Tool[]).map((value) => (
+        <label key={value} className="choice">
+          <input type="radio" name="tool" checked={tool === value} onChange={() => onTool(value)} />
+          {tools[value]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}

@@ -1,6 +1,6 @@
 # 0013. Los cambios se guardan como propuestas
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
 
 ## Contexto

@@ -1,0 +1,5 @@
+mutation SaveCityChange($id: ID, $change: CityChangeInput!) {
+  saveCityChange(id: $id, change: $change) {
+    id
+  }
+}
