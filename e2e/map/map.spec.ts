@@ -77,6 +77,29 @@ test('is accessible', async ({ page }) => {
   await expectAccessible(page);
 });
 
+/** Everything asked for is drawn. The relief comes last, and its source is named with it. */
+async function drawn(page: Page, { relief } = { relief: true }) {
+  await expect(states(page)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mapterhorn' })).toHaveCount(relief ? 1 : 0);
+  await expect(page.locator('.atlas-map')).toHaveAttribute('aria-busy', 'false');
+}
+
+// Its shadows are too soft for the screenshots below to miss them.
+test('draws the relief, and works without it', async ({ page }) => {
+  const address = '/?year=1500#5/46/10';
+  await page.route('**/relief.json', (route) => route.abort());
+  await open(page, address);
+  await drawn(page, { relief: false });
+  const flat = await page.locator('.atlas-map').screenshot();
+
+  await page.unroute('**/relief.json');
+  await page.reload();
+  await drawn(page);
+  const shaded = await page.locator('.atlas-map').screenshot();
+  // The shadows are hard to compress.
+  expect(shaded.length).toBeGreaterThan(flat.length * 1.2);
+});
+
 // If a change is intended: pnpm test:map --update-snapshots
 for (const [name, address] of [
   ['rome-117', '/?year=117#3.5/41/18'],
@@ -85,10 +108,7 @@ for (const [name, address] of [
 ] as const) {
   test(`draws ${name}`, async ({ page }) => {
     await open(page, address);
-    await expect(states(page)).toBeVisible();
-    // The relief comes last, and its source is named when it starts to arrive.
-    await expect(page.getByRole('link', { name: 'Mapterhorn' })).toBeVisible();
-    await expect(page.locator('.atlas-map')).toHaveAttribute('aria-busy', 'false');
+    await drawn(page);
     await expect(page).toHaveScreenshot(`${name}.png`);
   });
 }

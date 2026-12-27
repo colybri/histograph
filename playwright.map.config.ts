@@ -13,8 +13,7 @@ export default defineConfig({
   expect: {
     timeout: 20_000,
     // The edges of letters and borders change a little between machines.
-    // With the usual colour threshold, a map that lost its relief would pass.
-    toHaveScreenshot: { maxDiffPixelRatio: 0.02, threshold: 0.03 },
+    toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
   },
   snapshotPathTemplate: '{testDir}/screenshots/{arg}-{projectName}{ext}',
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
