@@ -1,6 +1,6 @@
 # Cost model
 
-[cost-model.xlsx](cost-model.xlsx) compares nine platforms across three scenarios, with and without Neo4j. It supports the open decision in [ADR 0010](../adr/0010-plataforma-cloud.md) and does not make it.
+[cost-model.xlsx](cost-model.xlsx) compares nine platforms across three scenarios, with and without Neo4j. It supports the open decision in [ADR 0010](../adr/0010-cloud-platform.md) and does not make it.
 
 Traffic and media sizes are estimates without real data. Components follow the technologies already selected.
 

@@ -1,6 +1,6 @@
 # Deployment
 
-Where each component would run in production. The provider is not chosen yet: see [ADR 0010](../adr/0010-plataforma-cloud.md). Nothing is deployed.
+Where each component would run in production. The provider is not chosen yet: see [ADR 0010](../adr/0010-cloud-platform.md). Nothing is deployed.
 
 The local version runs in containers and has its own guide: [local environment](../development/local-environment.md).
 
@@ -92,4 +92,4 @@ Estimates from the proposed architecture. Measure them before choosing a provide
 | Environment | Where | Status |
 | --- | --- | --- |
 | Local | Containers | See the [guide](../development/local-environment.md) |
-| Production | To be decided in [ADR 0010](../adr/0010-plataforma-cloud.md) | Pending |
+| Production | To be decided in [ADR 0010](../adr/0010-cloud-platform.md) | Pending |
