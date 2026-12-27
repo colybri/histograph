@@ -9,7 +9,7 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 3. **Pull request** que explica qué cambia y cómo se ha comprobado.
 4. **Controles automáticos** en verde.
 5. **Revisión.** Mario aprueba. Quien escribe el cambio, persona o IA, no se aprueba a sí mismo.
-6. **Fusión** en un solo commit y despliegue automático.
+6. **Fusión** en un solo commit, con el título del pull request como mensaje, y despliegue automático.
 7. **Comprobación** en producción. Si falla, primero se vuelve atrás y después se investiga.
 
 `main` está siempre lista para desplegarse. Se protege en la fase 0: sin envíos directos y con los controles obligatorios.
@@ -28,6 +28,7 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 | Control | Herramienta | Bloquea la fusión |
 | --- | --- | --- |
 | Formato y estilo | Biome | Sí |
+| Mensajes de commit | commitlint, con [estas reglas](commits.md) | Sí |
 | Tipos | TypeScript en modo estricto | Sí |
 | Límites entre módulos | dependency-cruiser | Sí |
 | Pruebas unitarias | Vitest | Sí |
