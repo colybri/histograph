@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  "@types/node": 26.6.12
+  "@types/react": 19.3.4
+  "@types/react-dom": 19.3.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  typescript: 6.0.3
+
+# Dependencies that ask to run a script when installed. None of them needs it.
+allowBuilds:
+  cpu-features: false
+  lefthook: false
+  protobufjs: false
+  ssh2: false

@@ -1,0 +1,23 @@
+{
+  "name": "@histograph/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "schema:write": "node src/print-schema.ts > ../../packages/contracts/schema.graphql",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@histograph/db": "workspace:*",
+    "@pothos/core": "4.18.2",
+    "fastify": "5.12.10",
+    "graphql": "17.1.0",
+    "mercurius": "16.14.3"
+  },
+  "devDependencies": {
+    "@histograph/contracts": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

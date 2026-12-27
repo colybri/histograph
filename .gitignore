@@ -12,3 +12,4 @@ test-results/
 data/raw/
 .DS_Store
 ~$*.xlsx
+.lighthouseci/
