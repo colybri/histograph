@@ -1,0 +1,442 @@
+{
+  "sources": {
+    "texts": {
+      "code": "wikipedia",
+      "title": "Wikipedia",
+      "version": "2026-12",
+      "url": "https://en.wikipedia.org/",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wikipedia"
+    },
+    "places": {
+      "code": "wikidata",
+      "title": "Wikidata",
+      "version": "2026-12-27",
+      "url": "https://www.wikidata.org/",
+      "license": "CC0 1.0",
+      "attribution": "Wikidata"
+    }
+  },
+  "places": {
+    "Q168518": {
+      "name": "Uruk",
+      "point": [45.637, 31.326]
+    },
+    "Q210065": {
+      "name": "Eridu",
+      "point": [45.995, 30.826]
+    },
+    "Q5699": {
+      "name": "Ur",
+      "point": [46.104, 30.962]
+    },
+    "Q853946": {
+      "name": "Girsu",
+      "point": [46.19, 31.565]
+    },
+    "Q188395": {
+      "name": "Nippur",
+      "point": [45.231, 32.126]
+    },
+    "Q244746": {
+      "name": "Larsa",
+      "point": [45.854, 31.286]
+    },
+    "Q392725": {
+      "name": "Shuruppak",
+      "point": [45.51, 31.777]
+    },
+    "Q132272": {
+      "name": "Kish",
+      "point": [44.605, 32.54]
+    },
+    "Q740952": {
+      "name": "Umma",
+      "point": [45.888, 31.667]
+    },
+    "Q180773": {
+      "name": "Susa",
+      "point": [48.256, 32.189]
+    },
+    "Q96398487": {
+      "name": "Pashime",
+      "point": [47.148, 32.394]
+    },
+    "Q132754": {
+      "name": "Erbil",
+      "point": [44.009, 36.191]
+    },
+    "Q200200": {
+      "name": "Assur",
+      "point": [43.263, 35.457]
+    },
+    "Q375685": {
+      "name": "Eshnunna",
+      "point": [44.75, 33.75]
+    },
+    "Q5743": {
+      "name": "Ebla",
+      "point": [36.799, 35.798]
+    },
+    "Q1196243": {
+      "name": "Emar",
+      "point": [38.11, 35.987]
+    },
+    "Q3766": {
+      "name": "Damasco",
+      "point": [36.292, 33.513]
+    },
+    "Q200030": {
+      "name": "Latakia",
+      "point": [35.778, 35.52]
+    },
+    "Q244762": {
+      "name": "Mari",
+      "point": [40.89, 34.549]
+    },
+    "Q41183": {
+      "name": "Alepo",
+      "point": [37.16, 36.2]
+    },
+    "Q575249": {
+      "name": "Alalakh",
+      "point": [36.385, 36.238]
+    },
+    "Q1107569": {
+      "name": "Kerma",
+      "point": [30.41, 19.601]
+    },
+    "Q29888": {
+      "name": "Asuán",
+      "point": [32.9, 24.089]
+    },
+    "Q1002656": {
+      "name": "Buhen",
+      "point": [31.283, 21.917]
+    },
+    "Q1341882": {
+      "name": "Kawa",
+      "point": [30.526, 19.102]
+    },
+    "Q433112": {
+      "name": "Dongola Vieja",
+      "point": [30.744, 18.223]
+    },
+    "Q743282": {
+      "name": "Napata",
+      "point": [31.817, 18.533]
+    },
+    "Q49659111": {
+      "name": "Isla de Mograt",
+      "point": [33.25, 19.5]
+    },
+    "Q219279": {
+      "name": "Caral",
+      "point": [-77.52, -10.894]
+    },
+    "Q2475846": {
+      "name": "Áspero",
+      "point": [-77.741, -10.816]
+    },
+    "Q5926178": {
+      "name": "Huaricanga",
+      "point": [-77.751, -10.488]
+    },
+    "Q2045821": {
+      "name": "Bandurria",
+      "point": [-77.588, -11.187]
+    },
+    "Q1204909": {
+      "name": "Liangzhu",
+      "point": [119.991, 30.396]
+    },
+    "Q42622": {
+      "name": "Suzhou",
+      "point": [120.619, 31.3]
+    },
+    "Q8686": {
+      "name": "Shanghái",
+      "point": [121.469, 31.233]
+    },
+    "Q772613": {
+      "name": "San Lorenzo",
+      "point": [-94.8, 17.733]
+    },
+    "Q913166": {
+      "name": "La Venta",
+      "point": [-94.032, 18.105]
+    },
+    "Q508251": {
+      "name": "Tres Zapotes",
+      "point": [-95.433, 18.467]
+    },
+    "Q47611": {
+      "name": "Éfeso",
+      "point": [27.339, 37.941]
+    },
+    "Q740104": {
+      "name": "Qal'at al-Bahréin",
+      "point": [50.521, 26.234]
+    },
+    "Q3134340": {
+      "name": "Isla de Tarut",
+      "point": [50.067, 26.567]
+    },
+    "Q192268": {
+      "name": "Abidos",
+      "point": [31.919, 26.185]
+    },
+    "Q959859": {
+      "name": "Nagada",
+      "point": [32.724, 25.902]
+    },
+    "Q278988": {
+      "name": "Hieracómpolis",
+      "point": [32.779, 25.097]
+    }
+  },
+  "states": [
+    {
+      "slug": "uruk-period",
+      "es": "Ciudades del período de Uruk",
+      "en": "Cities of the Uruk period",
+      "wikidata": "Q731494",
+      "article": "Uruk period",
+      "versions": [
+        {
+          "from": -3999,
+          "to": -3400,
+          "shape": "area",
+          "km": 25,
+          "places": [
+            "Q168518",
+            "Q210065",
+            "Q5699",
+            "Q853946",
+            "Q188395",
+            "Q244746",
+            "Q392725",
+            "Q132272"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "caral",
+      "es": "Civilización de Caral",
+      "en": "Caral–Supe civilization",
+      "wikidata": "Q153836",
+      "article": "Caral–Supe civilization",
+      "versions": [
+        {
+          "from": -3499,
+          "to": -1800,
+          "shape": "area",
+          "km": 10,
+          "places": ["Q219279", "Q2475846", "Q5926178", "Q2045821"]
+        }
+      ]
+    },
+    {
+      "slug": "naqada-iii",
+      "es": "Alto Egipto (Nagada III)",
+      "en": "Upper Egypt (Naqada III)",
+      "wikidata": "Q721840",
+      "article": "Naqada III",
+      "versions": [
+        {
+          "from": -3299,
+          "to": -3000,
+          "shape": "route",
+          "km": 15,
+          "places": ["Q192268", "Q959859", "Q278988"]
+        }
+      ]
+    },
+    {
+      "slug": "liangzhu",
+      "es": "Cultura de Liangzhu",
+      "en": "Liangzhu culture",
+      "wikidata": "Q1204909",
+      "article": "Liangzhu culture",
+      "versions": [
+        {
+          "from": -3299,
+          "to": -2300,
+          "shape": "area",
+          "km": 35,
+          "places": ["Q1204909", "Q42622", "Q8686"]
+        }
+      ]
+    },
+    {
+      "slug": "ebla",
+      "es": "Reino de Ebla",
+      "en": "Kingdom of Ebla",
+      "wikidata": "Q5743",
+      "article": "Ebla",
+      "versions": [
+        {
+          "from": -2999,
+          "to": -2400,
+          "shape": "area",
+          "km": 40,
+          "places": ["Q5743"]
+        },
+        {
+          "from": -2399,
+          "to": -2300,
+          "shape": "area",
+          "km": 30,
+          "places": ["Q5743", "Q1196243", "Q3766", "Q200030"]
+        }
+      ]
+    },
+    {
+      "slug": "mari",
+      "es": "Reino de Mari",
+      "en": "Kingdom of Mari",
+      "wikidata": "Q244762",
+      "article": "Mari, Syria",
+      "versions": [
+        {
+          "from": -2899,
+          "to": -2550,
+          "shape": "area",
+          "km": 50,
+          "places": ["Q244762"]
+        },
+        {
+          "from": -2099,
+          "to": -1830,
+          "shape": "area",
+          "km": 50,
+          "places": ["Q244762"]
+        }
+      ]
+    },
+    {
+      "slug": "third-dynasty-of-ur",
+      "es": "Tercera dinastía de Ur",
+      "en": "Third Dynasty of Ur",
+      "wikidata": "Q723587",
+      "article": "Third Dynasty of Ur",
+      "over": ["sumerian-city-states", "akkadian-empire", "gutian-dynasty"],
+      "versions": [
+        {
+          "from": -2111,
+          "to": -2004,
+          "shape": "area",
+          "km": 20,
+          "places": [
+            "Q5699",
+            "Q168518",
+            "Q188395",
+            "Q740952",
+            "Q853946",
+            "Q375685",
+            "Q180773",
+            "Q96398487",
+            "Q132754",
+            "Q200200"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "yamhad",
+      "es": "Reino de Yamhad",
+      "en": "Kingdom of Yamhad",
+      "wikidata": "Q617218",
+      "article": "Yamhad",
+      "versions": [
+        {
+          "from": -1809,
+          "to": -1600,
+          "shape": "area",
+          "km": 40,
+          "places": ["Q41183", "Q575249", "Q5743", "Q1196243", "Q200030"]
+        }
+      ]
+    },
+    {
+      "slug": "kerma",
+      "es": "Reino de Kerma",
+      "en": "Kingdom of Kerma",
+      "wikidata": "Q1739282",
+      "article": "Kerma culture",
+      "versions": [
+        {
+          "from": -2499,
+          "to": -1750,
+          "shape": "area",
+          "km": 60,
+          "places": ["Q1107569"]
+        },
+        {
+          "from": -1749,
+          "to": -1500,
+          "shape": "route",
+          "km": 30,
+          "places": [
+            "Q29888",
+            "Q1002656",
+            "Q1107569",
+            "Q1341882",
+            "Q433112",
+            "Q743282",
+            "Q49659111"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "dilmun",
+      "es": "Dilmún",
+      "en": "Dilmun",
+      "wikidata": "Q748846",
+      "article": "Dilmun",
+      "versions": [
+        {
+          "from": -2199,
+          "to": -1600,
+          "shape": "area",
+          "km": 30,
+          "places": ["Q740104", "Q3134340"]
+        }
+      ]
+    },
+    {
+      "slug": "arzawa",
+      "es": "Arzawa",
+      "en": "Arzawa",
+      "wikidata": "Q649262",
+      "article": "Arzawa",
+      "versions": [
+        {
+          "from": -1699,
+          "to": -1300,
+          "shape": "area",
+          "km": 60,
+          "places": ["Q47611"]
+        }
+      ]
+    },
+    {
+      "slug": "olmec-civilization",
+      "es": "Olmecas",
+      "en": "Olmecs",
+      "wikidata": "Q135364",
+      "article": "Olmecs",
+      "versions": [
+        {
+          "from": -1399,
+          "to": -650,
+          "shape": "area",
+          "km": 25,
+          "places": ["Q772613", "Q913166", "Q508251"]
+        }
+      ]
+    }
+  ]
+}
