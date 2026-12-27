@@ -1,4 +1,20 @@
 {
   "title": "Histograph",
-  "description": "La historia de estados, imperios y dinastías, sobre un mapa y una línea temporal."
+  "description": "La historia de estados, imperios y dinastías, sobre un mapa y una línea temporal.",
+  "licences": {
+    "title": "Fuentes y licencias",
+    "description": "De dónde salen los datos del mapa y con qué licencia se usan.",
+    "back": "Volver al mapa",
+    "changes": "Histograph simplifica, corrige y combina estos datos. Los errores que haya añadido no son de sus autores.",
+    "borders": "Fronteras, nombres y fechas de los estados.",
+    "water": "Mares, ríos y lagos actuales.",
+    "relief": "Relieve actual, con las alturas redondeadas. Suma datos abiertos de muchos organismos, que su página enumera.",
+    "license": "Licencia:",
+    "original": "Ver la fuente",
+    "copernicusTitle": "Copernicus GLO-30, dentro del relieve",
+    "japanTitle": "Instituto Geográfico de Japón, dentro del relieve",
+    "japan": "Fuente: Geospatial Information Authority of Japan (GSI). Número de aprobación: R 8JHs 131.",
+    "publicDomain": "dominio público",
+    "severalAgencies": "datos abiertos de varios organismos, cada uno con la suya"
+  }
 }

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help up dev down restart status logs psql migrate seed backup restore test reset
+.PHONY: help up dev down restart status logs psql migrate seed relief backup restore test reset
 
 help: ## Show the available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z]+:.*## / {printf "  make %-9s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -38,6 +38,9 @@ migrate: .env ## Apply the pending database migrations
 
 seed: .env ## Load the historical data and publish the map
 	@$(COMPOSE) run --rm --build seed
+
+relief: .env ## Publish the relief up to zoom=6, or another one up to 8
+	@RELIEF_ZOOM=$(or $(zoom),6) $(COMPOSE) run --rm --build relief
 
 backup: .env ## Copy the database to the file storage
 	@$(COMPOSE) run --rm --build backup backup.sh

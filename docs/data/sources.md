@@ -7,7 +7,7 @@ Comprobado el 27 de diciembre de 2026. La elección se justifica en el [ADR 0009
 | Fuente | Uso | Licencia | Decisión |
 | --- | --- | --- | --- |
 | [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) | Territorios, 3400 a. C. – 2024 | CC BY 4.0 | Fuente principal |
-| [Mapterhorn](https://source.coop/mapterhorn/mapterhorn) | Relieve | Suma de fuentes abiertas, [ya revisadas](../trials/relief.md) | Adoptada. Falta confirmar el permiso para los datos de Japón |
+| [Mapterhorn](https://source.coop/mapterhorn/mapterhorn) | Relieve, con las alturas redondeadas | Suma de fuentes abiertas, [ya revisadas](../trials/relief.md) | Adoptada. Falta confirmar el permiso para los datos de Japón |
 | [Natural Earth](https://www.naturalearthdata.com/) | Mares, ríos y lagos, sin los embalses modernos | Dominio público | Adoptada |
 | [Pleiades](https://zenodo.org/records/14828116) | Lugares y topónimos antiguos | CC BY 3.0 | Adoptada para la fase 1 |
 | [Wikidata](https://www.wikidata.org/) | Identificadores, nombres y, más adelante, batallas y personas | CC0 | Adoptada |
@@ -54,4 +54,4 @@ Las decisiones sobre grupos y homónimos están en [`data/cliopatria.json`](../.
 2. Solo se importan licencias compatibles con publicar los datos por la API: dominio público, CC0 y CC BY. Las que obligan a compartir igual (GPL, ODbL, CC BY-SA) requieren un ADR.
 3. Cada dato importado conserva la referencia a su fuente y al lote con el que entró.
 4. La importación es repetible: el mismo fichero produce el mismo resultado, y una versión nueva no pisa correcciones manuales.
-5. El mapa muestra siempre las atribuciones. Si el relieve deriva de Copernicus GLO-30, [su licencia](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf) exige un aviso concreto y otro de exención de responsabilidad.
+5. El mapa muestra siempre las atribuciones. Si el relieve deriva de Copernicus GLO-30, [su licencia](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf) exige un aviso concreto y otro de exención de responsabilidad: están en `/fuentes`, junto al de Japón.

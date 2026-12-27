@@ -44,6 +44,8 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 
 La calidad de los datos y el tamaño de las teselas se comprueban al ejecutar `make seed`, que forma parte de la integración continua. El aspecto del mapa se compara después, sobre esos mismos datos.
 
+El relieve de la integración continua llega solo al zoom 4, para no descargar gigabytes en cada cambio.
+
 Lighthouse mide la página sin las teselas, que no existen en ese control. La velocidad del mapa ya dibujado se mide aparte, porque los servidores de integración no tienen tarjeta gráfica y darían cifras engañosas. La última medida está en la [prueba de la línea temporal](../trials/timeline.md#el-mapa-de-la-fase-1).
 
 Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo antes que quitar pruebas.

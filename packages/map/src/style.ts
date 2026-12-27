@@ -1,4 +1,4 @@
-import type { ExpressionSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, HillshadeLayerSpecification } from 'maplibre-gl';
 
 /** Twelve hues that stay apart from the sea and the bare land, as [hue, saturation]. */
 const HUES: [number, number][] = [
@@ -23,6 +23,16 @@ export const LAND = '#e9dfc9';
 export const WATER = '#3a6d85';
 export const INK = '#2a1d14';
 export const FONT = 'Alegreya Sans';
+
+/** Lit from the north-west, as printed maps are. */
+export const RELIEF: NonNullable<HillshadeLayerSpecification['paint']> = {
+  'hillshade-method': 'standard',
+  'hillshade-illumination-direction': 315,
+  'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 0, 0.55, 4, 0.5, 8, 0.4],
+  'hillshade-shadow-color': 'rgba(42, 29, 20, 0.85)',
+  'hillshade-highlight-color': 'rgba(255, 248, 230, 0.55)',
+  'hillshade-accent-color': 'rgba(42, 29, 20, 0.35)',
+};
 
 export const colourOf = (hue: number, shade: number): string => {
   const [h, s] = HUES[hue] ?? [0, 0];

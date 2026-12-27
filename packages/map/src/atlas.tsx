@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readYear, writeYear } from './address.ts';
 import './atlas.css';
-import { fetchManifest, type Manifest, type Territory } from './data.ts';
+import { fetchManifest, type Manifest, type Relief, type Territory } from './data.ts';
 import type { HistoryMap } from './history-map.ts';
 import { formatArea, formatPeriod, t } from './text.ts';
 import { Timeline } from './timeline.ts';
@@ -27,6 +27,7 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<HistoryMap | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
+  const [relief, setRelief] = useState<Relief>();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -57,6 +58,7 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
         manifest,
         timeline,
         onSelect: (territory) => setSelected(territory ?? null),
+        onRelief: setRelief,
       });
       if (cancelled) return created.remove();
       map.current = created;
@@ -195,12 +197,16 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
           />
           <p className="atlas-sources">
             {t.approximate} {t.sources}{' '}
-            {loaded.manifest.sources.map(({ url, attribution }, i) => (
-              <span key={url}>
-                {i > 0 && ' · '}
-                <a href={url}>{attribution}</a>
-              </span>
-            ))}
+            {[...loaded.manifest.sources, ...(relief ? [relief.source] : [])].map(
+              ({ url, attribution }, i) => (
+                <span key={url}>
+                  {i > 0 && ' · '}
+                  <a href={url}>{attribution}</a>
+                </span>
+              ),
+            )}
+            {' · '}
+            <a href="/fuentes">{t.licences}</a>
           </p>
         </>
       )}

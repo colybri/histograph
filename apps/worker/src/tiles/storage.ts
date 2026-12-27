@@ -1,7 +1,8 @@
 import { AwsClient } from 'aws4fetch';
+import { required } from '../environment.ts';
 
 export interface Storage {
-  put(path: string, data: Buffer | string, options: PutOptions): Promise<void>;
+  put(path: string, data: Buffer | Blob | string, options: PutOptions): Promise<void>;
 }
 
 export interface PutOptions {
@@ -21,7 +22,11 @@ export class S3Storage implements Storage {
     this.#bucket = bucketUrl.replace(/\/$/, '');
   }
 
-  async put(path: string, data: Buffer | string, { type, immutable }: PutOptions): Promise<void> {
+  async put(
+    path: string,
+    data: Buffer | Blob | string,
+    { type, immutable }: PutOptions,
+  ): Promise<void> {
     await this.#send(`${this.#bucket}/${path}`, data, {
       'content-type': type,
       'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
@@ -52,11 +57,18 @@ export class S3Storage implements Storage {
     );
   }
 
-  async #send(url: string, body: Buffer | string, headers: Record<string, string> = {}) {
-    const content = typeof body === 'string' ? body : new Uint8Array(body);
+  async #send(url: string, body: Buffer | Blob | string, headers: Record<string, string> = {}) {
+    const content = Buffer.isBuffer(body) ? new Uint8Array(body) : body;
     const response = await this.#client.fetch(url, { method: 'PUT', body: content, headers });
     if (!response.ok) {
       throw new Error(`${url} answered ${response.status}: ${await response.text()}`);
     }
   }
 }
+
+export const storageFromEnvironment = () =>
+  new S3Storage({
+    bucketUrl: required('TILES_BUCKET_URL'),
+    accessKeyId: required('S3_ACCESS_KEY'),
+    secretAccessKey: required('S3_SECRET_KEY'),
+  });

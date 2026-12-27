@@ -113,6 +113,19 @@ services:
       migrate: { condition: service_completed_successfully }
       storage: { condition: service_healthy }
 
+  # Only runs on request: `make relief`.
+  relief:
+    <<: *app
+    command: ["pnpm", "--filter", "@histograph/worker", "relief", "${RELIEF_ZOOM:-6}"]
+    profiles: [tools]
+    environment:
+      TILES_BUCKET_URL: http://storage:8333/tiles
+      TILES_PUBLIC_READ: "true"
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    depends_on:
+      storage: { condition: service_healthy }
+
   web:
     <<: *app
     command: ["pnpm", "--filter", "@histograph/web", "dev", "--host", "0.0.0.0"]
