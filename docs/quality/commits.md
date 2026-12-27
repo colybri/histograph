@@ -89,4 +89,4 @@ Las líneas que empiezan por `#` no se guardan en el mensaje.
 
 ## Comprobación automática
 
-commitlint aplica estas reglas en cada pull request, tanto al título como a cada commit. Quien ejecute `pnpm install` en su copia del repositorio tiene además la comprobación al crear el commit.
+commitlint aplica estas reglas en cada pull request, tanto al título como a cada commit. Los pull requests de Dependabot quedan exentos, porque redacta sus propios títulos. Quien ejecute `pnpm install` en su copia del repositorio tiene además la comprobación al crear el commit.
