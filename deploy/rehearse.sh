@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 registry=histograph-rehearsal-registry
 work=$(mktemp -d)
 compose() { (cd "$work" && VERSION=${VERSION:-none} docker compose "$@"); }
-# shellcheck disable=SC2329 # the trap below calls it
+# Called by the trap below. ShellCheck changed the code of this warning in 0.11.
+# shellcheck disable=SC2317,SC2329
 cleanup() {
   compose --profile migrate down --volumes --remove-orphans || true
   docker rm --force --volumes "$registry" > /dev/null || true
