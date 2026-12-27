@@ -120,17 +120,23 @@ jobs:
       - *checkout
       - *pnpm
       - *node
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: tippecanoe
         with:
           path: .cache/tippecanoe
           key: tippecanoe-${{ hashFiles('Dockerfile') }}
       - name: Compile tippecanoe
-        if: ${{ steps.tippecanoe.outputs.cache-hit != 'true' }}
+        if: &new-tippecanoe ${{ steps.tippecanoe.outputs.cache-hit != 'true' }}
         run: |
           docker build --target tippecanoe --tag tippecanoe .
           mkdir -p .cache/tippecanoe
           docker cp "$(docker create tippecanoe)":/out .cache/tippecanoe/out
+      # Now, and not at the end, because then it would only be kept when the tests pass.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: *new-tippecanoe
+        with:
+          path: .cache/tippecanoe
+          key: ${{ steps.tippecanoe.outputs.cache-primary-key }}
       # The imported data and its map, while nothing that makes them changes. It goes before
       # installing the dependencies, which would add files to these folders.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

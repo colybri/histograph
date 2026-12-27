@@ -61,6 +61,8 @@ test('changes the borders of a state, starting from the ones it has', async ({ p
 });
 
 test('draws a new state, and deletes the draft', async ({ page }) => {
+  // Without a graphics card the map draws each click slowly, and more so on a busy machine.
+  test.setTimeout(120_000);
   await open(page, 'Cambiar un estado');
   const name = `Tartessos ${Date.now().toString(36)}`;
   await page.getByLabel('Uno nuevo').check();
@@ -95,6 +97,7 @@ test('draws a new state, and deletes the draft', async ({ page }) => {
 });
 
 test('moves a city that is on the map, and places a new one', async ({ page }) => {
+  test.setTimeout(120_000);
   await open(page, 'Cambiar una ciudad');
   await page.getByLabel('Buscar una ciudad').fill('toledo');
   await page
