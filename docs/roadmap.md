@@ -37,7 +37,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 3. **Territorios.** Importación de Cliopatria, colores estables por entidad y etiquetas.
 4. **Ficha y búsqueda.** Al pulsar un territorio se ven su nombre, fechas, superficie y fuente. Buscar una entidad lleva a su lugar y su época.
 5. **Ciudades y topónimos.** Primera selección, con el nombre que corresponde a cada época. Cada ciudad se asocia al estado al que perteneció en cada año, y la ficha de un estado muestra las suyas.
-6. **Incertidumbre.** Las fronteras aproximadas se distinguen de las establecidas, y los tramos sin datos se avisan.
+6. **Incertidumbre.** Las fronteras aproximadas se distinguen de las que coinciden con las actuales, y los tramos sin datos se avisan.
 
 **Fuera de esta fase:** edición, cuentas de usuario, batallas y wiki. Las correcciones se hacen en los ficheros de importación.
 

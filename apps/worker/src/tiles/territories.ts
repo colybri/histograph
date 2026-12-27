@@ -39,6 +39,7 @@ export async function prepareTerritories(database: Database): Promise<Period[]> 
   await sql`
     CREATE TEMP TABLE tile_territory AS
     SELECT t.id, t.entity_id, t.realm_id, t.composed, t.area_km2, t.geom, t.valid,
+      t.border_precision <> 'approximate' AS exact,
       ${yearOf(sql`lower(t.valid)`)} AS from_year,
       ${yearOf(sql`upper(t.valid) - 1`)} AS to_year,
       e.slug, coalesce(es.name, en.name, e.slug) AS name,
@@ -85,11 +86,12 @@ export async function buildEpoch(
     radius: number;
     hue: number;
     shade: number;
+    exact: boolean;
     geometry: string;
   }>`
     SELECT row_number() OVER o::int AS id, from_year AS "from", to_year AS "to", slug, name,
       (SELECT slug FROM entity WHERE id = realm_id) AS realm, composed, area_km2 AS area,
-      ST_X(label) AS longitude, ST_Y(label) AS latitude, radius, hue, shade,
+      ST_X(label) AS longitude, ST_Y(label) AS latitude, radius, hue, shade, exact,
       ST_AsGeoJSON(geom, 5) AS geometry
     FROM tile_territory
     WHERE valid && ${toPostgresRange(epoch.from, epoch.to)}::daterange
@@ -120,7 +122,7 @@ export async function buildEpoch(
   ]);
 
   const feature = (row: (typeof rows)[number]) =>
-    `{"type":"Feature","id":${row.id},"properties":{"hue":${row.hue},"shade":${row.shade}},"geometry":${row.geometry}}`;
+    `{"type":"Feature","id":${row.id},"properties":{"hue":${row.hue},"shade":${row.shade},"exact":${row.exact}},"geometry":${row.geometry}}`;
   const tiles = await buildTiles(
     [
       { name: 'territories', features: rows.filter((r) => !r.composed).map(feature) },

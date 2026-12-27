@@ -25,7 +25,18 @@ import {
   type Territory,
 } from './data.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
-import { FONT, INK, LAND, PAPER, RELIEF, SEA, territoryColour, WATER, whenOn } from './style.ts';
+import {
+  FONT,
+  INK,
+  LAND,
+  PAPER,
+  RELIEF,
+  SEA,
+  territoryColour,
+  WATER,
+  whenExact,
+  whenOn,
+} from './style.ts';
 import { t } from './text.ts';
 import type { Timeline } from './timeline.ts';
 
@@ -455,7 +466,17 @@ export class HistoryMap {
             layout: { 'line-join': 'round' },
             paint: {
               'line-color': INK,
-              'line-width': ['interpolate', ['linear'], ['zoom'], 0, width * 0.4, 6, width * 2],
+              // An approximate border is a wide smudge, because it could be anywhere in it.
+              'line-width': [
+                ...['interpolate', ['linear'], ['zoom']],
+                ...[0, whenExact(width * 0.4, width * 0.8)],
+                ...[6, whenExact(width * 2, width * 6)],
+              ] as unknown as ExpressionSpecification,
+              'line-blur': [
+                ...['interpolate', ['linear'], ['zoom']],
+                ...[0, whenExact(0, width * 0.4)],
+                ...[6, whenExact(0, width * 5)],
+              ] as unknown as ExpressionSpecification,
               'line-opacity': whenOn(opacity),
             },
           },

@@ -55,6 +55,7 @@ export interface Schema {
     geom: GeneratedAlways<string>;
     area_km2: GeneratedAlways<number>;
     composed: GeneratedAlways<boolean>;
+    border_precision: GeneratedAlways<'approximate' | 'moderate' | 'legal'>;
   };
   city: {
     entity_id: string;

@@ -21,7 +21,7 @@
   "scarceData": "Hay muy pocos datos de esta época. Un espacio vacío no significa que no hubiera nadie.",
   "nothingHere": "Aquí no hay ningún estado con datos en este año.",
   "close": "Cerrar",
-  "approximate": "Fronteras aproximadas y costas actuales.",
+  "approximate": "Una línea nítida es una frontera que coincide con la actual, y una difusa es aproximada. Las costas son las de hoy.",
   "sources": "Fuentes:",
   "licences": "Fuentes y licencias",
   "zoomIn": "Acercar",
@@ -61,8 +61,8 @@
     "CAPITAL": "Primera noticia: ya era capital"
   },
   "precision": {
-    "APPROXIMATE": "Frontera aproximada.",
-    "MODERATE": "Frontera bastante precisa.",
+    "APPROXIMATE": "Frontera aproximada: puede estar a bastantes kilómetros de donde se ve.",
+    "MODERATE": "Frontera contrastada: coincide casi toda con los límites internacionales de hoy, con un margen de unos 13 km.",
     "LEGAL": "Frontera fijada por un tratado o una ley."
   },
   "relations": {
