@@ -24,7 +24,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Squashing turns the title into the commit that reaches main.
+      # Dependabot writes its own titles, with a capital letter, and they cannot be configured.
       - name: Check the pull request title
+        if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose
