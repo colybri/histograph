@@ -24,6 +24,16 @@ query Change($id: ID!) {
       latitude
       since
     }
+    ... on NameChange {
+      newName
+      newEnglishName
+    }
+    ... on ColourChange {
+      colour {
+        hue
+        shade
+      }
+    }
     ... on RelationChange {
       typeCode
       holds

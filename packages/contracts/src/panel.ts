@@ -80,6 +80,15 @@ export type CitySince =
   /** The oldest text that mentions it. */
   | 'RECORDED';
 
+export type ColourChangeInput = {
+  /** From 0 to 11. */
+  hue: number;
+  note: string | null | undefined;
+  /** From 0 to 2. */
+  shade: number;
+  slug: string;
+};
+
 export type EntityKind =
   | 'CITY'
   /** A name for independent states. */
@@ -95,6 +104,19 @@ export type MemberRole =
   | 'EDITOR'
   /** Sees the panel. */
   | 'READER';
+
+/** It needs at least one of the two names. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type NameChangeInput = {
+  englishName: string | null | undefined;
+  from: number;
+  /** In Spanish. */
+  name: string | null | undefined;
+  note: string | null | undefined;
+  /** It does not change with the name. */
+  slug: string;
+  source: SourceInput;
+  to: number;
+};
 
 export type NewCity = {
   englishName: string;
@@ -289,6 +311,35 @@ export type ChangeQuery = {
         note: string;
       }
     | {
+        __typename: 'ColourChange';
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+        colour: { hue: number; shade: number };
+      }
+    | {
+        __typename: 'NameChange';
+        newName: string | null;
+        newEnglishName: string | null;
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+      }
+    | {
         __typename: 'RelationChange';
         typeCode: string;
         holds: boolean;
@@ -335,6 +386,42 @@ export type ChangesQuery = {
   proposedChanges: Array<
     | {
         __typename: 'CityChange';
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'ColourChange';
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'NameChange';
+        newName: string | null;
+        newEnglishName: string | null;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -402,6 +489,12 @@ export type CityQuery = {
   } | null;
 };
 
+export type ColourQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type ColourQuery = { entity: { colour: { hue: number; shade: number } | null } | null };
+
 export type CreateAccessLinkMutationVariables = Exact<{
   memberId: string | number;
 }>;
@@ -452,6 +545,19 @@ export type MembersQuery = {
   members: Array<{ id: string; name: string; email: string; role: MemberRole; active: boolean }>;
 };
 
+export type NamesQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type NamesQuery = {
+  entity: {
+    name: string;
+    englishName: string | null;
+    firstYear: number | null;
+    lastYear: number | null;
+  } | null;
+};
+
 export type RelationTypesQueryVariables = Exact<{ [key: string]: never }>;
 
 export type RelationTypesQuery = {
@@ -492,6 +598,20 @@ export type SaveCityChangeMutationVariables = Exact<{
 }>;
 
 export type SaveCityChangeMutation = { saveCityChange: { id: string } };
+
+export type SaveColourChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: ColourChangeInput;
+}>;
+
+export type SaveColourChangeMutation = { saveColourChange: { id: string } };
+
+export type SaveNameChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: NameChangeInput;
+}>;
+
+export type SaveNameChangeMutation = { saveNameChange: { id: string } };
 
 export type SaveRelationChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -578,18 +698,22 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on NameChange{newName newEnglishName}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
   City: 'query City($slug:String!){entity(slug:$slug){firstYear lastYear city{longitude latitude since}}}' as Operation<
     CityQuery,
     CityQueryVariables
+  >,
+  Colour: 'query Colour($slug:String!){entity(slug:$slug){colour{hue shade}}}' as Operation<
+    ColourQuery,
+    ColourQueryVariables
   >,
   CreateAccessLink:
     'mutation CreateAccessLink($memberId:ID!){createAccessLink(memberId:$memberId){url expiresAt member{name}}}' as Operation<
@@ -619,6 +743,11 @@ export const operations = {
     MembersQuery,
     MembersQueryVariables
   >,
+  Names:
+    'query Names($slug:String!){entity(slug:$slug){name englishName firstYear lastYear}}' as Operation<
+      NamesQuery,
+      NamesQueryVariables
+    >,
   RelationTypes:
     'query RelationTypes{relationTypes{code name inverse custom subject object}}' as Operation<
       RelationTypesQuery,
@@ -637,6 +766,16 @@ export const operations = {
     'mutation SaveCityChange($id:ID$change:CityChangeInput!){saveCityChange(id:$id change:$change){id}}' as Operation<
       SaveCityChangeMutation,
       SaveCityChangeMutationVariables
+    >,
+  SaveColourChange:
+    'mutation SaveColourChange($id:ID$change:ColourChangeInput!){saveColourChange(id:$id change:$change){id}}' as Operation<
+      SaveColourChangeMutation,
+      SaveColourChangeMutationVariables
+    >,
+  SaveNameChange:
+    'mutation SaveNameChange($id:ID$change:NameChangeInput!){saveNameChange(id:$id change:$change){id}}' as Operation<
+      SaveNameChangeMutation,
+      SaveNameChangeMutationVariables
     >,
   SaveRelationChange:
     'mutation SaveRelationChange($id:ID$change:RelationChangeInput!){saveRelationChange(id:$id change:$change){id}}' as Operation<

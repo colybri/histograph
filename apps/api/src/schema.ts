@@ -9,14 +9,18 @@ import {
   bordersOfChange,
   type Change,
   type CityChange,
+  type ColourChange,
   canDelete,
   canEdit,
   deleteChange,
   findChange,
   listChanges,
+  type NameChange,
   type RelationChange,
   type StateChange,
   saveCityChange,
+  saveColourChange,
+  saveNameChange,
   saveRelationChange,
   saveStateChange,
 } from './changes.ts';
@@ -161,6 +165,17 @@ const CityType = builder.objectRef<City & { id: string }>('City').implement({
   }),
 });
 
+const ColourType = builder.objectRef<Pick<Entity, 'hue' | 'shade'>>('Colour').implement({
+  description:
+    'How the map paints a state. The members of an empire take its hue, and differ in shade.',
+  fields: (t) => ({
+    hue: t.exposeInt('hue', { description: 'From 0 to 11.' }),
+    shade: t.exposeInt('shade', {
+      description: 'From 0 to 2. It only shows while the state is part of an empire.',
+    }),
+  }),
+});
+
 const EntityType = builder.objectRef<Entity>('Entity');
 
 const StateCity = builder.objectRef<Entity & { capital: boolean }>('StateCity').implement({
@@ -229,6 +244,12 @@ EntityType.implement({
     name: t.exposeString('name', { description: 'In Spanish, or in English if there is none.' }),
     englishName: t.exposeString('englishName', { nullable: true }),
     wikidataId: t.exposeString('wikidataId', { nullable: true }),
+    colour: t.field({
+      type: ColourType,
+      nullable: true,
+      description: 'Only of a state.',
+      resolve: (entity) => (entity.kind === 'polity' ? entity : null),
+    }),
     firstYear: t.int({
       nullable: true,
       description:
@@ -382,7 +403,10 @@ const ChangeEventType = builder.objectRef<ChangeEvent>('ChangeEvent').implement(
 const ChangeType = builder.interfaceRef<Change>('Change').implement({
   description: `What a member proposes. ${YEAR}`,
   resolveType: ({ kind }) =>
-    ({ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' })[kind],
+    ({
+      ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
+      ...{ name: 'NameChange', colour: 'ColourChange' },
+    })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
     status: t.field({ type: ChangeStatus, resolve: ({ status }) => status }),
@@ -490,6 +514,25 @@ builder.objectRef<RelationChange>('RelationChange').implement({
   }),
 });
 
+builder.objectRef<NameChange>('NameChange').implement({
+  description: 'In those years, it had these names.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    newName: t.exposeString('newName', {
+      nullable: true,
+      description: 'In Spanish. Nothing if it does not change, like the next one.',
+    }),
+    newEnglishName: t.exposeString('newEnglishName', { nullable: true }),
+  }),
+});
+builder.objectRef<ColourChange>('ColourChange').implement({
+  description: 'The colour of a state in all its years, which are the ones of the change.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    colour: t.field({ type: ColourType, resolve: (change) => change }),
+  }),
+});
+
 const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement({
   description: 'What a relation can go from and to.',
   fields: (t) => ({
@@ -577,6 +620,27 @@ const RelationChangeInput = builder.inputType('RelationChangeInput', {
     from: t.int({ required: true }),
     to: t.int({ required: true }),
     source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
+const NameChangeInput = builder.inputType('NameChangeInput', {
+  description: `It needs at least one of the two names. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string({ required: true, description: 'It does not change with the name.' }),
+    name: t.string({ description: 'In Spanish.' }),
+    englishName: t.string(),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+const ColourChangeInput = builder.inputType('ColourChangeInput', {
+  fields: (t) => ({
+    slug: t.string({ required: true }),
+    hue: t.int({ required: true, description: 'From 0 to 11.' }),
+    shade: t.int({ required: true, description: 'From 0 to 2.' }),
     note: t.string(),
   }),
 });
@@ -869,6 +933,20 @@ builder.mutationType({
         );
       },
     }),
+    proposeNameChange: t.field({
+      type: ChangeType,
+      description: PROPOSE,
+      args: {
+        change: t.arg({ type: NameChangeInput, required: true }),
+        idempotencyKey: t.arg.string({ description: IDEMPOTENCY }),
+      },
+      resolve: (_root, { change, idempotencyKey }, { program, database }) => {
+        const from = requireProgram(program);
+        return propose(database, from, idempotencyKey, (transaction, origin) =>
+          saveNameChange(transaction, from.member, null, change, origin),
+        );
+      },
+    }),
     saveStateChange: t.field({
       type: StateChangeType,
       description: SAVE,
@@ -889,6 +967,20 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: RelationChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveRelationChange(database, requireRole(viewer, 'editor'), id ?? null, readType(change)),
+    }),
+    saveNameChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: NameChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveNameChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveColourChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: ColourChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveColourChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     stepChange: t.field({
       type: ChangeType,

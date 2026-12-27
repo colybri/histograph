@@ -324,6 +324,19 @@ fieldset p {
   accent-color: var(--accent);
 }
 
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.swatch {
+  width: 1.75rem;
+  height: 1.25rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.25rem;
+}
+
 .field input,
 .field select {
   width: 100%;

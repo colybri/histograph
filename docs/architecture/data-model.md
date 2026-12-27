@@ -8,7 +8,8 @@ Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una 
 
 ```mermaid
 erDiagram
-  ENTITY ||--o{ ENTITY_NAME : "se llama"
+  ENTITY ||--o{ NAME_VERSION : "se llama"
+  ENTITY ||--o{ COLOUR_VERSION : "ha tenido el color"
   ENTITY ||--o{ TERRITORY_VERSION : "ocupa"
   ENTITY ||--o{ CITY_VERSION : "es una ciudad"
   ENTITY ||--o{ ENTITY_RELATION : "origen"
@@ -31,11 +32,19 @@ erDiagram
     int hue "color en el mapa"
     int shade "tono dentro de un imperio"
   }
-  ENTITY_NAME {
+  NAME_VERSION {
     uuid entity_id FK
     text lang
     text name
     daterange valid
+    datemultirange shown
+    bigint layer
+  }
+  COLOUR_VERSION {
+    uuid entity_id FK
+    bigint layer
+    int hue
+    int shade
   }
   TERRITORY_VERSION {
     uuid id PK
@@ -171,6 +180,8 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_territory`: las fronteras de un estado.
 - `change_city`: el punto de una ciudad y qué se sabe de su primer año.
 - `change_relation`: que una entidad tuvo una relación con otra o, con `holds` a falso, que no la tuvo.
+- `change_name`: cómo se llamó un estado o una ciudad, en español, en inglés o en los dos.
+- `change_colour`: el color de un estado y su tono dentro de un imperio. No cita ninguna fuente, porque es una decisión de quien edita el mapa.
 
 El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0014](../adr/0014-own-data-model.md).
 
@@ -182,7 +193,7 @@ El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relació
 
 ### Aplicar y deshacer
 
-Publicar un cambio no borra nada: añade una versión encima de las que había. Cada versión de unas fronteras o de una relación tiene:
+Publicar un cambio no borra nada: añade una versión encima de las que había. Cada versión de unas fronteras, de una relación o de un nombre tiene:
 
 - `valid`: los años que dice. No cambian nunca.
 - `layer`: el orden en que se aplicó. Lo importado está en la capa 0, debajo de todo.
@@ -193,13 +204,15 @@ El worker aplica los cambios en el orden en que se publicaron:
 - Las filas que crea un cambio llevan su `change_id`. Un estado o una ciudad nuevos toman el identificador del cambio que los añade.
 - Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
 - De una ciudad solo cuenta la última versión entera, la que tiene `current`.
+- Un nombre que llega a un extremo de la vida de lo que nombra no tiene límite por ese lado. Así sigue siendo el último, y vale también para los años que se añadan después. El `slug` no cambia con el nombre, para que las direcciones sigan funcionando.
+- Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación.
 - Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.
 - Un `located_in` tapa cualquier otro de esa ciudad en esos años, porque solo puede estar en un estado. Lo que dice una persona tapa siempre lo deducido de las fronteras.
 - El estado deducido de una ciudad no tiene versiones: se calcula otra vez cuando cambian las fronteras de su alrededor. Si un cambio mete la ciudad en un estado donde no estaba, sale de los demás.
 - Las fronteras se recortan con el mar, que está en `sea`, y sus años con el final del mapa.
 - Si un cambio no se puede aplicar, `problem` dice por qué y los demás siguen adelante. Si le faltaba una entidad, se intenta de nuevo cuando otro cambio la añade.
 
-Lo que lee el mapa y la API sale de tres vistas: `map_territory`, `map_relation` y `city`.
+Lo que lee el mapa y la API sale de cuatro vistas: `map_territory`, `map_relation`, `city` y `entity_name`.
 
 Unas fronteras nuevas solo cambian su estado. El vecino conserva las suyas, así que ceder terreno de uno a otro son dos cambios.
 

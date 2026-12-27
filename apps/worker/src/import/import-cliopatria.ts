@@ -109,10 +109,10 @@ export async function importCliopatria(
         kind = excluded.kind, slug = excluded.slug, wikidata_id = excluded.wikidata_id
     `.execute(tx);
     await sql`
-      DELETE FROM entity_name WHERE lang = 'en' AND entity_id = ANY(${entities.map((e) => id(e.key))}::uuid[])
+      DELETE FROM name_version WHERE lang = 'en' AND entity_id = ANY(${entities.map((e) => id(e.key))}::uuid[])
     `.execute(tx);
     await sql`
-      INSERT INTO entity_name (entity_id, lang, name)
+      INSERT INTO name_version (entity_id, lang, name)
       SELECT entity_id, 'en', name FROM unnest(
         ${entities.map((e) => id(e.key))}::uuid[], ${entities.map((e) => e.name)}::text[]
       ) AS n (entity_id, name)

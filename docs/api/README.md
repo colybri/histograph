@@ -1,6 +1,6 @@
 # API de escritura
 
-Un programa de fuera puede proponer estados, ciudades y relaciones. Lo que envía sigue el mismo camino que un cambio del panel: entra en revisión y, cuando se publica, aparece en el mapa.
+Un programa de fuera puede proponer estados, ciudades, relaciones y nombres. Lo que envía sigue el mismo camino que un cambio del panel: entra en revisión y, cuando se publica, aparece en el mapa.
 
 Todo va por GraphQL, en `POST https://api.TU_DOMINIO/graphql`. En local, `http://localhost:3000/graphql`. El esquema completo está en [`schema.graphql`](../../packages/contracts/schema.graphql).
 
@@ -46,6 +46,7 @@ EOF
 | `proposeStateChange` | Las fronteras de un estado en unos años, en GeoJSON |
 | `proposeCityChange` | Dónde estuvo una ciudad, y en qué años |
 | `proposeRelationChange` | Que dos entidades tuvieron una relación, o que no la tuvieron |
+| `proposeNameChange` | Cómo se llamó un estado o una ciudad en unos años |
 
 - **Los años son astronómicos.** El 1 es el 1 d. C., el 0 es el 1 a. C. y el -99 es el 100 a. C. Se incluyen los dos extremos.
 - **Lo que ya está en el mapa** se nombra con su `slug`, que da la consulta `search`. Lo nuevo lleva su nombre en español y en inglés.

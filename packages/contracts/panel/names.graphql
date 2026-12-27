@@ -1,0 +1,8 @@
+query Names($slug: String!) {
+  entity(slug: $slug) {
+    name
+    englishName
+    firstYear
+    lastYear
+  }
+}

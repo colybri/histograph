@@ -36,7 +36,7 @@ beforeAll(async () => {
     ])
     .execute();
   await database
-    .insertInto('entity_name')
+    .insertInto('name_version')
     .values({ entity_id: ROME, lang: 'es', name: 'Roma' })
     .execute();
   await database
@@ -352,4 +352,55 @@ it('says how many later changes touch the same', async () => {
   await step('admin', second, 'UNDO');
   expect(await later(first)).toBe(0);
   expect(await later(second)).toBe(0);
+});
+
+it('keeps a name and a colour, with what says something else later', async () => {
+  const send = async (field: string, input: string, change: object, more = '') =>
+    panel.ask(
+      `mutation ($change: ${input}!) { ${field}(change: $change) { id name from to sourceTitle ${more} } }`,
+      people.emma.cookie,
+      {},
+      { change },
+    );
+  const { source, slug } = draft;
+  const rename = (change: object) =>
+    send(
+      'saveNameChange',
+      'NameChangeInput',
+      { slug, from: 1, to: 50, source, ...change },
+      '... on NameChange { newName newEnglishName }',
+    );
+  const { saveNameChange } = (await rename({ name: ' Urbe ' })).data;
+  expect(saveNameChange).toMatchObject({ name: 'Roma', newName: 'Urbe', newEnglishName: null });
+  expect(code(await rename({ name: ' ' }))).toBe('BAD_INPUT');
+
+  const paint = (change: object) =>
+    send(
+      'saveColourChange',
+      'ColourChangeInput',
+      { slug, hue: 3, shade: 2, ...change },
+      '... on ColourChange { colour { hue shade } }',
+    );
+  const { saveColourChange } = (await paint({})).data;
+  // Its years are the ones of the state on the map.
+  expect(saveColourChange).toMatchObject({ from: -26, to: 100, colour: { hue: 3, shade: 2 } });
+  expect(code(await paint({ hue: 12 }))).toBe('BAD_INPUT');
+  expect(code(await paint({ slug: 'rome-city' }))).toBe('BAD_INPUT');
+
+  const publish = async (id: string) => {
+    await step('emma', id, 'SUBMIT');
+    await step('admin', id, 'PUBLISH');
+    return id;
+  };
+  const later = async (id: string) =>
+    (await panel.ask(`{ proposedChange(id: "${id}") { laterChanges } }`, people.admin.cookie)).data
+      .proposedChange.laterChanges;
+  const name = await publish(saveNameChange.id);
+  const colour = await publish(saveColourChange.id);
+  await publish((await rename({ englishName: 'City' })).data.saveNameChange.id);
+  expect(await later(name)).toBe(0);
+  await publish((await rename({ name: 'Ciudad', from: 50, to: 60 })).data.saveNameChange.id);
+  expect(await later(name)).toBe(1);
+  await publish((await paint({ hue: 4 })).data.saveColourChange.id);
+  expect(await later(colour)).toBe(1);
 });

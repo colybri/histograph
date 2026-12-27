@@ -30,11 +30,11 @@ export async function importSpanishNames(
       WHERE en.lang = 'en'
     `.execute(tx);
     await sql`
-      DELETE FROM entity_name
+      DELETE FROM name_version
       WHERE lang = 'es' AND entity_id IN (SELECT entity_id FROM translated)
     `.execute(tx);
     await sql`
-      INSERT INTO entity_name (entity_id, lang, name, valid)
+      INSERT INTO name_version (entity_id, lang, name, valid)
       SELECT entity_id, 'es', spanish, valid FROM translated
     `.execute(tx);
     const { rows } = await sql<{ name: string }>`

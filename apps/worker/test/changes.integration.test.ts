@@ -9,6 +9,7 @@ import { importCliopatria } from '../src/import/import-cliopatria.ts';
 import { importSpanishNames } from '../src/import/names.ts';
 import { buildCities } from '../src/tiles/cities.ts';
 import type { Storage } from '../src/tiles/storage.ts';
+import { prepareTerritories } from '../src/tiles/territories.ts';
 import { sourceFile } from './source-file.ts';
 
 const source = (code: string) => ({
@@ -91,6 +92,8 @@ async function publish(
     | { box: [number, number, number, number] }
     | { point: [number, number] }
     | { type: string; object: string; holds?: boolean }
+    | { es?: string; en?: string }
+    | { hue: number; shade: number }
   ),
 ): Promise<string> {
   const { entity, name = null, years = [1, 200] } = what;
@@ -118,6 +121,18 @@ async function publish(
     await database
       .insertInto('change_city')
       .values({ change_id: id, valid, location, since: 'recorded' })
+      .execute();
+  } else if ('hue' in what) {
+    const { hue, shade } = what;
+    await database
+      .insertInto('change_colour')
+      .values({ change_id: id, valid, hue, shade })
+      .execute();
+  } else if (!('type' in what)) {
+    const { es = null, en = null } = what;
+    await database
+      .insertInto('change_name')
+      .values({ change_id: id, valid, name_es: es, name_en: en })
       .execute();
   } else {
     const { type, holds = true } = what;
@@ -169,7 +184,8 @@ const everything = () =>
     SELECT concat_ws('|', 'city', entity_id, valid, since, ST_AsText(location), (
       SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE city_version_id = c.version_id
     )) FROM city c
-    UNION ALL SELECT concat_ws('|', 'entity', id, slug) FROM entity
+    UNION ALL SELECT concat_ws('|', 'entity', id, slug, hue, shade) FROM entity
+    UNION ALL SELECT concat_ws('|', 'name', entity_id, lang, name, valid) FROM entity_name
     UNION ALL SELECT concat_ws('|', 'source', id, title) FROM source
     ORDER BY 1
   `);
@@ -370,4 +386,70 @@ it('imports the sources only once, and applies nothing until they are whole', as
   const broken = importOnce(database, () => Promise.reject(new Error('No network')));
   await expect(broken).rejects.toThrow('No network');
   expect(await needsUpdate(database)).toBe(false);
+});
+
+const names = (slug: string, lang = 'es') =>
+  list(sql`
+    SELECT concat_ws(' ', name, ${years}) AS row FROM entity_name n
+    JOIN entity e ON e.id = entity_id WHERE slug = ${slug} AND lang = ${lang} ORDER BY valid
+  `);
+/** What the map writes on a state, and its colour. */
+const labels = (slug: string) =>
+  database.connection().execute(async (connection) => {
+    await prepareTerritories(connection, [{ from: 1, to: 200 }]);
+    const { rows } = await sql<{ row: string }>`
+      SELECT concat_ws(' ', name, from_year || '-' || to_year, hue, shade) AS row
+      FROM tile_territory WHERE slug = ${slug} ORDER BY valid
+    `.execute(connection);
+    return rows.map(({ row }) => row);
+  });
+
+it('changes a name for a while, also on the map', async () => {
+  const before = await everything();
+  const { hue } = await colourOf('empire');
+  const first = await publish({ entity: 'empire', es: 'Imperio' });
+  await publish({ entity: 'empire', es: 'Reino', en: 'Kingdom', years: [51, 100] });
+  await updateMap(database, storage);
+  // It reaches both ends of its life, so it has no limits there.
+  expect(await names('empire')).toEqual(['Imperio -50', 'Reino 51-100', 'Imperio 101-']);
+  expect(await names('empire', 'en')).toEqual(['Empire -50', 'Kingdom 51-100', 'Empire 101-']);
+  const map = [`Imperio 1-50 ${hue} 1`, `Reino 51-100 ${hue} 1`, `Imperio 101-200 ${hue} 1`];
+  expect(await labels('empire')).toEqual(map);
+
+  await undo(first);
+  expect(await names('empire')).toEqual(['Reino 51-100']);
+  await sql`UPDATE change SET status = 'undone'`.execute(database);
+  await updateMap(database, storage);
+  expect(await everything()).toEqual(before);
+});
+
+it('changes the name of a city', async () => {
+  await publish({ entity: 'west-city', es: 'Oeste', years: [101, 200] });
+  await updateMap(database, storage);
+  const west = (await buildCities(database)).filter(([slug]) => slug === 'west-city');
+  expect(west.map(([, name, , , from, to]) => [name, from, to])).toEqual([
+    ['West', 1, 100],
+    ['Oeste', 101, 200],
+  ]);
+});
+
+const colourOf = (slug: string) =>
+  database
+    .selectFrom('entity')
+    .select(['hue', 'shade'])
+    .where('slug', '=', slug)
+    .executeTakeFirstOrThrow();
+
+it('changes a colour, and gives back the one from before', async () => {
+  const original = await colourOf('empire');
+  const first = await publish({ entity: 'empire', hue: 7, shade: 2 });
+  const second = await publish({ entity: 'empire', hue: 9, shade: 0 });
+  await updateMap(database, storage);
+  expect(await colourOf('empire')).toEqual({ hue: 9, shade: 0 });
+  // Only a member of an empire shows its shade.
+  expect(await labels('empire')).toEqual(['Empire 1-200 9 1']);
+  await undo(first);
+  expect(await colourOf('empire')).toEqual({ hue: 9, shade: 0 });
+  await undo(second);
+  expect(await colourOf('empire')).toEqual(original);
 });

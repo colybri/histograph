@@ -20,6 +20,32 @@ export async function stackTerritories(tx: Transaction<Schema>, state: string): 
   `.execute(tx);
 }
 
+/** The same with its names in each language. */
+export async function stackNames(tx: Transaction<Schema>, entity: string): Promise<void> {
+  await sql`
+    UPDATE name_version n SET shown = stacked.shown
+    FROM (
+      SELECT lang, layer, datemultirange(valid) - coalesce(range_agg(valid) OVER (
+        PARTITION BY lang ORDER BY layer DESC GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+      ), '{}') AS shown, valid
+      FROM name_version WHERE entity_id = ${entity}
+    ) AS stacked
+    WHERE n.entity_id = ${entity} AND n.lang = stacked.lang AND n.layer = stacked.layer
+      AND n.valid = stacked.valid AND stacked.shown <> n.shown
+  `.execute(tx);
+}
+
+/** The last colour of a state is the one that counts. */
+export async function stackColours(tx: Transaction<Schema>, entity: string): Promise<void> {
+  await sql`
+    UPDATE entity SET hue = last.hue, shade = last.shade
+    FROM (
+      SELECT hue, shade FROM colour_version WHERE entity_id = ${entity} ORDER BY layer DESC LIMIT 1
+    ) AS last
+    WHERE id = ${entity}
+  `.execute(tx);
+}
+
 const derived = (relation: RawBuilder<unknown>) => sql`(${relation}.attributes ? 'derived')`;
 
 /**

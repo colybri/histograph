@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, las ciudades y sus relaciones, y los envía a revisión."
+      "can": "Prepara cambios en los estados, las ciudades, sus relaciones, sus nombres y sus colores, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -67,6 +67,7 @@
     "NO_BORDERS": "Dibuja o copia las fronteras.",
     "WRONG_YEARS": "El último año no puede ser anterior al primero.",
     "NOT_CHOSEN": "Elige a qué afecta el cambio.",
+    "NO_NAME": "Escribe al menos uno de los dos nombres.",
     "NOT_BOTH": "Elige los dos extremos de la relación.",
     "NO_REASON": "Escribe por qué lo rechazas.",
     "NOT_ON_MAP": "Lo que cambia ya no está en el mapa. Devuélvelo a borrador y elígelo de nuevo.",
@@ -143,7 +144,9 @@
   "newChanges": {
     "estado": "Cambiar un estado",
     "ciudad": "Cambiar una ciudad",
-    "relacion": "Cambiar una relación"
+    "relacion": "Cambiar una relación",
+    "nombre": "Cambiar un nombre",
+    "color": "Cambiar un color"
   },
   "changeKinds": {
     "StateChange": ["Estado", "Estado nuevo"],
@@ -171,6 +174,28 @@
       "find": "Buscar un grupo"
     }
   },
+  "newNames": "Nombres nuevos",
+  "newNamesHint": "Deja vacío el que no cambie. Si solo se llamó así una temporada, ajusta los años.",
+  "nowCalled": "Ahora se llama",
+  "colour": "Color",
+  "colourHint": "Vale para todos sus años. Las partes de un imperio toman el color del imperio, y no el suyo.",
+  "hues": [
+    "Teja",
+    "Azul",
+    "Oliva",
+    "Violeta",
+    "Naranja",
+    "Turquesa",
+    "Rosa",
+    "Amarillo",
+    "Añil",
+    "Verde",
+    "Marrón",
+    "Malva"
+  ],
+  "shade": "Tono",
+  "shadeHint": "Solo se ve mientras forma parte de un imperio, para distinguirlo de las demás partes.",
+  "shades": ["Oscuro", "Medio", "Claro"],
   "nothingFound": "No hay nada con ese nombre.",
   "borderTools": {
     "choose": "Elegir un estado",

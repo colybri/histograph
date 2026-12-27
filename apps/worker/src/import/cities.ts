@@ -105,7 +105,7 @@ export async function importCities(
     await affect(tx);
     await locateCities(tx);
     await correct(tx, batch, corrections, id);
-    await sql`ANALYZE entity, entity_name, city_version, entity_relation, citation`.execute(tx);
+    await sql`ANALYZE entity, name_version, city_version, entity_relation, citation`.execute(tx);
     await saveCapitals(tx, batch, wikidata, capitals, id);
 
     const { rows } = await sql<{ message: string }>`
@@ -153,7 +153,7 @@ async function saveNames(
         ${rows.map((r) => r.name)}::text[], ${rows.map((r) => r.valid)}::daterange[]
       ) AS n (entity_id, lang, name, valid)
     )
-    INSERT INTO entity_name (entity_id, lang, name, valid)
+    INSERT INTO name_version (entity_id, lang, name, valid)
     SELECT entity_id, lang, name, valid FROM named WHERE valid IS NOT NULL
     UNION ALL
     SELECT entity_id, lang, name, unnest('{(,)}'::datemultirange - coalesce((

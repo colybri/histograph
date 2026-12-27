@@ -13,6 +13,11 @@ function describe(change: Change): string {
     const relation = `${change.typeName} ${change.objectName}`;
     return change.holds ? relation : `${t.notHeld}: ${relation}`;
   }
+  if (change.__typename === 'NameChange') {
+    const names = [change.newName, change.newEnglishName].filter(Boolean).join(' / ');
+    return `${t.newChanges.nombre}: ${names}`;
+  }
+  if (change.__typename === 'ColourChange') return t.newChanges.color;
   const [kind = '', fresh = ''] = t.changeKinds[change.__typename];
   return change.slug ? kind : fresh;
 }
