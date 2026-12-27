@@ -1,0 +1,92 @@
+import { expect, type Page, test } from '@playwright/test';
+import { expectAccessible } from '../accessible.ts';
+
+const year = (page: Page) => page.getByRole('status').filter({ hasText: /^\d+( a\. C\.)?$/ });
+const slider = (page: Page) => page.getByRole('slider', { name: 'Año' });
+const states = (page: Page) => page.getByText(/^Estados en este año/);
+
+async function open(page: Page, address: string) {
+  await page.goto(address);
+  await expect(year(page)).toBeVisible();
+}
+
+test('shares a year and a place in the address', async ({ page }) => {
+  await open(page, '/?year=-27#5/41/12');
+  await expect(year(page)).toHaveText('27 a. C.');
+  // 27 BC is followed, 27 years later, by AD 1: there is no year 0.
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '+10 años' }).click();
+  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: '+1 año' }).click();
+  await expect(year(page)).toHaveText('1');
+  await expect(page).toHaveURL(/\?year=1#5\/41\/12$/);
+});
+
+test('moves through time with the keyboard', async ({ page }) => {
+  await open(page, '/?year=1492');
+  await slider(page).press('ArrowRight');
+  await expect(year(page)).toHaveText('1493');
+  await slider(page).press('PageDown');
+  await expect(year(page)).toHaveText('1393');
+  await slider(page).press('Home');
+  await expect(year(page)).toHaveText('4000 a. C.');
+  await expect(slider(page)).toHaveAttribute('aria-valuetext', '4000 a. C.');
+  await expect(page.getByText('Todavía no hay datos de este año')).toBeVisible();
+});
+
+test('goes to a year', async ({ page }) => {
+  await open(page, '/');
+  const form = page.getByRole('form', { name: 'Ir a un año' });
+  await form.getByRole('spinbutton').fill('1300');
+  await form.getByRole('combobox').selectOption('a. C.');
+  await form.getByRole('button', { name: 'Ir' }).click();
+  await expect(year(page)).toHaveText('1300 a. C.');
+  await expect(page.getByText('Hay muy pocos datos de esta época')).toBeVisible();
+});
+
+test('plays and stops', async ({ page }) => {
+  await open(page, '/?year=1900');
+  await page.getByRole('button', { name: 'Reproducir' }).click();
+  await expect(year(page)).not.toHaveText('1900');
+  await page.getByRole('button', { name: 'Pausa' }).click();
+  const stopped = await year(page).textContent();
+  await page.waitForTimeout(700);
+  await expect(year(page)).toHaveText(stopped ?? '');
+});
+
+test('says what is in a place, on the map and in the list', async ({ page }) => {
+  await open(page, '/?year=117#5/42.5/12.5');
+  await expect(states(page)).toBeVisible();
+  const map = page.getByRole('region', { name: 'Mapa de estados e imperios' });
+  const panel = page.getByRole('heading', { name: 'Roman Empire' });
+  // The territories may still be on their way.
+  await expect(async () => {
+    await map.click();
+    await expect(panel).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(panel).toBeHidden();
+  await states(page).click();
+  await page.getByRole('button', { name: 'Han Dynasty' }).click();
+  await expect(page.getByRole('heading', { name: 'Han Dynasty' })).toBeVisible();
+  await expect(page).toHaveURL(/#[\d.]+\/3\d\.\d+\/1[01]\d/);
+});
+
+test('is accessible', async ({ page }) => {
+  await open(page, '/?year=1500');
+  await states(page).click();
+  await expectAccessible(page);
+});
+
+// If a change is intended: pnpm test:map --update-snapshots
+for (const [name, address] of [
+  ['rome-117', '/?year=117#3.5/41/18'],
+  ['europe-1500', '/?year=1500#4.5/48/10'],
+  ['world-1900', '/?year=1900#1.5/25/20'],
+] as const) {
+  test(`draws ${name}`, async ({ page }) => {
+    await open(page, address);
+    await expect(states(page)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveScreenshot(`${name}.png`);
+  });
+}

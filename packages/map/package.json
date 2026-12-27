@@ -1,0 +1,25 @@
+{
+  "name": "@histograph/map",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "6.0.0",
+    "@histograph/domain": "workspace:*",
+    "maplibre-gl": "6.23.1",
+    "pmtiles": "4.5.0"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vite": "8.4.6"
+  }
+}

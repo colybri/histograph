@@ -1,0 +1,270 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { readYear, writeYear } from './address.ts';
+import './atlas.css';
+import { fetchManifest, type Manifest, type Territory } from './data.ts';
+import type { HistoryMap } from './history-map.ts';
+import { formatArea, formatPeriod, t } from './text.ts';
+import { Timeline } from './timeline.ts';
+import { TimelineBar } from './timeline-bar.tsx';
+
+interface Loaded {
+  manifest: Manifest;
+  timeline: Timeline;
+}
+
+/** Where the map starts when the address does not say it. */
+const START_YEAR = 117;
+/** Before this year the sources only know a few states. */
+const SCARCE_DATA_UNTIL = -999;
+const loadEngine = () => import('./history-map.ts');
+// The map is most of the code, so the browser asks for it before the page comes to life.
+if (typeof window !== 'undefined') loadEngine().catch(() => undefined);
+
+/** Playing goes through all of history in two and a half minutes. */
+const EPOCHS_PER_SECOND = 0.25;
+
+export function Atlas({ tilesUrl }: { tilesUrl: string }) {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<HistoryMap | null>(null);
+  const [loaded, setLoaded] = useState<Loaded>();
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [year, setYear] = useState(START_YEAR);
+  const [playing, setPlaying] = useState(false);
+  const [territories, setTerritories] = useState<Territory[]>();
+  /** Null when the place that was pressed is empty. */
+  const [selected, setSelected] = useState<Territory | null>();
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const engine = loadEngine();
+      // Without a manifest nobody waits for the engine, and its failure would go unhandled.
+      engine.catch(() => undefined);
+      const manifest = await fetchManifest(tilesUrl);
+      if (cancelled) return;
+      const timeline = new Timeline(manifest.epochs);
+      // The timeline works while the map arrives.
+      setYear(timeline.clamp(readYear(location.search) ?? START_YEAR));
+      setLoaded({ manifest, timeline });
+
+      const { HistoryMap } = await engine;
+      if (cancelled || !container.current) return;
+      const created = await HistoryMap.create({
+        container: container.current,
+        tilesUrl,
+        manifest,
+        timeline,
+        onSelect: (territory) => setSelected(territory ?? null),
+      });
+      if (cancelled) return created.remove();
+      map.current = created;
+      setReady(true);
+    })().catch((error) => {
+      console.error(error);
+      if (!cancelled) setFailed(true);
+    });
+    return () => {
+      cancelled = true;
+      map.current?.remove();
+      map.current = null;
+      setLoaded(undefined);
+      setReady(false);
+    };
+  }, [tilesUrl, attempt]);
+
+  useEffect(() => {
+    if (!ready) return;
+    map.current?.show(year).then(
+      (shown) => {
+        if (!shown) return;
+        setTerritories(shown);
+        // The panel follows a state while it exists, also when its borders change.
+        setSelected((current) =>
+          current ? shown.find(({ slug }) => slug === current.slug) : undefined,
+        );
+      },
+      (error) => {
+        console.error(error);
+        setPlaying(false);
+        setFailed(true);
+      },
+    );
+    // Browsers limit how often the address can change.
+    const timer = setTimeout(() => {
+      history.replaceState(history.state, '', writeYear(location.search, year) + location.hash);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [ready, year]);
+
+  useEffect(() => {
+    if (!loaded || !ready || !playing) return;
+    const { timeline } = loaded;
+    let frame = 0;
+    let before = performance.now();
+    let position: number | undefined;
+    const advance = (now: number) => {
+      // Capped, so that a tab that was hidden does not jump centuries.
+      const seconds = Math.min(now - before, 250) / 1000;
+      before = now;
+      setYear((current) => {
+        // Pressing play at the end starts again.
+        position ??= timeline.positionOf(current === timeline.last ? timeline.first : current);
+        return timeline.yearAt(position);
+      });
+      if (position !== undefined) {
+        position += (seconds * EPOCHS_PER_SECOND) / loaded.manifest.epochs.length;
+        if (position >= 1) {
+          setYear(timeline.last);
+          setPlaying(false);
+          return;
+        }
+      }
+      frame = requestAnimationFrame(advance);
+    };
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [loaded, ready, playing]);
+
+  const changeYear = useCallback((next: number) => {
+    setPlaying(false);
+    setYear(next);
+  }, []);
+
+  if (failed) {
+    return (
+      <div className="atlas atlas-message" role="alert">
+        <p>{t.failed}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setAttempt(attempt + 1);
+          }}
+        >
+          {t.retry}
+        </button>
+      </div>
+    );
+  }
+
+  const notice = !territories
+    ? undefined
+    : territories.length === 0
+      ? t.noData
+      : year <= SCARCE_DATA_UNTIL
+        ? t.scarceData
+        : undefined;
+
+  return (
+    <div className="atlas">
+      <div className="atlas-stage">
+        <div className="atlas-map" ref={container} />
+        {!ready && (
+          <p className="atlas-loading" role="status">
+            {t.loading}
+          </p>
+        )}
+        <div className="atlas-panels">
+          <div aria-live="polite">
+            {notice && <p className="atlas-panel atlas-notice">{notice}</p>}
+            {selected !== undefined && (
+              <Selection territory={selected} onClose={() => setSelected(undefined)} />
+            )}
+          </div>
+          {territories && territories.length > 0 && (
+            <StateList
+              territories={territories}
+              onChoose={(territory) => {
+                setSelected(territory);
+                map.current?.focus(territory);
+              }}
+            />
+          )}
+        </div>
+      </div>
+      {loaded && (
+        <>
+          <TimelineBar
+            timeline={loaded.timeline}
+            year={year}
+            onChange={changeYear}
+            playing={playing}
+            onPlay={setPlaying}
+          />
+          <p className="atlas-sources">
+            {t.approximate} {t.sources}{' '}
+            {loaded.manifest.sources.map(({ url, attribution }, i) => (
+              <span key={url}>
+                {i > 0 && ' · '}
+                <a href={url}>{attribution}</a>
+              </span>
+            ))}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Selection({ territory, onClose }: { territory: Territory | null; onClose: () => void }) {
+  return (
+    <section className="atlas-panel atlas-selection">
+      <button type="button" className="atlas-close" aria-label={t.close} onClick={onClose}>
+        ×
+      </button>
+      {territory ? (
+        <>
+          <h2>{territory.name}</h2>
+          <p>
+            {formatPeriod(territory.from, territory.to)} · {formatArea(territory.areaKm2)}
+          </p>
+          {territory.realm && territory.realm !== territory.name && (
+            <p>
+              {t.partOf} {territory.realm}
+            </p>
+          )}
+        </>
+      ) : (
+        <p>{t.nothingHere}</p>
+      )}
+    </section>
+  );
+}
+
+const byName = new Intl.Collator('es');
+
+/** The same content as the map, for those who cannot see it or use a pointer. */
+function StateList({
+  territories,
+  onChoose,
+}: {
+  territories: Territory[];
+  onChoose: (territory: Territory) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="atlas-panel" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        {t.states} ({territories.length})
+      </summary>
+      {open && (
+        <ul>
+          {territories
+            .toSorted((a, b) => byName.compare(a.name, b.name))
+            .map((territory) => (
+              <li key={territory.id}>
+                <button type="button" onClick={() => onChoose(territory)}>
+                  {territory.name}
+                  {territory.realm && territory.realm !== territory.name && (
+                    <small> {territory.realm}</small>
+                  )}
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
+    </details>
+  );
+}

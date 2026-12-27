@@ -1,5 +1,8 @@
 ---
+import { Atlas } from '@histograph/map';
 import t from '../i18n/es.json';
+
+const tilesUrl = import.meta.env.PUBLIC_TILES_URL ?? 'http://localhost:8333/tiles';
 ---
 
 <!doctype html>
@@ -9,27 +12,37 @@ import t from '../i18n/es.json';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={t.description} />
     <link rel="icon" href="data:," />
+    <link rel="preload" href={`${tilesUrl}/manifest.json`} as="fetch" crossorigin="anonymous" />
     <title>{t.title}</title>
   </head>
   <body>
-    <main>
-      <h1>{t.title}</h1>
-      <p>{t.description}</p>
-      <p>{t.status}</p>
-    </main>
+    <header><h1>{t.title}</h1></header>
+    <main><Atlas client:load tilesUrl={tilesUrl} /></main>
   </body>
 </html>
 
 <style>
-  :root {
-    color-scheme: light dark;
-    font-family: system-ui, sans-serif;
-    line-height: 1.5;
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    background: #1d4256;
+  }
+
+  h1 {
+    margin: 0;
+    padding: 0.375rem 1rem;
+    color: #f6efdf;
+    font: 700 1.125rem / 1.4 'Alegreya Sans', system-ui, sans-serif;
   }
 
   main {
-    max-width: 40rem;
-    margin: 20vh auto 0;
-    padding: 1.5rem;
+    min-height: 0;
   }
 </style>

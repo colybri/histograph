@@ -24,6 +24,7 @@ COPY apps/worker/package.json apps/worker/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/db/package.json packages/db/
 COPY packages/domain/package.json packages/domain/
+COPY packages/map/package.json packages/map/
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY --from=tippecanoe /out/ /usr/local/
 RUN ldconfig

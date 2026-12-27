@@ -9,10 +9,16 @@
     "typecheck": "astro check"
   },
   "dependencies": {
-    "astro": "7.5.3"
+    "@astrojs/react": "7.1.11",
+    "@histograph/map": "workspace:*",
+    "astro": "7.5.3",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "typescript": "catalog:",
     "wrangler": "4.177.0"
   }

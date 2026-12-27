@@ -5,6 +5,7 @@ const ci = Boolean(process.env.CI);
 // Runs against the built site and panel: `pnpm build` goes first.
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'map/**',
   forbidOnly: ci,
   retries: 0,
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',

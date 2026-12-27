@@ -1,0 +1,48 @@
+import type { ExpressionSpecification } from 'maplibre-gl';
+
+/** Twelve hues that stay apart from the sea and the bare land, as [hue, saturation]. */
+const HUES: [number, number][] = [
+  [8, 58],
+  [205, 42],
+  [84, 36],
+  [280, 28],
+  [36, 72],
+  [172, 36],
+  [335, 42],
+  [55, 56],
+  [235, 36],
+  [125, 28],
+  [20, 40],
+  [305, 26],
+];
+/** The members of an empire share its hue: the middle shade is the one of independent states. */
+const LIGHTNESS = [44, 55, 66];
+
+export const SEA = '#1d4256';
+export const LAND = '#e9dfc9';
+export const WATER = '#3a6d85';
+export const INK = '#2a1d14';
+export const FONT = 'Alegreya Sans';
+
+export const colourOf = (hue: number, shade: number): string => {
+  const [h, s] = HUES[hue] ?? [0, 0];
+  return `hsl(${h}, ${s}%, ${LIGHTNESS[shade] ?? 55}%)`;
+};
+
+/** Reads `hue` and `shade` from the tiles. */
+export const territoryColour = [
+  'match',
+  ['+', ['*', ['get', 'hue'], LIGHTNESS.length], ['get', 'shade']],
+  ...HUES.flatMap((_, hue) =>
+    LIGHTNESS.flatMap((_, shade) => [hue * LIGHTNESS.length + shade, colourOf(hue, shade)]),
+  ),
+  '#888',
+] as unknown as ExpressionSpecification;
+
+/** The tiles hold a whole epoch. Only the territories of the chosen year are turned on. */
+export const whenOn = (value: number): ExpressionSpecification => [
+  'case',
+  ['boolean', ['feature-state', 'on'], false],
+  value,
+  0,
+];

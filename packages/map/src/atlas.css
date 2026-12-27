@@ -1,0 +1,293 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
+@import "@fontsource/alegreya-sans/latin-400.css";
+@import "@fontsource/alegreya-sans/latin-500.css";
+@import "@fontsource/alegreya-sans/latin-700.css";
+@import "@fontsource/alegreya-sans/latin-ext-500.css";
+
+.atlas {
+  --paper: #f6efdf;
+  --paper-dark: #e9dec4;
+  --ink: #1d2a30;
+  --sea: #1d4256;
+  --accent: #b23a24;
+
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  height: 100%;
+  background: var(--sea);
+  color: var(--ink);
+  color-scheme: light;
+  font:
+    500 1rem / 1.4 "Alegreya Sans",
+    system-ui,
+    sans-serif;
+}
+
+.atlas *,
+.atlas *::before {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.atlas p,
+.atlas h2 {
+  margin: 0;
+}
+
+.atlas button,
+.atlas input,
+.atlas select {
+  font: inherit;
+  color: inherit;
+}
+
+.atlas :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.atlas-stage {
+  position: relative;
+}
+
+.atlas-map {
+  position: absolute;
+  inset: 0;
+  /* MapLibre has its own font for the controls. */
+  font: inherit;
+}
+
+.atlas-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--paper);
+  font-size: 1.25rem;
+}
+
+.atlas-message {
+  grid-template-rows: none;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  color: var(--paper);
+  text-align: center;
+}
+
+.atlas-panels {
+  position: absolute;
+  inset: 0.75rem auto 0.75rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(20rem, calc(100% - 4.5rem));
+  pointer-events: none;
+}
+
+.atlas-panels > div {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.atlas-panels > div:empty {
+  display: none;
+}
+
+.atlas-panel {
+  min-height: 0;
+  padding: 0.625rem 0.875rem;
+  overflow: auto;
+  background: var(--paper);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  pointer-events: auto;
+}
+
+.atlas-notice {
+  border-left: 5px solid var(--accent);
+}
+
+.atlas-selection {
+  position: relative;
+  padding-right: 3rem;
+}
+
+.atlas-selection h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.atlas-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.atlas-panel summary {
+  cursor: pointer;
+}
+
+.atlas-panel ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atlas-panel li button {
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--paper-dark);
+  cursor: pointer;
+}
+
+.atlas-timeline {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.625rem 1rem 0.25rem;
+  background: var(--paper);
+}
+
+.atlas-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+}
+
+.atlas-year {
+  flex: 1 0 11rem;
+  font-size: 2.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.atlas-steps,
+.atlas-goto {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.atlas-steps button,
+.atlas-goto > *,
+.atlas-message button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  background: transparent;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+}
+
+.atlas-steps button,
+.atlas-goto button,
+.atlas-message button {
+  cursor: pointer;
+}
+
+.atlas-steps button:hover,
+.atlas-goto button:hover {
+  background: var(--paper-dark);
+}
+
+.atlas-steps .atlas-play {
+  min-width: 7rem;
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.atlas-steps .atlas-play:hover {
+  background: var(--sea);
+}
+
+.atlas-goto input {
+  width: 5rem;
+}
+
+.atlas-track input {
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.atlas-marks {
+  position: relative;
+  height: 1.125rem;
+  font-size: 0.8125rem;
+}
+
+.atlas-marks span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.atlas-marks span:first-child {
+  transform: none;
+}
+
+.atlas-marks span:last-child {
+  transform: translateX(-100%);
+}
+
+.atlas-sources {
+  padding: 0.125rem 1rem 0.5rem;
+  font-size: 0.8125rem;
+  background: var(--paper);
+}
+
+.atlas-sources a {
+  color: inherit;
+}
+
+@media (width < 700px) {
+  .atlas-timeline {
+    padding-inline: 0.75rem;
+  }
+
+  .atlas-year {
+    flex-basis: 7rem;
+    font-size: 1.75rem;
+  }
+
+  .atlas-steps {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .atlas-goto input {
+    width: 4.25rem;
+  }
+
+  .atlas-steps button {
+    flex: 1;
+    padding: 0;
+  }
+
+  .atlas-marks span:nth-child(even):not(:last-child) {
+    display: none;
+  }
+
+  .atlas-sources {
+    padding-inline: 0.75rem;
+  }
+}

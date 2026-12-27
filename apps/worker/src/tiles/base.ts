@@ -1,14 +1,14 @@
 import { download, type RemoteFile } from '../import/download.ts';
 import { buildTiles } from './tippecanoe.ts';
 
-export type BaseFiles = Record<'land' | 'lakes' | 'rivers', RemoteFile>;
+export type BaseFiles = Record<'ocean' | 'lakes' | 'rivers', RemoteFile>;
 
 interface Feature {
   properties: { featurecla: string; min_zoom?: number };
   geometry: { type: string } | null;
 }
 
-/** Coasts, rivers and lakes, without anything built by modern states. */
+/** Seas, rivers and lakes, without anything built by modern states. */
 export async function buildBase(files: BaseFiles): Promise<Buffer> {
   const layer = async (name: keyof BaseFiles) => {
     const { features } = JSON.parse((await download(files[name])).toString()) as {
@@ -16,12 +16,14 @@ export async function buildBase(files: BaseFiles): Promise<Buffer> {
     };
     return { name, features: features.filter(isTimeless).map(toLine) };
   };
-  return buildTiles(await Promise.all([layer('land'), layer('lakes'), layer('rivers')]), [
+  return buildTiles(await Promise.all([layer('ocean'), layer('lakes'), layer('rivers')]), [
     '-Z0',
     '-z8',
     '--no-feature-limit',
     '--no-tile-size-limit',
-    '--detect-shared-borders',
+    // Without it, the coasts of the whole world do not fit in the first tiles.
+    '--simplification=3',
+    '--simplification-at-maximum-zoom=1',
   ]);
 }
 
