@@ -1,0 +1,52 @@
+# Fuentes de datos
+
+Comprobado el 27 de diciembre de 2026. La elección se justifica en el [ADR 0009](../adr/0009-data-sources.md).
+
+## Resumen
+
+| Fuente | Uso | Licencia | Decisión |
+| --- | --- | --- | --- |
+| [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) | Territorios, 3400 a. C. – 2024 | CC BY 4.0 | Fuente principal |
+| [Mapterhorn](https://source.coop/mapterhorn/mapterhorn) | Relieve | Suma de fuentes abiertas; hay que revisar su lista | Adoptada, pendiente de esa revisión |
+| [Natural Earth](https://www.naturalearthdata.com/) | Costas, ríos y lagos | Dominio público | Adoptada |
+| [Pleiades](https://zenodo.org/records/14828116) | Lugares y topónimos antiguos | CC BY 3.0 | Adoptada para la fase 1 |
+| [Wikidata](https://www.wikidata.org/) | Identificadores, nombres y, más adelante, batallas y personas | CC0 | Adoptada |
+| [OpenHistoricalMap](https://wiki.openstreetmap.org/wiki/OpenHistoricalMap/License) | Fronteras de detalle | CC0, con excepciones etiquetadas y costas derivadas de OSM | Complemento, caso a caso |
+| [historical-basemaps](https://github.com/aourednik/historical-basemaps) | Culturas desde 123 000 a. C. | GPL-3.0 | Solo consulta |
+
+## Cliopatria: qué contiene realmente
+
+Análisis del fichero publicado el 24 de noviembre de 2026 (177 MB):
+
+- 13 246 registros: 12 869 de tipo `POLITY` y 377 de tipo `RELATION`.
+- 1594 nombres distintos y 3,9 millones de vértices.
+- Todos los registros `POLITY` traen identificador de Wikidata.
+- Ninguna entidad se solapa consigo misma en el tiempo.
+
+Entidades presentes en cada año:
+
+| Año | Entidades | | Año | Entidades |
+| --- | --- | --- | --- | --- |
+| 4000 a. C. | 0 | | 1000 | 131 |
+| 3400 a. C. | 1 | | 1500 | 136 |
+| 3000 a. C. | 4 | | 1800 | 128 |
+| 2000 a. C. | 5 | | 1900 | 93 |
+| 1000 a. C. | 12 | | 2000 | 191 |
+| 500 a. C. | 47 | | 2024 | 196 |
+| 500 | 56 | | | |
+
+### Lo que hay que tener en cuenta
+
+- **Cobertura antigua escasa.** Hay que completar a mano el tramo de 4000 a 1000 a. C., empezando por las entidades mejor documentadas.
+- **Fronteras aproximadas.** Según [el artículo que lo describe](https://pmc.ncbi.nlm.nih.gov/articles/PMC11822181/), los polígonos se suavizaron a 0,07° (unos 8 km en el ecuador), la incertidumbre no está codificada y en general solo se incluyen entidades de al menos 5000 km² y 50 años. Es adecuado para ver el mundo o una región, no una comarca.
+- **Relaciones duplicadas.** Los registros `RELATION` repiten la superficie de sus miembros. Se importan como relaciones entre entidades y no se dibujan, para no pintar dos veces el mismo suelo.
+- **Año cero.** Cinco registros terminan en el año 0, que no existe en el calendario histórico. Se revisan uno a uno al importar.
+- **Una sola versión.** Los autores avisan de que recoge una interpretación posible. El modelo de datos admite hipótesis alternativas.
+
+## Reglas para incorporar una fuente
+
+1. Se registra con su versión, fecha de descarga, licencia y texto de atribución.
+2. Solo se importan licencias compatibles con publicar los datos por la API: dominio público, CC0 y CC BY. Las que obligan a compartir igual (GPL, ODbL, CC BY-SA) requieren un ADR.
+3. Cada dato importado conserva la referencia a su fuente y al lote con el que entró.
+4. La importación es repetible: el mismo fichero produce el mismo resultado, y una versión nueva no pisa correcciones manuales.
+5. El mapa muestra siempre las atribuciones. Si el relieve deriva de Copernicus GLO-30, [su licencia](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf) exige un aviso concreto y otro de exención de responsabilidad.

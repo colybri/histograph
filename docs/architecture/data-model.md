@@ -1,0 +1,132 @@
+# Modelo de datos
+
+Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una persona, una familia, una batalla o una religión. Lo que cambia con el tiempo se guarda aparte con su intervalo de fechas. Añadir un tipo nuevo no obliga a rehacer lo anterior.
+
+## Esquema conceptual
+
+```mermaid
+erDiagram
+  ENTITY ||--o{ ENTITY_NAME : "se llama"
+  ENTITY ||--o{ TERRITORY_VERSION : "ocupa"
+  ENTITY ||--o{ ENTITY_RELATION : "origen"
+  ENTITY ||--o{ ENTITY_RELATION : "destino"
+  RELATION_TYPE ||--o{ ENTITY_RELATION : "clasifica"
+  ENTITY ||--o{ RESOURCE_LINK : "tiene"
+  RESOURCE ||--o{ RESOURCE_LINK : "se asocia"
+  SOURCE ||--o{ CITATION : "respalda"
+  TERRITORY_VERSION ||--o{ CITATION : "cita"
+  ENTITY_RELATION ||--o{ CITATION : "cita"
+  IMPORT_BATCH ||--o{ TERRITORY_VERSION : "aporta"
+
+  ENTITY {
+    uuid id PK
+    text kind "polity, city, region, person..."
+    text slug UK
+    text wikidata_id
+    text status "draft, review, published"
+  }
+  ENTITY_NAME {
+    uuid entity_id FK
+    text lang
+    text name
+    daterange valid
+  }
+  TERRITORY_VERSION {
+    uuid id PK
+    uuid entity_id FK
+    text hypothesis
+    daterange valid
+    text date_precision
+    geometry geom "MultiPolygon, EPSG 4326"
+    text border_precision "approximate, moderate, legal"
+    text status
+  }
+  ENTITY_RELATION {
+    uuid subject_id FK
+    uuid object_id FK
+    text type FK
+    daterange valid
+    jsonb attributes
+  }
+  RELATION_TYPE {
+    text code PK
+    text subject_kind
+    text object_kind
+  }
+  RESOURCE {
+    uuid id PK
+    text kind "plan, model3d, timelapse, image"
+    daterange valid
+    text url
+    text license
+  }
+  SOURCE {
+    uuid id PK
+    text title
+    text version
+    text license
+  }
+  CITATION {
+    uuid source_id FK
+    text locator
+  }
+  IMPORT_BATCH {
+    uuid id PK
+    text checksum
+  }
+```
+
+En la fase 1 solo se crean las tablas de entidades, nombres, territorios, relaciones, fuentes e importaciones. Las demás llegan con su fase.
+
+## Tiempo
+
+- Los intervalos incluyen el inicio y excluyen el final. Un estado que termina el 1 de enero de 27 a. C. y otro que empieza ese día no se solapan.
+- Se guardan como `daterange` en calendario gregoriano extendido hacia atrás. PostgreSQL admite fechas desde 4713 a. C., suficiente para el alcance.
+- La **precisión** (día, mes, año, década, siglo) se guarda junto a la fecha. Un «hacia 1200 a. C.» no se muestra como si fuera un día exacto.
+- La fecha tal como la da la fuente se conserva en formato EDTF, incluidas las dudas y el calendario original.
+- **En las teselas** se usa el año astronómico como número entero: 1 a. C. es 0 y 4000 a. C. es -3999. La fórmula para un año *n* a. C. es `1 - n`. La interfaz siempre muestra «a. C.».
+- Las conversiones viven solo en `packages/domain`. PostgreSQL devuelve -4000 al extraer el año de 4000 a. C., mientras que JavaScript usa -3999, así que convertir en varios sitios produciría errores de un año.
+
+## Territorios
+
+Una entidad no puede tener dos territorios publicados a la vez dentro de la misma hipótesis. Lo garantiza la base de datos:
+
+```sql
+CREATE EXTENSION btree_gist;
+
+ALTER TABLE territory_version
+  ADD CONSTRAINT territory_no_overlap
+  EXCLUDE USING gist (
+    entity_id  WITH =,
+    hypothesis WITH =,
+    valid      WITH &&
+  ) WHERE (status = 'published');
+```
+
+Se ha probado en PostgreSQL 16 con fechas desde 4000 a. C.: acepta intervalos contiguos, borradores e hipótesis alternativas, y rechaza el solape publicado. La prueba no incluyó la columna de geometría.
+
+Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes, condominios y disputas. El mapa lo indica con una trama y no lo trata como error.
+
+## Relaciones
+
+Los tipos viven en una tabla, así que se añaden desde el panel. Ejemplos: `parte_de`, `vasallo_de`, `sucede_a`, `capital_de`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
+
+### Genealogías en Neo4j
+
+Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus citas y su historial. Desde la fase 5, el worker copia los publicados a Neo4j, donde se recorren.
+
+| En PostgreSQL | En Neo4j |
+| --- | --- |
+| Entidad de tipo persona | Nodo `Person` |
+| Entidad de tipo familia | Nodo `House` |
+| `hijo_de`, `casado_con`, `pertenece_a_casa` | `CHILD_OF`, `MARRIED_TO`, `MEMBER_OF`, con sus fechas |
+
+- Cada nodo lleva el identificador de su entidad en PostgreSQL. La API toma de Neo4j la forma del árbol y de PostgreSQL el contenido de cada ficha.
+- Nadie escribe en Neo4j salvo el worker.
+- Un trabajo periódico compara ambas bases y avisa si difieren. Ante la duda, el grafo se regenera entero.
+
+## Procedencia
+
+- Ningún territorio ni relación se publica sin al menos una cita.
+- Cada edición crea una versión con su autor. Nada se sobrescribe sin rastro.
+- Las correcciones manuales sobre datos importados se marcan, y una importación posterior las respeta.

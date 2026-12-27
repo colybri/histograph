@@ -1,0 +1,19 @@
+
+
+# type(scope): description, imperative, lowercase, no final full stop
+# 72 characters at most ----------------------------------------------|
+#
+# Types:  feat fix data docs refactor perf test build ci chore revert
+# Scopes: web admin api worker domain contracts map db adr costs
+#         (optional; leave it out if the change spans several)
+#
+# Body: after a blank line, why the change is needed.
+#
+# Footers, when they apply:
+#   Closes #12                      closes an issue
+#   Refs #12                        relates to an issue
+#   Source: origin, licence         required in data commits
+#   BREAKING CHANGE: how to adapt   and add ! before the colon
+#   Co-Authored-By: Name <email>
+#
+# Full rules: docs/quality/commits.md
