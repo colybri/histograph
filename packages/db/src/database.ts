@@ -56,6 +56,14 @@ export interface Schema {
     area_km2: GeneratedAlways<number>;
     composed: GeneratedAlways<boolean>;
   };
+  city: {
+    entity_id: string;
+    location: string;
+    valid: string;
+    since: 'founded' | 'recorded' | 'occupied' | 'person' | 'capital';
+    prominence: number;
+    import_batch_id: string | null;
+  };
   relation_type: { code: string; subject_kind: string; object_kind: string };
   entity_relation: {
     id: Generated<string>;
@@ -70,6 +78,7 @@ export interface Schema {
     source_id: string;
     territory_version_id: string | null;
     entity_relation_id: string | null;
+    city_id: string | null;
     locator: string;
   };
 }

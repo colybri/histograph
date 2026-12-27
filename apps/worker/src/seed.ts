@@ -1,10 +1,12 @@
 /** Imports the historical sources and publishes the map. `make seed` runs it. */
 import { createDatabase } from '@histograph/db';
+import citiesFile from '../../../data/cities.json' with { type: 'json' };
 import cliopatria from '../../../data/cliopatria.json' with { type: 'json' };
 import spanishNames from '../../../data/names-es.json' with { type: 'json' };
 import naturalEarth from '../../../data/natural-earth.json' with { type: 'json' };
 import referenceCases from '../../../data/reference-cases.json' with { type: 'json' };
 import { required } from './environment.ts';
+import { importCities } from './import/cities.ts';
 import { download, unzipSingle } from './import/download.ts';
 import { importCliopatria } from './import/import-cliopatria.ts';
 import { importSpanishNames } from './import/names.ts';
@@ -27,11 +29,13 @@ try {
   );
   const untranslated = await importSpanishNames(database, spanishNames);
   await saveSource(database, naturalEarth.source);
+  const { cities, warnings: cityWarnings } = await importCities(database, citiesFile);
+  warnings.push(...cityWarnings);
   for (const name of untranslated) warnings.push(`${name} has no Spanish name`);
   for (const warning of warnings) console.log(`Warning: ${warning}`);
   console.log(
-    `Imported ${imported.entities} entities, ${imported.territories} territories and ` +
-      `${imported.relations} relations, with ${warnings.length} warnings`,
+    `Imported ${imported.entities} entities, ${imported.territories} territories, ` +
+      `${imported.relations} relations and ${cities} cities, with ${warnings.length} warnings`,
   );
 
   if (process.env.TILES_PUBLIC_READ === 'true') await storage.allowPublicRead();
