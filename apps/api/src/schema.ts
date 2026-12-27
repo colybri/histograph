@@ -1,5 +1,7 @@
 import { FIRST_YEAR } from '@histograph/domain';
 import { type ApiKey, createApiKey, listApiKeys, revokeApiKey } from './api-keys.ts';
+import type { RowError } from './batch-file.ts';
+import { type Batch, batchStepsOf, findBatch, listBatches, stepBatch } from './batches.ts';
 import { bordersOf } from './borders.ts';
 import { createBuilder } from './builder.ts';
 import { type ChangeEvent, historyOf, stepChange, stepsOf } from './change-steps.ts';
@@ -388,6 +390,8 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       complexity: 50,
       resolve: ({ id }, _args, { database }) => historyOf(database, id),
     }),
+    batchId: t.exposeID('batchId', { nullable: true, description: 'The file that it came in.' }),
+    batchRow: t.exposeInt('batchRow', { nullable: true }),
     slug: t.exposeString('slug', {
       nullable: true,
       description: 'Of what changes. Nothing if it is not on the map yet.',
@@ -536,6 +540,77 @@ const RelationChangeInput = builder.inputType('RelationChangeInput', {
   }),
 });
 
+const BatchStatus = builder.enumType('BatchStatus', {
+  values: {
+    WAITING: { value: 'waiting', description: 'It is being read.' },
+    DONE: { value: 'done', description: 'All its changes are saved.' },
+    FAILED: { value: 'failed', description: 'It has errors, so nothing is saved.' },
+  },
+} as const);
+const BatchStep = builder.enumType('BatchStep', {
+  description: 'What can be done at once with all the changes of a file.',
+  values: {
+    PUBLISH: { value: 'publish', description: 'The ones in review.' },
+    REJECT: { value: 'reject', description: 'The ones in review. It needs a note.' },
+    UNDO: { value: 'undo', description: 'Takes the published ones off the map.' },
+  },
+} as const);
+const RowProblem = builder.enumType('RowProblem', {
+  values: {
+    NOT_READABLE: { value: 'not_readable', description: 'It is not a CSV or a GeoJSON.' },
+    EMPTY: { value: 'empty' },
+    TOO_MANY: { value: 'too_many', description: 'The file has too many rows.' },
+    UNKNOWN_COLUMN: { value: 'unknown_column' },
+    MISSING: { value: 'missing' },
+    NOT_A_YEAR: { value: 'not_a_year' },
+    YEARS_ORDER: { value: 'years_order', description: 'The last year is before the first.' },
+    NOT_A_NUMBER: { value: 'not_a_number' },
+    NOT_AN_OPTION: { value: 'not_an_option' },
+    SLUG_OR_NAME: { value: 'slug_or_name', description: 'It has both, or neither.' },
+    WRONG_SHAPE: { value: 'wrong_shape' },
+    NOT_ON_MAP: { value: 'not_on_map' },
+    INVALID: { value: 'invalid', description: 'Anything else. The message says what.' },
+  },
+} as const);
+const RowErrorType = builder.objectRef<RowError>('RowError').implement({
+  fields: (t) => ({
+    row: t.exposeInt('row', {
+      nullable: true,
+      description:
+        'As a spreadsheet counts them, or the number of the feature, from 1. Nothing for the whole file.',
+    }),
+    column: t.exposeString('column', { nullable: true }),
+    problem: t.field({ type: RowProblem, resolve: ({ problem }) => problem }),
+    message: t.exposeString('message'),
+  }),
+});
+const BatchType = builder.objectRef<Batch>('ChangeBatch').implement({
+  description: 'A file with many changes. Either all of them are saved or none is.',
+  fields: (t) => ({
+    id: t.exposeID('id'),
+    name: t.exposeString('name'),
+    author: t.exposeString('authorName'),
+    apiKey: t.exposeString('apiKeyName', { nullable: true }),
+    createdAt: t.string({ resolve: ({ createdAt }) => createdAt.toISOString() }),
+    status: t.field({ type: BatchStatus, resolve: ({ status }) => status }),
+    errors: t.field({
+      type: [RowErrorType],
+      description: 'The first 100.',
+      resolve: ({ errors }) => errors,
+    }),
+    total: t.int({
+      resolve: ({ counts }) => Object.values(counts).reduce((sum, count) => sum + count, 0),
+    }),
+    inReview: t.int({ resolve: ({ counts }) => counts.review ?? 0 }),
+    published: t.int({ resolve: ({ counts }) => counts.published ?? 0 }),
+    steps: t.field({
+      type: [BatchStep],
+      description: 'What the one who asks can do with it now.',
+      resolve: (batch, _args, { viewer }) => batchStepsOf(viewer, batch),
+    }),
+  }),
+});
+
 const ApiKeyType = builder.objectRef<ApiKey>('ApiKey').implement({
   description: 'What a program from outside uses to propose changes.',
   fields: (t) => ({
@@ -588,12 +663,43 @@ builder.queryType({
     }),
     proposedChanges: t.field({
       type: [ChangeType],
-      description: 'Only for members. The last ones that someone touched go first.',
-      args: { first: t.arg.int({ defaultValue: 50 }) },
+      description:
+        'Only for members. The last ones that someone touched go first, without the ones that came in a file.',
+      args: {
+        first: t.arg.int({ defaultValue: 50 }),
+        skip: t.arg.int({ defaultValue: 0 }),
+        batch: t.arg.id({ description: 'Only the ones of this file, in its order.' }),
+      },
       complexity: ({ first }) => ({ field: 1, multiplier: first ?? 50 }),
+      resolve: (_root, { first, skip, batch }, { viewer, database }) => {
+        requireRole(viewer, 'reader');
+        return listChanges(
+          database,
+          page(first ?? 50, MAX_PAGE),
+          batch ?? null,
+          Math.max(skip ?? 0, 0),
+        );
+      },
+    }),
+    batches: t.field({
+      type: [BatchType],
+      description: 'Only for members. The last ones go first.',
+      args: { first: t.arg.int({ defaultValue: 20 }) },
+      complexity: ({ first }) => ({ field: 1, multiplier: first ?? 20 }),
       resolve: (_root, { first }, { viewer, database }) => {
         requireRole(viewer, 'reader');
-        return listChanges(database, page(first ?? 50, MAX_PAGE));
+        return listBatches(database, page(first ?? 20, MAX_PAGE));
+      },
+    }),
+    batch: t.field({
+      type: BatchType,
+      nullable: true,
+      description: 'Only for members, and for the program that sent it.',
+      args: { id: t.arg.id({ required: true }) },
+      resolve: async (_root, { id }, { viewer, program, database }) => {
+        if (!program) requireRole(viewer, 'reader');
+        const batch = await findBatch(database, id);
+        return program && batch?.apiKeyId !== program.keyId ? null : batch;
       },
     }),
     changes: t.field({
@@ -743,6 +849,17 @@ builder.mutationType({
       },
       resolve: (_root, { id, step, note }, { viewer, database }) =>
         stepChange(database, requireRole(viewer, 'editor'), id, step, note ?? ''),
+    }),
+    stepBatch: t.field({
+      type: BatchType,
+      description: 'The same with all the changes of a file. If one cannot move, none moves.',
+      args: {
+        id: t.arg.id({ required: true }),
+        step: t.arg({ type: BatchStep, required: true }),
+        note: t.arg.string({ description: 'It stays in the history of each change.' }),
+      },
+      resolve: (_root, { id, step, note }, { viewer, database }) =>
+        stepBatch(database, requireRole(viewer, 'admin'), id, step, note ?? ''),
     }),
     deleteChange: t.field({
       type: 'ID',

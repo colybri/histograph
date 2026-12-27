@@ -4,6 +4,23 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> =
   T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+export type BatchStatus =
+  /** All its changes are saved. */
+  | 'DONE'
+  /** It has errors, so nothing is saved. */
+  | 'FAILED'
+  /** It is being read. */
+  | 'WAITING';
+
+/** What can be done at once with all the changes of a file. */
+export type BatchStep =
+  /** The ones in review. */
+  | 'PUBLISH'
+  /** The ones in review. It needs a note. */
+  | 'REJECT'
+  /** Takes the published ones off the map. */
+  | 'UNDO';
+
 /** How exact the borders are, according to their source. */
 export type BorderPrecision = 'APPROXIMATE' | 'LEGAL' | 'MODERATE';
 
@@ -120,6 +137,26 @@ export type RelationType =
   | 'PERSONAL_UNION_WITH'
   | 'VASSAL_OF';
 
+export type RowProblem =
+  | 'EMPTY'
+  /** Anything else. The message says what. */
+  | 'INVALID'
+  | 'MISSING'
+  | 'NOT_AN_OPTION'
+  | 'NOT_A_NUMBER'
+  | 'NOT_A_YEAR'
+  | 'NOT_ON_MAP'
+  /** It is not a CSV or a GeoJSON. */
+  | 'NOT_READABLE'
+  /** It has both, or neither. */
+  | 'SLUG_OR_NAME'
+  /** The file has too many rows. */
+  | 'TOO_MANY'
+  | 'UNKNOWN_COLUMN'
+  | 'WRONG_SHAPE'
+  /** The last year is before the first. */
+  | 'YEARS_ORDER';
+
 export type SourceInput = {
   /** The place inside it, such as a page. */
   locator: string;
@@ -161,6 +198,46 @@ export type ApiKeysQuery = {
     expiresAt: string;
     lastUsedAt: string | null;
     revoked: boolean;
+  }>;
+};
+
+export type BatchQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+export type BatchQuery = {
+  batch: {
+    name: string;
+    author: string;
+    apiKey: string | null;
+    createdAt: string;
+    status: BatchStatus;
+    total: number;
+    inReview: number;
+    published: number;
+    steps: Array<BatchStep>;
+    errors: Array<{
+      row: number | null;
+      column: string | null;
+      problem: RowProblem;
+      message: string;
+    }>;
+  } | null;
+};
+
+export type BatchesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type BatchesQuery = {
+  batches: Array<{
+    id: string;
+    name: string;
+    author: string;
+    apiKey: string | null;
+    createdAt: string;
+    status: BatchStatus;
+    total: number;
+    inReview: number;
+    published: number;
   }>;
 };
 
@@ -234,7 +311,11 @@ export type ChangeQuery = {
     | null;
 };
 
-export type ChangesQueryVariables = Exact<{ [key: string]: never }>;
+export type ChangesQueryVariables = Exact<{
+  first: number;
+  skip: number | null | undefined;
+  batch: string | number | null | undefined;
+}>;
 
 export type ChangesQuery = {
   proposedChanges: Array<
@@ -251,6 +332,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        batchRow: number | null;
         from: number;
         to: number;
       }
@@ -270,6 +352,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        batchRow: number | null;
         from: number;
         to: number;
       }
@@ -286,6 +369,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        batchRow: number | null;
         from: number;
         to: number;
       }
@@ -409,6 +493,14 @@ export type SetMemberRoleMutationVariables = Exact<{
 
 export type SetMemberRoleMutation = { setMemberRole: { id: string; role: MemberRole } };
 
+export type StepBatchMutationVariables = Exact<{
+  id: string | number;
+  step: BatchStep;
+  note: string | null | undefined;
+}>;
+
+export type StepBatchMutation = { stepBatch: { id: string } };
+
 export type StepChangeMutationVariables = Exact<{
   id: string | number;
   step: ChangeStep;
@@ -437,6 +529,16 @@ export const operations = {
       ApiKeysQuery,
       ApiKeysQueryVariables
     >,
+  Batch:
+    'query Batch($id:ID!){batch(id:$id){name author apiKey createdAt status total inReview published steps errors{row column problem message}}}' as Operation<
+      BatchQuery,
+      BatchQueryVariables
+    >,
+  Batches:
+    'query Batches{batches(first:20){id name author apiKey createdAt status total inReview published}}' as Operation<
+      BatchesQuery,
+      BatchesQueryVariables
+    >,
   Borders:
     'query Borders($slug:String!$year:Int!){entity(slug:$slug){borders(year:$year)}}' as Operation<
       BordersQuery,
@@ -448,7 +550,7 @@ export const operations = {
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes{proposedChanges(first:100){__typename id status author apiKey updatedAt editable deletable updating problem name slug from to ...on RelationChange{type holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on RelationChange{type holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -516,6 +618,11 @@ export const operations = {
     'mutation SetMemberRole($memberId:ID!$role:MemberRole!){setMemberRole(memberId:$memberId role:$role){id role}}' as Operation<
       SetMemberRoleMutation,
       SetMemberRoleMutationVariables
+    >,
+  StepBatch:
+    'mutation StepBatch($id:ID!$step:BatchStep!$note:String){stepBatch(id:$id step:$step note:$note){id}}' as Operation<
+      StepBatchMutation,
+      StepBatchMutationVariables
     >,
   StepChange:
     'mutation StepChange($id:ID!$step:ChangeStep!$note:String){stepChange(id:$id step:$step note:$note){id}}' as Operation<

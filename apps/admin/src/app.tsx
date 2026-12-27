@@ -2,6 +2,7 @@ import { operations, type ViewerQuery } from '@histograph/contracts/panel';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ask, authenticate } from './api.ts';
 import { ApiKeys } from './api-keys.tsx';
+import { BatchPage, UploadPage } from './batches.tsx';
 import { Changes } from './changes.tsx';
 import { ErrorMessage, errorText, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -11,6 +12,9 @@ import { SignIn } from './sign-in.tsx';
 
 /** It brings the map, which is most of the code. */
 const ChangeEditor = lazy(() => import('./change-editor.tsx'));
+
+/** Under the changes, like the pages of each one. */
+const FILE_PAGES = { fichero: true, lote: true };
 
 /** The page goes after the #, so the panel is a single file for whoever serves it. */
 function usePage(): string {
@@ -87,9 +91,10 @@ function Panel({ page, viewer, refresh }: PanelProps) {
     ...(viewer.role === 'ADMIN' && { personas: t.members, claves: t.apiKeys }),
     contrasena: t.account,
   };
-  const [section = '', detail] = page.split('/');
+  const [section = '', detail, id = ''] = page.split('/');
   const current = section in pages ? section : '';
-  const editing = current === 'cambios' && detail;
+  const isChange = detail && !(detail in FILE_PAGES);
+  const editing = current === 'cambios' && isChange;
   return (
     <>
       <header>
@@ -123,6 +128,8 @@ function Panel({ page, viewer, refresh }: PanelProps) {
             <ChangeEditor key={detail} page={detail} />
           </Suspense>
         )}
+        {current === 'cambios' && detail === 'fichero' && <UploadPage />}
+        {current === 'cambios' && detail === 'lote' && <BatchPage key={id} id={id} />}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}
         {current === 'claves' && <ApiKeys />}
         {current === 'contrasena' && <ChangePassword email={viewer.email} />}

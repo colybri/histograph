@@ -4,6 +4,7 @@ import { GraphQLError, type GraphQLSchema } from 'graphql';
 import mercurius from 'mercurius';
 import { type Program, readApiKey } from './api-keys.ts';
 import { type Auth, authRoutes } from './auth.ts';
+import { batchRoutes } from './batch-routes.ts';
 import type { Context } from './builder.ts';
 import { createLoaders } from './entities.ts';
 import { type PersistedQueries, persistedQueryRoutes } from './persisted-queries.ts';
@@ -68,6 +69,7 @@ export async function buildApp({
   });
   await app.register(persistedQueryRoutes, { queries: persistedQueries, context });
   await app.register(authRoutes, { auth });
+  await app.register(batchRoutes, { database, auth });
 
   // Alive: the process answers. Ready: it can also reach the database.
   app.get('/healthz', async () => ({ status: 'ok' }));

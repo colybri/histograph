@@ -25,6 +25,9 @@ interface Common extends Period {
   /** The key of the program that sent it. Nothing if it comes from the panel. */
   apiKeyId: string | null;
   apiKeyName: string | null;
+  /** The file that it came in. */
+  batchId: string | null;
+  batchRow: number | null;
   updatedAt: Date;
   /** Nothing for what is not on the map yet. */
   slug: string | null;
@@ -57,10 +60,11 @@ export interface RelationChange extends Common {
 }
 export type Change = StateChange | CityChange | RelationChange;
 
-/** What a program sends, and not a member from the panel. */
+/** Of what a program sends, or comes in a file. */
 export interface Origin {
-  apiKeyId: string;
-  idempotencyKey: string | null;
+  apiKeyId: string | null;
+  idempotencyKey?: string | null;
+  batch?: { id: string; row: number };
 }
 
 interface CommonInput extends Period {
@@ -102,6 +106,7 @@ const select = sql`
     ) AS updating,
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
+    c.batch_id AS "batchId", c.batch_row AS "batchRow",
     c.updated_at AS "updatedAt", e.slug,
     coalesce(c.new_name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
@@ -122,10 +127,17 @@ const select = sql`
   LEFT JOIN entity o ON o.id = r.object_id
 `;
 
-/** The last ones that someone touched go first. */
-export async function listChanges(database: Database, first: number): Promise<Change[]> {
+/** The last ones that someone touched go first. The ones of a file go in its order, and apart. */
+export async function listChanges(
+  database: Database,
+  first: number,
+  batch: string | null = null,
+  skip = 0,
+): Promise<Change[]> {
+  if (batch && !isId(batch)) return [];
   const { rows } = await sql<Change>`
-    ${select} ORDER BY c.updated_at DESC, c.id LIMIT ${first}
+    ${select} WHERE c.batch_id IS NOT DISTINCT FROM ${batch}::uuid
+    ORDER BY c.batch_row, c.updated_at DESC, c.id LIMIT ${first} OFFSET ${skip}
   `.execute(database);
   return rows.map(toPeriod);
 }
@@ -189,7 +201,8 @@ export async function saveStateChange(
       ON CONFLICT (change_id) DO UPDATE SET
         valid = excluded.valid, geom = excluded.geom, border_precision = excluded.border_precision
     `.execute(transaction);
-      if (!numAffectedRows) throw badInput('The borders do not surround any land');
+      if (!numAffectedRows)
+        throw badInput('The borders do not surround any land', { problem: 'wrong_shape' });
     },
   );
 }
@@ -238,9 +251,10 @@ export async function saveRelationChange(
     .selectAll()
     .where('code', '=', type)
     .executeTakeFirst();
-  if (!kinds) throw badInput(`There is no relation "${type}"`);
+  if (!kinds)
+    throw badInput(`There is no relation "${type}"`, { column: 'type', problem: 'not_an_option' });
   const subject = await findId(database, input.subject, kinds.subject_kind);
-  const object = await findId(database, input.object, kinds.object_kind);
+  const object = await findId(database, input.object, kinds.object_kind, 'object');
   if (subject === object) throw badInput('A relation needs two different entities');
   const entity = { ...NOT_NEW, entity_id: subject };
   return save(
@@ -286,7 +300,9 @@ async function save<Kind extends Change['kind']>(
   const { from, to } = input;
   const lastYear = new Date().getUTCFullYear();
   if (from < FIRST_YEAR || to > lastYear || to < from) {
-    throw badInput(`The years go from ${FIRST_YEAR} to ${lastYear}, in order`);
+    throw badInput(`The years go from ${FIRST_YEAR} to ${lastYear}, in order`, {
+      ...{ column: from < FIRST_YEAR ? 'from' : 'to', problem: 'not_a_year' },
+    });
   }
 
   const saved = await inTransaction(database, async (transaction) => {
@@ -305,7 +321,9 @@ async function save<Kind extends Change['kind']>(
             ...{ ...values, author_id: viewer.id },
             ...(origin && {
               api_key_id: origin.apiKeyId,
-              idempotency_key: origin.idempotencyKey,
+              idempotency_key: origin.idempotencyKey ?? null,
+              batch_id: origin.batch?.id ?? null,
+              batch_row: origin.batch?.row ?? null,
             }),
           })
           .returning('id')
@@ -345,7 +363,7 @@ async function readEntity(
   if (!newEntity) return { ...NOT_NEW, entity_id: await findId(database, slug ?? '', kind) };
   const wikidataId = newEntity.wikidataId?.trim() || null;
   if (wikidataId && !/^Q[1-9]\d*$/.test(wikidataId)) {
-    throw badInput('"wikidataId" looks like Q2277');
+    throw badInput('"wikidataId" looks like Q2277', { column: 'wikidataId' });
   }
   return {
     entity_id: null,
@@ -355,21 +373,29 @@ async function readEntity(
   };
 }
 
-async function findId(database: Database, slug: string, kind: string): Promise<string> {
+async function findId(
+  database: Database,
+  slug: string,
+  kind: string,
+  column = 'slug',
+): Promise<string> {
   const entity = await database
     .selectFrom('entity')
     .select(['id', 'kind'])
     .where('slug', '=', slug)
     .where('status', '=', 'published')
     .executeTakeFirst();
-  if (entity?.kind !== kind) throw badInput(`There is no ${kind} "${slug}"`);
+  if (entity?.kind !== kind)
+    throw badInput(`There is no ${kind} "${slug}"`, { column, problem: 'not_on_map' });
   return entity.id;
 }
 
 function text(name: string, value: string, min: number, max: number): string {
   const trimmed = value.trim();
   if (trimmed.length < min || trimmed.length > max) {
-    throw badInput(`"${name}" needs from ${min} to ${max} characters`);
+    throw badInput(`"${name}" needs from ${min} to ${max} characters`, {
+      column: { 'source.title': 'sourceTitle', 'source.locator': 'locator' }[name] ?? name,
+    });
   }
   return trimmed;
 }
@@ -378,7 +404,7 @@ function readUrl(value: string | null | undefined): string | null {
   const url = value?.trim();
   if (!url) return null;
   if (url.length > 2000 || !URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
-    throw badInput('"source.url" is not a web address');
+    throw badInput('"source.url" is not a web address', { column: 'sourceUrl' });
   }
   return new URL(url).href;
 }

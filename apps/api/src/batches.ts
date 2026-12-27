@@ -1,0 +1,228 @@
+import type { Database } from '@histograph/db';
+import { hasRole } from '@histograph/domain';
+import { GraphQLError } from 'graphql';
+import { sql } from 'kysely';
+import type { Program } from './api-keys.ts';
+import type { Viewer } from './auth.ts';
+import { type Format, type RowChange, type RowError, readBatchFile } from './batch-file.ts';
+import { type Step, stepChange } from './change-steps.ts';
+import {
+  type Change,
+  type Origin,
+  saveCityChange,
+  saveRelationChange,
+  saveStateChange,
+} from './changes.ts';
+import { badInput, FORBIDDEN, fail } from './errors.ts';
+import { isId } from './members.ts';
+import { inTransaction } from './transaction.ts';
+
+export interface Batch {
+  id: string;
+  name: string;
+  status: 'waiting' | 'done' | 'failed';
+  errors: RowError[];
+  memberId: string;
+  authorName: string;
+  apiKeyId: string | null;
+  apiKeyName: string | null;
+  createdAt: Date;
+  /** How many changes it has in each status. */
+  counts: Partial<Record<Change['status'], number>>;
+}
+
+/** With more, whoever corrects the file has enough to begin. */
+const MAX_ERRORS = 100;
+
+const select = sql`
+  SELECT b.id, b.name, b.status, b.errors, b.member_id AS "memberId", m.name AS "authorName",
+    b.api_key_id AS "apiKeyId", k.name AS "apiKeyName", b.created_at AS "createdAt",
+    coalesce((
+      SELECT jsonb_object_agg(status, total) FROM (
+        SELECT status, count(*) AS total FROM change WHERE batch_id = b.id GROUP BY status
+      ) AS counted
+    ), '{}') AS counts
+  FROM change_batch b
+  JOIN member m ON m.id = b.member_id
+  LEFT JOIN api_key k ON k.id = b.api_key_id
+`;
+
+/** The last ones go first. */
+export async function listBatches(database: Database, first: number): Promise<Batch[]> {
+  const { rows } = await sql<Batch>`
+    ${select} ORDER BY b.created_at DESC, b.id LIMIT ${first}
+  `.execute(database);
+  return rows;
+}
+
+export async function findBatch(database: Database, id: string): Promise<Batch | null> {
+  if (!isId(id)) return null;
+  const { rows } = await sql<Batch>`${select} WHERE b.id = ${id}`.execute(database);
+  return rows[0] ?? null;
+}
+
+interface File {
+  name: string;
+  format: Format;
+  content: Buffer;
+  /** From a program: sending it again gives back the first one. */
+  idempotencyKey: string | null;
+}
+/** Keeps the file until `readBatches` gets to it. */
+export async function receiveBatch(
+  database: Database,
+  member: Viewer,
+  program: Program | null,
+  { name, format, content, idempotencyKey }: File,
+): Promise<string> {
+  const sent = (program && idempotencyKey?.trim()) || null;
+  if (sent && sent.length > 200) throw badInput('"Idempotency-Key" is too long');
+  const created = await database
+    .insertInto('change_batch')
+    .values({
+      ...{ format, content, member_id: member.id, name: name.trim().slice(0, 200) || format },
+      ...{ api_key_id: program?.keyId ?? null, idempotency_key: sent },
+    })
+    .onConflict((conflict) => conflict.constraint('change_batch_sent_once').doNothing())
+    .returning('id')
+    .executeTakeFirst();
+  if (created) return created.id;
+  const { id } = await database
+    .selectFrom('change_batch')
+    .select('id')
+    .where('api_key_id', '=', program?.keyId ?? null)
+    .where('idempotency_key', '=', sent)
+    .executeTakeFirstOrThrow();
+  return id;
+}
+
+/** Reads the files that wait, one by one. If the API stops half way, the next one starts again. */
+export async function readBatches(database: Database): Promise<void> {
+  while (await readNext(database));
+}
+
+const readNext = (database: Database): Promise<boolean> =>
+  database.transaction().execute(async (transaction) => {
+    const waiting = await transaction
+      .selectFrom('change_batch as b')
+      .innerJoin('member as m', 'm.id', 'b.member_id')
+      .leftJoin('api_key as k', 'k.id', 'b.api_key_id')
+      .select([
+        ...(['b.id', 'b.format', 'b.content', 'b.api_key_id', 'k.can_publish'] as const),
+        ...(['m.id as memberId', 'm.name', 'm.email', 'm.role'] as const),
+      ])
+      .where('b.status', '=', 'waiting')
+      .orderBy('b.created_at')
+      .limit(1)
+      .forUpdate('b')
+      .skipLocked()
+      .executeTakeFirst();
+    if (!waiting?.content) return false;
+    const { id, format, content, api_key_id, can_publish, memberId, name, email } = waiting;
+    const member: Viewer = { id: memberId, name, email, role: waiting.role };
+
+    await sql`SAVEPOINT changes`.execute(transaction);
+    let errors: RowError[];
+    try {
+      const file = readBatchFile(format, content);
+      errors = file.errors;
+      for (const change of file.changes) {
+        const origin = { apiKeyId: api_key_id, batch: { id, row: change.row } };
+        const error = await saveRow(transaction, member, change, origin, can_publish === true);
+        if (error) errors.push(error);
+        if (errors.length >= MAX_ERRORS) break;
+      }
+    } catch (error) {
+      console.error(`The batch ${id} cannot be read`, error);
+      const message = 'It failed. Nothing is saved';
+      errors = [{ row: null, column: null, problem: 'invalid', message }];
+    }
+    if (errors.length) await sql`ROLLBACK TO SAVEPOINT changes`.execute(transaction);
+    errors.sort((one, other) => (one.row ?? 0) - (other.row ?? 0));
+    await transaction
+      .updateTable('change_batch')
+      .set({
+        status: errors.length ? 'failed' : 'done',
+        errors: JSON.stringify(errors.slice(0, MAX_ERRORS)),
+        content: null,
+      })
+      .where('id', '=', id)
+      .execute();
+    return true;
+  });
+
+/** Takes the change as far as it can go: to review, or to the map if the key can publish. */
+async function saveRow(
+  transaction: Database,
+  member: Viewer,
+  change: RowChange,
+  origin: Origin,
+  publish: boolean,
+): Promise<RowError | null> {
+  await sql`SAVEPOINT row`.execute(transaction);
+  try {
+    const { id } = await saveInput(transaction, member, change, origin);
+    await stepChange(transaction, member, id, 'submit', '');
+    if (publish) await stepChange(transaction, member, id, 'publish', '');
+    await sql`RELEASE SAVEPOINT row`.execute(transaction);
+    return null;
+  } catch (error) {
+    if (!(error instanceof GraphQLError)) throw error;
+    await sql`ROLLBACK TO SAVEPOINT row`.execute(transaction);
+    const { column = null, problem = 'invalid' } = error.extensions as Partial<RowError>;
+    return { row: change.row, column, problem, message: error.message };
+  }
+}
+
+function saveInput(
+  transaction: Database,
+  member: Viewer,
+  { kind, input }: RowChange,
+  origin: Origin,
+): Promise<Change> {
+  switch (kind) {
+    case 'state':
+      return saveStateChange(transaction, member, null, input, origin);
+    case 'city':
+      return saveCityChange(transaction, member, null, input, origin);
+    case 'relation':
+      return saveRelationChange(transaction, member, null, input, origin);
+  }
+}
+
+/** The steps that make sense for a whole file, and the changes that each one moves. */
+const BATCH_STEPS = { publish: 'review', reject: 'review', undo: 'published' } as const;
+export type BatchStep = keyof typeof BATCH_STEPS;
+
+export function batchStepsOf(viewer: Viewer | null, { counts }: Batch): BatchStep[] {
+  if (!viewer || !hasRole(viewer.role, 'admin')) return [];
+  return (Object.keys(BATCH_STEPS) as BatchStep[]).filter((step) => counts[BATCH_STEPS[step]]);
+}
+
+/** Moves together all its changes that can take the step. If one fails, none moves. */
+export async function stepBatch(
+  database: Database,
+  viewer: Viewer,
+  id: string,
+  step: BatchStep,
+  note: string,
+): Promise<Batch> {
+  const batch = await findBatch(database, id);
+  if (!batch) throw badInput('There is no such batch');
+  if (!batchStepsOf(viewer, batch).includes(step)) {
+    throw fail(FORBIDDEN, `You cannot ${step} this batch now`);
+  }
+  return inTransaction(database, async (transaction) => {
+    const changes = await transaction
+      .selectFrom('change')
+      .select('id')
+      .where('batch_id', '=', id)
+      .where('status', '=', BATCH_STEPS[step])
+      .orderBy('batch_row')
+      .execute();
+    for (const change of changes) {
+      await stepChange(transaction, viewer, change.id, step satisfies Step, note);
+    }
+    return (await findBatch(transaction, id)) ?? batch;
+  });
+}

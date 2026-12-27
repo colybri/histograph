@@ -1,0 +1,19 @@
+query Batch($id: ID!) {
+  batch(id: $id) {
+    name
+    author
+    apiKey
+    createdAt
+    status
+    total
+    inReview
+    published
+    steps
+    errors {
+      row
+      column
+      problem
+      message
+    }
+  }
+}

@@ -12,23 +12,25 @@ export interface MultiPolygon {
 /** The largest state of the main source has 7272. */
 const MAX_POINTS = 50_000;
 
+const wrong = (message: string) => badInput(message, { problem: 'wrong_shape' });
+
 /** Only checks the form. PostGIS repairs the polygons that cross themselves. */
 export function readMultiPolygon(value: unknown): MultiPolygon {
   const { type, coordinates } = (value ?? {}) as Partial<MultiPolygon>;
   if (type !== 'MultiPolygon' || !Array.isArray(coordinates) || !coordinates.length) {
-    throw badInput('The borders must be a GeoJSON MultiPolygon');
+    throw wrong('The borders must be a GeoJSON MultiPolygon');
   }
   let points = 0;
   for (const polygon of coordinates) {
-    if (!Array.isArray(polygon) || !polygon.length) throw badInput('A polygon has no rings');
+    if (!Array.isArray(polygon) || !polygon.length) throw wrong('A polygon has no rings');
     for (const ring of polygon) {
-      if (!Array.isArray(ring) || ring.length < 4) throw badInput('A ring needs four points');
+      if (!Array.isArray(ring) || ring.length < 4) throw wrong('A ring needs four points');
       points += ring.length;
-      if (points > MAX_POINTS) throw badInput(`The borders have more than ${MAX_POINTS} points`);
-      if (!ring.every(isPoint)) throw badInput('A point must be [longitude, latitude], in degrees');
+      if (points > MAX_POINTS) throw wrong(`The borders have more than ${MAX_POINTS} points`);
+      if (!ring.every(isPoint)) throw wrong('A point must be [longitude, latitude], in degrees');
       const [first, last] = [ring[0], ring.at(-1)];
       if (first?.[0] !== last?.[0] || first?.[1] !== last?.[1]) {
-        throw badInput('A ring must end where it starts');
+        throw wrong('A ring must end where it starts');
       }
     }
   }

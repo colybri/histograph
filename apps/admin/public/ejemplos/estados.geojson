@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Tartessos",
+        "englishName": "Tartessos",
+        "from": "900 BC",
+        "to": "550 BC",
+        "precision": "approximate",
+        "sourceTitle": "Un atlas",
+        "locator": "p. 10"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-7.4, 37.2], [-6.2, 36.2], [-5.2, 36.4], [-4.8, 37.6], [-6.5, 38.2], [-7.4, 37.2]]]
+      }
+    }
+  ]
+}

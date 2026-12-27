@@ -41,3 +41,19 @@ export async function authenticate(
   const { ok, answer } = await post(`/auth/${action}`, body);
   if (!ok) throw new ApiError(answer.code ?? 'UNKNOWN', answer.message ?? 'The API did not answer');
 }
+
+/** A file with many changes. Returns the id to ask what has happened with it. */
+export async function sendFile(file: File): Promise<string> {
+  const type = /\.csv$/i.test(file.name) ? 'text/csv' : 'application/geo+json';
+  const response = await fetch(`/batches?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'content-type': type },
+    body: file,
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (response.status === 413) throw new ApiError('TOO_BIG', 'The file is too big');
+  if (!response.ok || !answer.id) {
+    throw new ApiError(answer.code ?? 'UNKNOWN', answer.message ?? 'The API did not answer');
+  }
+  return answer.id;
+}

@@ -167,6 +167,8 @@ El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relació
 
 `api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
 
+`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila.
+
 `change_event` guarda el historial: cada paso, con quién lo dio, cuándo y su comentario.
 
 ### Aplicar y deshacer

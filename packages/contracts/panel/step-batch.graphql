@@ -1,0 +1,5 @@
+mutation StepBatch($id: ID!, $step: BatchStep!, $note: String) {
+  stepBatch(id: $id, step: $step, note: $note) {
+    id
+  }
+}
