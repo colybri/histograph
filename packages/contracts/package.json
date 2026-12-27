@@ -1,0 +1,8 @@
+{
+  "name": "@histograph/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema.graphql": "./schema.graphql"
+  }
+}

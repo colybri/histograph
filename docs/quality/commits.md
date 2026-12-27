@@ -89,4 +89,4 @@ Las líneas que empiezan por `#` no se guardan en el mensaje.
 
 ## Comprobación automática
 
-En la fase 0 se añade commitlint, que revisa cada mensaje al crear el commit y el título de cada pull request antes de fusionar. Hasta entonces se comprueba en la revisión.
+commitlint aplica estas reglas en cada pull request, tanto al título como a cada commit. Quien ejecute `pnpm install` en su copia del repositorio tiene además la comprobación al crear el commit.

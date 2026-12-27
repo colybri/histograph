@@ -1,0 +1,4 @@
+type Query {
+  """Commit that this API was built from, or "development"."""
+  version: String!
+}

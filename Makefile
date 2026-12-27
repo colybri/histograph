@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help up down restart status logs psql test reset
+.PHONY: help up dev down restart status logs psql test reset
 
 help: ## Show the available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z]+:.*## / {printf "  make %-9s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -11,8 +11,11 @@ help: ## Show the available commands
 	@echo "Created .env from .env.example"
 
 up: .env ## Start everything and wait until it is ready
-	@$(COMPOSE) up --detach --wait --remove-orphans
+	@$(COMPOSE) up --detach --build --wait --remove-orphans
 	@$(MAKE) --no-print-directory status
+
+dev: up ## Start everything and reload the code as you edit it
+	@$(COMPOSE) watch --no-up
 
 down: .env ## Stop everything and keep the data
 	@$(COMPOSE) down --remove-orphans
@@ -33,6 +36,7 @@ psql: .env ## Open a database console
 test: .env ## Check that the services really work
 	@$(COMPOSE) exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -qAt -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < docker/db/check.sql
 	@$(COMPOSE) exec -T storage sh -s < docker/storage/check.sh
+	@$(COMPOSE) exec -T admin node - < docker/apps/check.mjs
 
 reset: .env ## Delete the local data, after asking
 	@printf "This deletes the local database and files. Type yes to continue: "; \

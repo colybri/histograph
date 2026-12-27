@@ -1,6 +1,21 @@
 # Local development environment. Use it through the Makefile: `make up`.
-# The applications join this file in phase 0, and Neo4j in phase 5.
+# Neo4j joins this file in phase 5.
 name: histograph
+
+x-app: &app
+  image: histograph-dev
+  build:
+    context: .
+    target: dev
+  init: true
+
+# `make dev` copies each edited file into the containers, and rebuilds them when
+# the dependencies change.
+x-watch: &watch
+  watch:
+    - { action: rebuild, path: pnpm-lock.yaml }
+    - { action: sync, path: ./apps, target: /app/apps, ignore: [node_modules/, dist/, .astro/] }
+    - { action: sync, path: ./packages, target: /app/packages, ignore: [node_modules/] }
 
 services:
   db:
@@ -40,6 +55,74 @@ services:
       interval: 2s
       timeout: 3s
       retries: 60
+
+  api:
+    <<: *app
+    command: ["pnpm", "--filter", "@histograph/api", "dev"]
+    environment: &database
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/readyz').then((r) => process.exit(r.ok ? 0 : 1))",
+        ]
+      <<: &health
+        interval: 2s
+        timeout: 3s
+        retries: 60
+    develop: *watch
+
+  worker:
+    <<: *app
+    command: ["pnpm", "--filter", "@histograph/worker", "dev"]
+    environment: *database
+    depends_on:
+      db: { condition: service_healthy }
+    develop: *watch
+
+  web:
+    <<: *app
+    command: ["pnpm", "--filter", "@histograph/web", "dev", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-4321}:4321"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4321').then((r) => process.exit(r.ok ? 0 : 1))",
+        ]
+      <<: *health
+    develop: *watch
+
+  admin:
+    <<: *app
+    command: ["pnpm", "--filter", "@histograph/admin", "dev", "--host", "0.0.0.0"]
+    environment:
+      API_URL: http://api:3000
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-5173}:5173"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5173').then((r) => process.exit(r.ok ? 0 : 1))",
+        ]
+      <<: *health
+    develop: *watch
 
 volumes:
   db-data:

@@ -14,5 +14,3 @@ Se escribe en español y vive junto al código: un cambio que altera el comporta
 | [Decisiones (ADR)](adr/README.md) | Por qué se eligió cada tecnología |
 | [Modelo de costes](costs/README.md) | Excel configurable con la estimación |
 | [Entorno local](development/local-environment.md) | Levantar el proyecto con Docker y `make` |
-
-El despliegue, el ADR 0010 y los costes se entregan en un pull request, y el entorno local en otro. Sus enlaces no funcionan hasta que se fusionen.

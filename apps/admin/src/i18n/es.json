@@ -1,0 +1,6 @@
+{
+  "title": "Administración de Histograph",
+  "connecting": "Conectando con la API…",
+  "connected": "API conectada. Versión:",
+  "disconnected": "La API no responde."
+}

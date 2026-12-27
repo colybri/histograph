@@ -42,6 +42,8 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 | Dependencias y secretos | Dependabot, CodeQL y escaneo de secretos de GitHub | Sí, si es grave |
 | Documentación | markdownlint y comprobación de enlaces | Sí |
 
+Todavía no hay nada que comprobar en el aspecto del mapa, el tamaño de las teselas y la calidad de los datos. Esos tres controles se añaden con el mapa y los primeros datos. El resto ya funciona.
+
 Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo antes que quitar pruebas.
 
 ## Qué se prueba y dónde

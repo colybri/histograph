@@ -1,6 +1,6 @@
 # NNNN. Título de la decisión
 
-- **Estado:** propuesto | aceptado | sustituido por [NNNN](enlace)
+- **Estado:** propuesto | aceptado | sustituido por el NNNN, con su enlace
 - **Fecha:** AAAA-MM-DD
 
 ## Contexto

@@ -1,0 +1,11 @@
+pre-commit:
+  commands:
+    format:
+      glob: "*.{astro,css,js,json,jsonc,mjs,ts,tsx}"
+      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+
+commit-msg:
+  commands:
+    message:
+      run: pnpm exec commitlint --edit {1}
