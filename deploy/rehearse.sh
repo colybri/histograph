@@ -29,6 +29,7 @@ S3_SECRET_KEY='rehearsal-secret'
 S3_PROVIDER='Other'
 S3_ENDPOINT='http://storage:8333'
 BACKUP_BUCKET='histograph-backups'
+TILES_BUCKET='tiles'
 COMPOSE_FILE='compose.yaml:rehearsal.yaml'
 ENV
 

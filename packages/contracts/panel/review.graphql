@@ -1,0 +1,14 @@
+query Review($id: ID!) {
+  proposedChange(id: $id) {
+    status
+    steps
+    updating
+    problem
+    history {
+      step
+      author
+      note
+      at
+    }
+  }
+}

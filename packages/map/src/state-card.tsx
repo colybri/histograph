@@ -1,4 +1,5 @@
 import { queries, type StateCardQuery } from '@histograph/contracts';
+import { Citations } from './citations.tsx';
 import { formatArea, formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
 
@@ -82,13 +83,7 @@ export default function StateCard({
         <details>
           <summary>{t.border}</summary>
           <p>{t.precision[territory.borderPrecision]}</p>
-          <ul>
-            {territory.citations.map(({ locator, title, url, license }) => (
-              <li key={title + locator}>
-                <a href={url}>{title}</a> ({license}): {locator}
-              </li>
-            ))}
-          </ul>
+          <Citations citations={territory.citations} />
         </details>
       )}
       {entity.wikidataId && (

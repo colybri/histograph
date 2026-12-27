@@ -110,6 +110,7 @@ interface FormProps {
   className?: string;
   /** Reading, but not writing. */
   disabled?: boolean;
+  onEdit?: () => void;
   onSubmit: (values: Record<string, string>, form: HTMLFormElement) => Promise<void>;
   children: ReactNode;
 }
@@ -118,6 +119,7 @@ export function Form({
   submit,
   className = 'form',
   disabled,
+  onEdit,
   onSubmit,
   children,
 }: FormProps) {
@@ -126,6 +128,7 @@ export function Form({
     <form
       className={className}
       aria-label={label}
+      onChange={onEdit}
       onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;

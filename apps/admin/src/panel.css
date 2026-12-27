@@ -392,3 +392,7 @@ fieldset p {
     min-height: 18rem;
   }
 }
+
+q {
+  display: block;
+}

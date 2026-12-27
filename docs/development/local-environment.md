@@ -28,7 +28,7 @@ La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio 
 | `make test` | Comprueba PostGIS, las fechas a. C., la restricción de solapes, los almacenes de ficheros, que las aplicaciones se comunican y que una copia de seguridad se restaura entera |
 | `make reset` | Borra los datos locales, después de preguntar |
 
-`make seed` descarga unos 70 MB la primera vez y los guarda. Cada fichero tiene su huella en `data/`: si el original cambia, la importación se detiene en lugar de cargar otra cosa. Los avisos que muestra señalan cambios bruscos o huecos que conviene revisar, y no impiden publicar.
+`make seed` descarga unos 70 MB la primera vez y los guarda. Cada fichero tiene su huella en `data/`: si el original cambia, la importación se detiene en lugar de cargar otra cosa. Los avisos que muestra señalan cambios bruscos o huecos que conviene revisar, y no impiden publicar. Los cambios publicados en el panel se conservan y se vuelven a aplicar.
 
 `make relief` descarga 278 MB y tarda unos minutos. Hasta el zoom 8 son 3,2 GB y mucho más tiempo, así que en local basta con el 6: más cerca, el mapa amplía el último nivel que tiene. Sin relieve el mapa también funciona.
 
@@ -47,7 +47,7 @@ Abre el enlace que muestra, elige una contraseña y entra. El panel está en `ht
 | `web` | `Dockerfile` | `http://localhost:4321` | Sitio público |
 | `admin` | `Dockerfile` | `http://localhost:5173` | Panel de administración |
 | `api` | `Dockerfile` | `http://localhost:3000/graphql` | API GraphQL |
-| `worker` | `Dockerfile` | – | Trabajos en segundo plano |
+| `worker` | `Dockerfile` | – | Lleva al mapa los cambios publicados en el panel |
 | `db` | `postgis/postgis:18-3.7` | `localhost:5432` | PostgreSQL con PostGIS |
 | `storage` | `chrislusf/seaweedfs:4.59` | `http://localhost:8333` | Ficheros por S3, con los almacenes `tiles`, `media` y `backups` |
 

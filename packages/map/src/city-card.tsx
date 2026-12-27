@@ -1,4 +1,5 @@
 import { type CityCardQuery, queries } from '@histograph/contracts';
+import { Citations } from './citations.tsx';
 import { formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
 
@@ -62,16 +63,7 @@ export default function CityCard({
       </details>
       <details>
         <summary>{t.citySource}</summary>
-        <ul>
-          {city.citations.map(({ locator, title, url, license }) => (
-            <li key={title + locator}>
-              <a href={title === 'Wikidata' ? `${url}wiki/${locator}` : `${url}places/${locator}`}>
-                {title}, {locator}
-              </a>{' '}
-              ({license})
-            </li>
-          ))}
-        </ul>
+        <Citations citations={city.citations} />
       </details>
       {wikidataId && (
         <p>

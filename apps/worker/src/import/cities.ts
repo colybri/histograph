@@ -161,7 +161,7 @@ async function saveNames(
 }
 
 /** The coasts of the main source are smoothed, and leave out many ports by more than its borders. */
-const MAX_DISTANCE_METRES = 20_000;
+export const MAX_DISTANCE_METRES = 20_000;
 
 /**
  * A city belongs to the state whose borders surround it. If there is none, to the nearest one

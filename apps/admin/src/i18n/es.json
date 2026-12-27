@@ -28,11 +28,11 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, las ciudades y sus relaciones."
+      "can": "Prepara cambios en los estados, las ciudades y sus relaciones, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
-      "can": "Lo mismo que un editor, corrige los borradores de otros y gestiona a las personas."
+      "can": "Lo mismo que un editor, publica y deshace los cambios, y gestiona a las personas."
     }
   },
   "role": "Función",
@@ -67,10 +67,13 @@
     "NO_BORDERS": "Dibuja o copia las fronteras.",
     "WRONG_YEARS": "El último año no puede ser anterior al primero.",
     "NOT_CHOSEN": "Elige a qué afecta el cambio.",
-    "NOT_BOTH": "Elige los dos extremos de la relación."
+    "NOT_BOTH": "Elige los dos extremos de la relación.",
+    "NO_REASON": "Escribe por qué lo rechazas.",
+    "NOT_ON_MAP": "Lo que cambia ya no está en el mapa. Devuélvelo a borrador y elígelo de nuevo.",
+    "IN_USE": "Otros cambios publicados dependen de lo que este añadió. Deshaz antes esos."
   },
   "changes": "Cambios",
-  "changesHint": "Un borrador no se ve en el mapa público. Todavía no se puede publicar.",
+  "changesHint": "Un borrador no se ve en el mapa público. Llega a él cuando un administrador lo publica, en menos de cinco minutos.",
   "noChanges": "Todavía no hay ningún cambio.",
   "years": "Años",
   "author": "Autor",
@@ -80,7 +83,8 @@
     "DRAFT": "Borrador",
     "REVIEW": "En revisión",
     "PUBLISHED": "Publicado",
-    "REJECTED": "Rechazado"
+    "REJECTED": "Rechazado",
+    "UNDONE": "Deshecho"
   },
   "edit": "Editar",
   "see": "Ver",
@@ -201,5 +205,31 @@
   "oneState": "Una ciudad está en un solo estado cada año: este ocupará el lugar del que tenga en el mapa.",
   "holds": "Existió en esos años",
   "doesNotHold": "No existió en esos años",
-  "notHeld": "No existió"
+  "notHeld": "No existió",
+  "review": "Revisión",
+  "history": "Historial",
+  "stepNote": "Comentario (opcional)",
+  "reviewNote": "Comentario (obligatorio para rechazar)",
+  "saveFirst": "Guarda el borrador antes de enviarlo.",
+  "updating": "El mapa público se está actualizando.",
+  "steps": {
+    "SUBMIT": "Enviar a revisión",
+    "REOPEN": "Devolver a borrador",
+    "REJECT": "Rechazar",
+    "PUBLISH": "Publicar en el mapa",
+    "UNDO": "Quitar del mapa"
+  },
+  "done": {
+    "SUBMIT": "Enviado a revisión por",
+    "REOPEN": "Devuelto a borrador por",
+    "REJECT": "Rechazado por",
+    "PUBLISH": "Publicado por",
+    "UNDO": "Quitado del mapa por"
+  },
+  "problems": {
+    "NO_LAND": "No está en el mapa: todo lo que dibuja es mar.",
+    "NO_ENTITY": "No está en el mapa: lo que cambia ya no existe.",
+    "NO_YEARS": "No está en el mapa: sus años quedan después del final del mapa.",
+    "FAILED": "No está en el mapa: ha fallado al aplicarlo."
+  }
 }

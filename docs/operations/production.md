@@ -37,7 +37,7 @@ ssh-keyscan -t ed25519 DIRECCIÓN_DEL_SERVIDOR
 ### 2. Cloudflare
 
 1. **Dominio.** Cómpralo en Domain Registration.
-2. **R2.** Crea el bucket `histograph-backups`, con jurisdicción automática, y un token de API de R2 con permiso *Object Read & Write* solo para él.
+2. **R2.** Crea los buckets `histograph-backups` y `histograph-tiles`, con jurisdicción automática, y un token de API de R2 con permiso *Object Read & Write* solo para ellos.
 3. **Túnel.** En Zero Trust > Networks, crea un túnel de tipo Cloudflared llamado `histograph` y copia su token. No hay que instalar nada. En su configuración, añade el nombre público `api.TU_DOMINIO` con el servicio `http://api:3000`.
 4. **Token de la cuenta.** Créalo con la plantilla *Edit Cloudflare Workers*, limitado a tu cuenta y a tu dominio.
 5. **Regla de caché.** Para `api.TU_DOMINIO` y las rutas que empiecen por `/graphql/queries/`: apta para la caché, y duración según la cabecera de la respuesta. Deja «Always Online» apagado. El motivo está en la [prueba de la API](../trials/api-cache.md).

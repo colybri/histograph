@@ -1,7 +1,7 @@
 import type { Database } from '@histograph/db';
-import { FIRST_YEAR, toPostgresRange } from '@histograph/domain';
+import { toPostgresRange } from '@histograph/domain';
 import { sql } from 'kysely';
-import { type Period, splitEpochs } from './epochs.ts';
+import type { Period } from './epochs.ts';
 import { buildTiles } from './tippecanoe.ts';
 
 /**
@@ -33,8 +33,24 @@ export interface EpochIndex {
 const yearOf = (date: ReturnType<typeof sql>) =>
   sql<number>`(extract(year FROM ${date}) + (extract(year FROM ${date}) < 0)::int)::int`;
 
-/** One row per drawn territory. Finding where its name fits takes most of the time. */
-export async function prepareTerritories(database: Database): Promise<Period[]> {
+/** The years of every drawn territory. */
+export async function readPeriods(database: Database): Promise<Period[]> {
+  const { rows } = await sql<Period>`
+    SELECT ${yearOf(sql`lower(valid)`)} AS "from", ${yearOf(sql`upper(valid) - 1`)} AS "to"
+    FROM map_territory
+  `.execute(database);
+  return rows;
+}
+
+/**
+ * One row per territory drawn in those epochs. Finding where its name fits takes most of the
+ * time.
+ */
+export async function prepareTerritories(
+  database: Database,
+  epochs: readonly Period[],
+): Promise<void> {
+  const years = epochs.map(({ from, to }) => toPostgresRange(from, to));
   await sql`DROP TABLE IF EXISTS pg_temp.tile_territory`.execute(database);
   await sql`
     CREATE TEMP TABLE tile_territory AS
@@ -56,15 +72,10 @@ export async function prepareTerritories(database: Database): Promise<Period[]> 
       FROM ST_Dump(t.geom) AS part ORDER BY ST_Area(part.geom) DESC LIMIT 1
     ) main
     CROSS JOIN LATERAL ST_MaximumInscribedCircle(ST_SimplifyPreserveTopology(main.geom, 2000)) AS label
+    WHERE t.valid && (SELECT range_agg(years) FROM unnest(${years}::daterange[]) AS years)
   `.execute(database);
   await sql`CREATE INDEX ON tile_territory USING gist (valid)`.execute(database);
   await sql`ANALYZE tile_territory`.execute(database);
-  const { rows } = await sql<Period>`
-    SELECT from_year AS "from", to_year AS "to" FROM tile_territory
-  `.execute(database);
-  if (!rows.length) throw new Error('There are no territories to publish');
-  const to = rows.reduce((last, period) => Math.max(last, period.to), FIRST_YEAR);
-  return splitEpochs(rows, { from: FIRST_YEAR, to });
 }
 
 /** Returns nothing for an epoch without territories, such as the first centuries. */

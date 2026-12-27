@@ -1,0 +1,5 @@
+mutation StepChange($id: ID!, $step: ChangeStep!, $note: String) {
+  stepChange(id: $id, step: $step, note: $note) {
+    id
+  }
+}

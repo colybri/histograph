@@ -25,4 +25,4 @@ Además, un cambio debe pasar por una revisión, citar una fuente, dejar rastro 
 
 ## Consecuencias
 
-Las correcciones sobreviven a una versión nueva de Cliopatria, y el historial sale de la misma tabla. A cambio, publicar es un paso más, que lee los cambios y rehace los estados afectados. Si una importación retira un estado que tenía cambios, esos cambios quedan sin aplicar y habrá que avisarlo.
+Las correcciones sobreviven a una versión nueva de Cliopatria, y el historial sale de la misma tabla. A cambio, publicar es un paso más, que lee los cambios y rehace los estados afectados. Si una importación retira un estado que tenía cambios, esos cambios quedan sin aplicar y el panel lo avisa.

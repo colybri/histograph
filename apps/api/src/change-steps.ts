@@ -1,0 +1,114 @@
+import type { Database } from '@histograph/db';
+import { hasRole } from '@histograph/domain';
+import { sql } from 'kysely';
+import type { Viewer } from './auth.ts';
+import { type Change, findChange } from './changes.ts';
+import { badInput, FORBIDDEN, fail } from './errors.ts';
+
+export type Step = 'submit' | 'reopen' | 'reject' | 'publish' | 'undo';
+
+export interface ChangeEvent {
+  step: Step;
+  author: string;
+  note: string;
+  at: Date;
+}
+
+const AFTER: Record<Step, Change['status']> = {
+  submit: 'review',
+  reopen: 'draft',
+  reject: 'rejected',
+  publish: 'published',
+  undo: 'undone',
+};
+
+/** What someone can do now with a change. Only administrators decide what the map shows. */
+export function stepsOf(viewer: Viewer | null, change: Change): Step[] {
+  if (!viewer) return [];
+  const admin = hasRole(viewer.role, 'admin');
+  const responsible = admin || (hasRole(viewer.role, 'editor') && viewer.id === change.authorId);
+  switch (change.status) {
+    case 'draft':
+      return responsible ? ['submit'] : [];
+    case 'review':
+      return [
+        ...(admin ? (['publish', 'reject'] as const) : []),
+        ...(responsible ? (['reopen'] as const) : []),
+      ];
+    case 'published':
+      return admin ? ['undo'] : [];
+    default:
+      // While it is still on the map, it cannot change.
+      return responsible && !change.applied ? ['reopen'] : [];
+  }
+}
+
+export async function stepChange(
+  database: Database,
+  viewer: Viewer,
+  id: string,
+  step: Step,
+  note: string,
+): Promise<Change> {
+  const change = await findChange(database, id);
+  if (!change) throw badInput('There is no such change');
+  if (!stepsOf(viewer, change).includes(step)) {
+    throw fail(FORBIDDEN, `You cannot ${step} this change now`);
+  }
+  if (note.length > 2000) throw badInput('"note" is too long');
+  if (step === 'reject' && !note.trim()) throw badInput('Say why it is rejected');
+  if (step === 'publish') await requireEntities(database, id);
+  if (step === 'undo') await requireUnused(database, id);
+
+  await database.transaction().execute(async (transaction) => {
+    const { numUpdatedRows } = await transaction
+      .updateTable('change')
+      .set({
+        status: AFTER[step],
+        updated_at: new Date(),
+        ...(step === 'publish' && { published_at: sql<Date>`clock_timestamp()`, problem: null }),
+      })
+      .where('id', '=', id)
+      // Someone else could have moved it meanwhile.
+      .where('status', '=', change.status)
+      .executeTakeFirstOrThrow();
+    if (!numUpdatedRows) throw fail(FORBIDDEN, 'Someone else has just moved this change');
+    await transaction
+      .insertInto('change_event')
+      .values({ change_id: id, member_id: viewer.id, step, note: note.trim() })
+      .execute();
+  });
+  const moved = await findChange(database, id);
+  if (!moved) throw new Error(`The change ${id} has disappeared`);
+  return moved;
+}
+
+export async function historyOf(database: Database, id: string): Promise<ChangeEvent[]> {
+  return database
+    .selectFrom('change_event as e')
+    .innerJoin('member as m', 'm.id', 'e.member_id')
+    .select(['e.step', 'm.name as author', 'e.note', 'e.created_at as at'])
+    .where('e.change_id', '=', id)
+    .orderBy('e.id')
+    .execute();
+}
+
+/** An import can have removed them since the draft was saved. */
+async function requireEntities(database: Database, id: string): Promise<void> {
+  const { rows } = await sql`
+    SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id
+    WHERE c.id = ${id}
+      AND (entity_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = entity_id))
+      AND (object_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = object_id))
+  `.execute(database);
+  if (!rows.length) throw fail('NOT_ON_MAP', 'What it changes is no longer on the map');
+}
+
+/** A state that a change adds takes its id. Others can change it afterwards. */
+async function requireUnused(database: Database, id: string): Promise<void> {
+  const { rows } = await sql`
+    SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id
+    WHERE status = 'published' AND (entity_id = ${id} OR object_id = ${id}) LIMIT 1
+  `.execute(database);
+  if (rows.length) throw fail('IN_USE', 'Undo first the later changes to what it added');
+}

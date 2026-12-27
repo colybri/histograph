@@ -94,15 +94,46 @@ sequenceDiagram
   participant D as PostgreSQL
   participant W as Worker
   participant C as CDN
-  E->>A: publica un territorio
-  A->>D: guarda la versión y encola el trabajo
+  E->>A: envía un borrador a revisión
+  Note over E,A: Un administrador lo publica
+  A->>D: anota la situación y quién la cambió
   A-->>E: publicado, mapa en actualización
+  W->>D: ve que hay cambios sin aplicar y los aplica
   W->>D: lee las épocas afectadas
   W->>C: sube ficheros nuevos y después el manifiesto
   Note over C: Un fichero publicado nunca se modifica.<br/>Volver atrás es restaurar el manifiesto
 ```
 
-Las publicaciones seguidas se agrupan en un solo trabajo. La ficha de la entidad se actualiza al momento, y el mapa cuando termina la generación.
+El worker mira cada tres segundos si hay algo que aplicar o que deshacer. Lo que se publica mientras trabaja va junto en la vuelta siguiente. Con los datos reales y en una máquina de cuatro núcleos se ha medido:
+
+| Cambio publicado | Hasta estar en el mapa |
+| --- | --- |
+| Una ciudad | 2 s |
+| Las fronteras de un imperio durante 150 años, una época | 21 s |
+| Las mismas durante 2.000 años, 28 épocas | 111 s |
+
+La ficha cambia a la vez que las tablas, aunque la CDN puede guardar la anterior hasta cinco minutos.
+
+#### Situación de un cambio
+
+```mermaid
+stateDiagram-v2
+  state "Borrador" as draft
+  state "En revisión" as review
+  state "Publicado" as published
+  state "Rechazado" as rejected
+  state "Deshecho" as undone
+  [*] --> draft
+  draft --> review: enviar
+  review --> published: publicar
+  review --> rejected: rechazar, con el motivo
+  review --> draft: devolver
+  rejected --> draft: devolver
+  published --> undone: quitar del mapa
+  undone --> draft: devolver
+```
+
+Publicar, rechazar y quitar del mapa son pasos de los administradores. Los demás los da también el autor. Cada paso queda en el historial del cambio. No se puede quitar un cambio que añadió un estado o una ciudad mientras haya otros publicados que dependan de él.
 
 ## API
 
@@ -120,10 +151,10 @@ Las publicaciones seguidas se agrupan en un solo trabajo. La ficha de la entidad
 | Rol | Puede |
 | --- | --- |
 | Lector | Ver el panel |
-| Editor | Lo anterior y preparar cambios, que solo él y los administradores pueden corregir |
-| Administrador | Lo anterior, gestionar a las personas y, cuando exista la revisión, publicar |
+| Editor | Lo anterior, preparar cambios, que solo él y los administradores pueden corregir, y enviarlos a revisión |
+| Administrador | Lo anterior, publicar los cambios, quitarlos del mapa y gestionar a las personas |
 
-Un cambio de rol se aplica al momento. A quien se le cierra el acceso pierde sus sesiones, pero su nombre se conserva, porque el historial lo citará. Siempre queda al menos un administrador.
+Un cambio de rol se aplica al momento. A quien se le cierra el acceso pierde sus sesiones, pero su nombre se conserva, porque el historial lo cita. Siempre queda al menos un administrador.
 
 ## Presupuestos de rendimiento
 

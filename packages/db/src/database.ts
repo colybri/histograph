@@ -16,6 +16,8 @@ export interface Schema {
     url: string;
     license: string;
     attribution: string;
+    /** The change that cites it, if it does not come from an import. */
+    change_id: Generated<string | null>;
   };
   import_batch: {
     id: Generated<string>;
@@ -31,6 +33,7 @@ export interface Schema {
     status: Status;
     hue: Generated<number>;
     shade: Generated<number>;
+    change_id: Generated<string | null>;
   };
   entity_name: { entity_id: string; lang: string; name: string; valid: Generated<string> };
   territory_version: {
@@ -46,6 +49,7 @@ export interface Schema {
     composed: Generated<boolean>;
     status: Status;
     import_batch_id: string | null;
+    change_id: Generated<string | null>;
   };
   /** A view: the published territories, each with the realm it belongs to. */
   map_territory: {
@@ -92,6 +96,7 @@ export interface Schema {
     valid: string;
     attributes: Generated<unknown>;
     import_batch_id: string | null;
+    change_id: Generated<string | null>;
   };
   citation: {
     source_id: string;
@@ -112,7 +117,7 @@ export interface Schema {
   };
   change: {
     id: Generated<string>;
-    status: Generated<'draft' | 'review' | 'published' | 'rejected'>;
+    status: Generated<Status | 'rejected' | 'undone'>;
     author_id: string;
     entity_id: string | null;
     new_name_es: string | null;
@@ -124,7 +129,20 @@ export interface Schema {
     note: Generated<string>;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
+    published_at: Generated<Date | null>;
+    applied_at: Generated<Date | null>;
+    problem: Generated<'no_land' | 'no_entity' | 'no_years' | 'failed' | null>;
   };
+  change_event: {
+    id: GeneratedAlways<string>;
+    change_id: string;
+    member_id: string;
+    step: 'submit' | 'reopen' | 'reject' | 'publish' | 'undo';
+    note: Generated<string>;
+    created_at: Generated<Date>;
+  };
+  /** One row: what the files of the map do not have yet. */
+  map_update: { single: Generated<boolean>; pending: boolean; years: string };
   change_territory: {
     change_id: string;
     valid: string;
