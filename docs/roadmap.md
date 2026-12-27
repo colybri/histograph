@@ -25,7 +25,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 - Cuatro pruebas técnicas que confirman o corrigen los ADR:
   1. Mover la línea temporal por 1795-1945, el tramo más denso, dentro del [presupuesto de rendimiento](architecture/README.md#presupuestos-de-rendimiento).
   2. Extraer el relieve de z0 a z8, medir lo que ocupa y revisar la licencia de sus fuentes.
-  3. Medir la memoria de la API y del worker al generar las teselas, para dimensionar el servidor.
+  3. Medir la memoria de la API y del worker al generar las teselas, para dimensionar el servidor. **Hecha:** [bastan 4 GB](trials/server-memory.md).
   4. Guardar en la CDN una consulta GraphQL fijada, y rechazar otra demasiado costosa.
 
 **Criterio de salida:** un cambio fusionado en `main` llega a producción sin pasos manuales, y las cuatro pruebas tienen resultado escrito.
@@ -102,7 +102,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 | Decisión | Cuándo hace falta | Propuesta |
 | --- | --- | --- |
-| Contratar el servidor | Antes del primer despliegue | Confirmar antes el precio mensual y si bastan 4 GB de memoria. Lo aprueba Mario |
+| Contratar el servidor | Antes del primer despliegue | VPS-1, porque [bastan 4 GB](trials/server-memory.md). Falta confirmar el precio en el carrito. Lo aprueba Mario |
 | Licencia del código | Antes de aceptar código de terceros | Sin decidir. El repositorio es público y sin licencia, lo que reserva todos los derechos |
 | Licencia de los datos propios | Antes de abrir la API pública | CC BY 4.0, la misma que la fuente principal |
 | Idiomas de la web | Fase 1 | Español primero, con textos y nombres preparados para más idiomas |
