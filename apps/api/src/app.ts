@@ -2,14 +2,16 @@ import { checkDatabase, type Database } from '@histograph/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { GraphQLSchema } from 'graphql';
 import mercurius from 'mercurius';
+import type { Context } from './builder.ts';
+import { createLoaders } from './entities.ts';
 import { type PersistedQueries, persistedQueryRoutes } from './persisted-queries.ts';
-import { type Context, schema as publishedSchema } from './schema.ts';
+import { schema as publishedSchema } from './schema.ts';
 
 export interface AppOptions {
   database: Database;
   version: string;
   persistedQueries: PersistedQueries;
-  /** Tests use another schema to check lists, which the published one does not have yet. */
+  /** The tests of the limits use another schema, with lists that can nest without end. */
   schema?: GraphQLSchema;
   logger?: boolean;
 }
@@ -23,7 +25,7 @@ export async function buildApp({
 }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger });
 
-  const context = (): Context => ({ version });
+  const context = (): Context => ({ version, database, loaders: createLoaders(database) });
   await app.register(mercurius, {
     schema,
     context,

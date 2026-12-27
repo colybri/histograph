@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "6.0.0",
+    "@histograph/contracts": "workspace:*",
     "@histograph/domain": "workspace:*",
     "maplibre-gl": "6.23.1",
     "pmtiles": "4.5.0"

@@ -45,6 +45,9 @@ jobs:
         if: ${{ !cancelled() }}
       - run: pnpm test
         if: ${{ !cancelled() }}
+      - name: Check that the generated GraphQL files are up to date
+        if: ${{ !cancelled() }}
+        run: pnpm schema:write && pnpm format && git diff --exit-code packages/contracts
       - name: Compare the GraphQL schema with the base branch
         if: ${{ !cancelled() }}
         env:

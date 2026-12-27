@@ -11,10 +11,13 @@
   "dependencies": {
     "@histograph/contracts": "workspace:*",
     "@histograph/db": "workspace:*",
+    "@histograph/domain": "workspace:*",
     "@pothos/core": "4.18.2",
     "@pothos/plugin-complexity": "4.2.3",
+    "dataloader": "2.2.3",
     "fastify": "5.12.10",
     "graphql": "17.1.0",
+    "kysely": "0.29.10",
     "mercurius": "16.14.3"
   },
   "devDependencies": {

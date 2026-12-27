@@ -1,3 +1,5 @@
 {
-  "16a9a2b617293fabfc83b21a32d1cb48d7bbbcb1888ade82705dbb5729f8b8a4": "query Version { version }"
+  "a9405b29eed53320f4fcef0991a89c271eeaaf3c32c073612bd9e9d81e42149d": "query StateCard($slug:String!){entity(slug:$slug){name englishName wikidataId firstYear lastYear largest{from areaKm2}territories{from to areaKm2 borderPrecision citations{locator title url license}}relations{type inverse from to entity{slug name}}}}",
+  "d0bf1f712fc7f11708ac1f7d16188117c755937102f2e6037e8dc6cdcf196188": "query StateSearch($text:String!){search(text:$text first:10){slug name firstYear lastYear largest{from}}}",
+  "75b2e0fdc2b8ba40e76db2abcd1704a8c183d24cbffd19ce6b93a0a25561da37": "query Version{version}"
 }

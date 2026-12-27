@@ -1,0 +1,35 @@
+query StateCard($slug: String!) {
+  entity(slug: $slug) {
+    name
+    englishName
+    wikidataId
+    firstYear
+    lastYear
+    largest {
+      from
+      areaKm2
+    }
+    territories {
+      from
+      to
+      areaKm2
+      borderPrecision
+      citations {
+        locator
+        title
+        url
+        license
+      }
+    }
+    relations {
+      type
+      inverse
+      from
+      to
+      entity {
+        slug
+        name
+      }
+    }
+  }
+}

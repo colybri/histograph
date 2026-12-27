@@ -71,6 +71,46 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   await expect(page).toHaveURL(/#[\d.]+\/3\d\.\d+\/1[01]\d/);
 });
 
+test('finds a state, goes to its time and shows where its borders come from', async ({ page }) => {
+  await open(page, '/?year=1900');
+  const search = page.getByRole('searchbox', { name: 'Buscar un estado' });
+  await search.fill('aqueménida');
+  await expect(
+    page.getByRole('button', { name: /^Imperio aqueménida 550 – 327 a\. C\./ }),
+  ).toBeVisible();
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Imperio aqueménida' })).toBeVisible();
+  await expect(year(page)).toHaveText(/^\d+ a\. C\.$/);
+  await page.getByText('De dónde sale esta frontera').click();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Cliopatria (CC BY 4.0)' }),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  await search.fill('zzyzx');
+  await expect(page.getByText('No hay ningún estado con ese nombre')).toBeVisible();
+});
+
+test('goes from a state to the ones that it is related to', async ({ page }) => {
+  await open(page, '/?year=1301');
+  await page.getByRole('searchbox').fill('reino de francia');
+  await page.getByRole('button', { name: /^Reino de Francia 990/ }).click();
+  await page.getByRole('button', { name: 'Condado de Flandes' }).click();
+  await expect(page.getByRole('heading', { name: 'Condado de Flandes' })).toBeVisible();
+  await expect(year(page)).toHaveText('1301');
+});
+
+test('keeps working when the API does not answer', async ({ page }) => {
+  await page.route('**/graphql/**', (route) => route.abort());
+  await open(page, '/?year=117');
+  await page.getByRole('searchbox').fill('roma');
+  await expect(page.getByText('La búsqueda no responde')).toBeVisible();
+  await states(page).click();
+  await page.getByRole('button', { name: 'Dinastía Han' }).click();
+  await expect(page.getByRole('heading', { name: 'Dinastía Han' })).toBeVisible();
+  await expect(page.getByText('No se ha podido cargar el resto de la ficha')).toBeVisible();
+});
+
 test('is accessible', async ({ page }) => {
   await open(page, '/?year=1500');
   await states(page).click();

@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getOperationAST, parse } from 'graphql';
-import { type Context, TOO_EXPENSIVE } from './schema.ts';
+import { BAD_INPUT, type Context, TOO_EXPENSIVE } from './builder.ts';
 
 /** Documents by their SHA-256 hash, so that editing a query changes its address. */
 export type PersistedQueries = Readonly<Record<string, string>>;
@@ -40,6 +40,8 @@ export const persistedQueryRoutes: FastifyPluginAsync<Options> = async (
     '/graphql/queries/:hash',
     async (request, reply) => {
       reply.header('cache-control', 'no-store');
+      // The site lives in another domain, and these answers are public.
+      reply.header('access-control-allow-origin', '*');
 
       const document = known.get(request.params.hash);
       if (!document) return reply.code(404).send(failure('Unknown persisted query'));
@@ -56,7 +58,9 @@ export const persistedQueryRoutes: FastifyPluginAsync<Options> = async (
       if (!result.errors?.length) return reply.headers(CACHEABLE).send(result);
 
       // A failure must look like one, or the CDN would not fall back to its stored answer.
-      const rejected = result.errors.every(({ extensions }) => extensions.code === TOO_EXPENSIVE);
+      const rejected = result.errors.every(
+        ({ extensions }) => extensions.code === TOO_EXPENSIVE || extensions.code === BAD_INPUT,
+      );
       return reply.code(rejected ? 400 : 500).send(result);
     },
   );

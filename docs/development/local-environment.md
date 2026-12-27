@@ -72,7 +72,9 @@ pnpm test:map
 
 Comparan además el aspecto del mapa con las capturas de `e2e/map/screenshots`. Si un cambio es intencionado, `pnpm test:map --update-snapshots` las actualiza, y el pull request muestra la diferencia.
 
-`pnpm format` corrige el estilo. Al cambiar la API, `pnpm schema:write` actualiza el esquema publicado, y `pnpm schema:check` avisa si rompe a quien ya lo usa.
+`pnpm format` corrige el estilo. Al cambiar la API, `pnpm schema:write` actualiza el esquema publicado y los tipos de los clientes, y `pnpm schema:check` avisa si rompe a quien ya lo usa.
+
+Las consultas de la web están en `packages/contracts/queries`. Tras añadir o cambiar una, `pnpm schema:write` genera sus tipos y la incluye entre las que la API conoce.
 
 ## Problemas frecuentes
 

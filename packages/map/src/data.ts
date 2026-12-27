@@ -44,6 +44,8 @@ export interface Territory {
   name: string;
   /** Name of the empire that it is part of. */
   realm: string | null;
+  /** Its address, or the one of the empire when it is the heart of one with the same name. */
+  cardSlug: string;
   /** It is the sum of others, which the map draws instead. */
   composed: boolean;
   areaKm2: number;
@@ -63,6 +65,7 @@ export function readIndex({ entities, territories }: EpochIndex): Territory[] {
         slug,
         name,
         realm: entities[realm]?.[1] ?? null,
+        cardSlug: entities[realm]?.[1] === name ? (entities[realm]?.[0] ?? slug) : slug,
         composed: composed === 1,
         areaKm2,
         center: [longitude, latitude],

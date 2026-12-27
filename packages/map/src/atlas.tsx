@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { readYear, writeYear } from './address.ts';
 import './atlas.css';
 import { fetchManifest, type Manifest, type Relief, type Territory } from './data.ts';
 import type { HistoryMap } from './history-map.ts';
+import { StateSearch } from './state-search.tsx';
 import { formatArea, formatPeriod, t } from './text.ts';
 import { Timeline } from './timeline.ts';
 import { TimelineBar } from './timeline-bar.tsx';
@@ -16,6 +17,8 @@ interface Loaded {
 const START_YEAR = 117;
 /** Before this year the sources only know a few states. */
 const SCARCE_DATA_UNTIL = -999;
+/** Only for those who open one: it is not needed to draw the map. */
+const StateCard = lazy(() => import('./state-card.tsx'));
 const loadEngine = () => import('./history-map.ts');
 // The map is most of the code, so the browser asks for it before the page comes to life.
 if (typeof window !== 'undefined') loadEngine().catch(() => undefined);
@@ -23,7 +26,7 @@ if (typeof window !== 'undefined') loadEngine().catch(() => undefined);
 /** Playing goes through all of history in two and a half minutes. */
 const EPOCHS_PER_SECOND = 0.25;
 
-export function Atlas({ tilesUrl }: { tilesUrl: string }) {
+export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<HistoryMap | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
@@ -36,6 +39,25 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
   const [territories, setTerritories] = useState<Territory[]>();
   /** Null when the place that was pressed is empty. */
   const [selected, setSelected] = useState<Territory | null>();
+
+  /** The state to look at once its year is on the map. */
+  const target = useRef<{ slug: string; otherwise?: number } | null>(null);
+  /** Returns whether someone was on the way to a state. */
+  const arrive = useCallback((shown: Territory[]): boolean => {
+    if (!target.current) return false;
+    const { slug, otherwise } = target.current;
+    target.current = null;
+    const territory = shown.find((candidate) => candidate.slug === slug);
+    if (territory) {
+      setSelected(territory);
+      map.current?.focus(territory);
+    } else if (otherwise !== undefined) {
+      // It existed before and after this year, but not in it.
+      target.current = { slug };
+      setYear(otherwise);
+    }
+    return Boolean(territory) || otherwise !== undefined;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +104,7 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
       (shown) => {
         if (!shown) return;
         setTerritories(shown);
+        if (arrive(shown)) return;
         // The panel follows a state while it exists, also when its borders change.
         setSelected((current) =>
           current ? shown.find(({ slug }) => slug === current.slug) : undefined,
@@ -98,7 +121,7 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
       history.replaceState(history.state, '', writeYear(location.search, year) + location.hash);
     }, 300);
     return () => clearTimeout(timer);
-  }, [ready, year]);
+  }, [ready, year, arrive]);
 
   useEffect(() => {
     if (!loaded || !ready || !playing) return;
@@ -130,9 +153,17 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
   }, [loaded, ready, playing]);
 
   const changeYear = useCallback((next: number) => {
+    target.current = null;
     setPlaying(false);
     setYear(next);
   }, []);
+
+  const go = (slug: string, next: number, otherwise?: number) => {
+    setPlaying(false);
+    target.current = otherwise === undefined ? { slug } : { slug, otherwise };
+    if (next === year && territories) arrive(territories);
+    else setYear(next);
+  };
 
   if (failed) {
     return (
@@ -169,12 +200,33 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
           </p>
         )}
         <div className="atlas-panels">
+          {ready && (
+            <StateSearch
+              apiUrl={apiUrl}
+              onChoose={({ slug, firstYear, lastYear, largest }) => {
+                const peak = largest?.from ?? year;
+                // Stays in this year if the state existed, or goes to its best moment.
+                const alive = (firstYear ?? peak) <= year && (lastYear ?? peak) >= year;
+                go(slug, alive ? year : peak, peak);
+              }}
+            />
+          )}
           <div aria-live="polite">
             {notice && <p className="atlas-panel atlas-notice">{notice}</p>}
-            {selected !== undefined && (
-              <Selection territory={selected} onClose={() => setSelected(undefined)} />
-            )}
+            {/* The card itself is too long to be read out whenever something changes in it. */}
+            <p className="atlas-hidden">
+              {selected ? selected.name : selected === null && t.nothingHere}
+            </p>
           </div>
+          {selected !== undefined && (
+            <Selection territory={selected} onClose={() => setSelected(undefined)}>
+              {selected && (
+                <Suspense fallback={<p>{t.cardLoading}</p>}>
+                  <StateCard apiUrl={apiUrl} slug={selected.cardSlug} year={year} onGo={go} />
+                </Suspense>
+              )}
+            </Selection>
+          )}
           {territories && territories.length > 0 && (
             <StateList
               territories={territories}
@@ -214,7 +266,15 @@ export function Atlas({ tilesUrl }: { tilesUrl: string }) {
   );
 }
 
-function Selection({ territory, onClose }: { territory: Territory | null; onClose: () => void }) {
+function Selection({
+  territory,
+  onClose,
+  children,
+}: {
+  territory: Territory | null;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
     <section className="atlas-panel atlas-selection">
       <button type="button" className="atlas-close" aria-label={t.close} onClick={onClose}>
@@ -226,11 +286,7 @@ function Selection({ territory, onClose }: { territory: Territory | null; onClos
           <p>
             {formatPeriod(territory.from, territory.to)} · {formatArea(territory.areaKm2)}
           </p>
-          {territory.realm && territory.realm !== territory.name && (
-            <p>
-              {t.partOf} {territory.realm}
-            </p>
-          )}
+          {children}
         </>
       ) : (
         <p>{t.nothingHere}</p>

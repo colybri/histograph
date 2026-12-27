@@ -1,0 +1,88 @@
+import { queries, type StateSearchQuery } from '@histograph/contracts';
+import { useEffect, useId, useState } from 'react';
+import { ask } from './api.ts';
+import { formatPeriod, t } from './text.ts';
+
+export type Found = StateSearchQuery['search'][number];
+
+/** What someone types before stopping for a moment is not worth a request. */
+const PAUSE_MS = 250;
+
+export function StateSearch({
+  apiUrl,
+  onChoose,
+}: {
+  apiUrl: string;
+  onChoose: (state: Found) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<Found[] | 'searching' | 'failed'>();
+  const query = text.trim();
+
+  useEffect(() => {
+    if (query.length < 2) return setFound(undefined);
+    const controller = new AbortController();
+    setFound((current) => (Array.isArray(current) ? current : 'searching'));
+    const timer = setTimeout(() => {
+      ask(apiUrl, queries.StateSearch, { text: query }, controller.signal).then(
+        ({ search }) => setFound(search),
+        (error) => {
+          if (controller.signal.aborted) return;
+          console.error(error);
+          setFound('failed');
+        },
+      );
+    }, PAUSE_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [apiUrl, query]);
+
+  const choose = (state: Found | undefined) => {
+    if (!state) return;
+    setText('');
+    onChoose(state);
+  };
+
+  return (
+    <search className="atlas-panel atlas-search">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (Array.isArray(found)) choose(found[0]);
+        }}
+      >
+        <label htmlFor={id}>{t.search}</label>
+        <input
+          id={id}
+          type="search"
+          autoComplete="off"
+          maxLength={100}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </form>
+      <p role="status" className={Array.isArray(found) && found.length ? 'atlas-hidden' : ''}>
+        {found === 'searching' && t.searching}
+        {found === 'failed' && t.searchFailed}
+        {Array.isArray(found) && (found.length ? `${t.results}: ${found.length}` : t.noResults)}
+      </p>
+      {Array.isArray(found) && found.length > 0 && (
+        <ul>
+          {found.map((state) => (
+            <li key={state.slug}>
+              <button type="button" onClick={() => choose(state)}>
+                {state.name}{' '}
+                {state.firstYear !== null && state.lastYear !== null && (
+                  <small>{formatPeriod(state.firstYear, state.lastYear)}</small>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </search>
+  );
+}
