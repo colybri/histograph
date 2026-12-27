@@ -1,0 +1,94 @@
+# Proceso de calidad
+
+La calidad tiene aquí dos caras: que el software funcione y que la historia que muestra sea fiable. Las dos se comprueban antes de fusionar un cambio. El motivo está en el [ADR 0011](../adr/0011-proceso-de-calidad.md).
+
+## Recorrido de un cambio
+
+1. **Tarea.** Una incidencia describe el problema y cómo se sabrá que está resuelto.
+2. **Rama corta** desde `main`, con un solo propósito.
+3. **Pull request** que explica qué cambia y cómo se ha comprobado.
+4. **Controles automáticos** en verde.
+5. **Revisión.** Mario aprueba. Quien escribe el cambio, persona o IA, no se aprueba a sí mismo.
+6. **Fusión** en un solo commit y despliegue automático.
+7. **Comprobación** en producción. Si falla, primero se vuelve atrás y después se investiga.
+
+`main` está siempre lista para desplegarse. Se protege en la fase 0: sin envíos directos y con los controles obligatorios.
+
+## Cuándo está terminado un cambio
+
+- Cumple el criterio de la tarea y tiene pruebas del comportamiento nuevo.
+- Los errores corregidos tienen una prueba que fallaba antes.
+- Funciona con teclado, en móvil y en escritorio.
+- La documentación afectada está al día, y hay un ADR si cambia una decisión.
+- Los datos nuevos tienen fuente y licencia.
+- Las migraciones se pueden aplicar sin parar el servicio.
+
+## Controles automáticos
+
+| Control | Herramienta | Bloquea la fusión |
+| --- | --- | --- |
+| Formato y estilo | Biome | Sí |
+| Tipos | TypeScript en modo estricto | Sí |
+| Límites entre módulos | dependency-cruiser | Sí |
+| Pruebas unitarias | Vitest | Sí |
+| Integración con la base de datos real | Vitest y Testcontainers, con la misma imagen de PostGIS que producción | Sí |
+| Contrato de la API | Comparación del OpenAPI con el publicado | Sí, si rompe compatibilidad |
+| Recorridos completos | Playwright | Sí |
+| Aspecto del mapa | Capturas de Playwright en años y zonas fijos | Sí |
+| Accesibilidad | axe | Sí |
+| Rendimiento | Lighthouse CI y tamaño de teselas | Sí, si supera el presupuesto |
+| Calidad de los datos | Reglas propias, descritas abajo | Sí |
+| Dependencias y secretos | Dependabot, CodeQL y escaneo de secretos de GitHub | Sí, si es grave |
+| Documentación | markdownlint y comprobación de enlaces | Sí |
+
+Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo antes que quitar pruebas.
+
+## Qué se prueba y dónde
+
+| Nivel | Qué cubre |
+| --- | --- |
+| Unitarias | Fechas y calendarios, reglas de relaciones, permisos. Cobertura mínima del 90 % en `packages/domain` |
+| Integración | Consultas espaciales y temporales, migraciones, importaciones, generación de teselas |
+| Contrato | Que la API cumple su OpenAPI y no rompe a quien la usa |
+| Recorridos | Pocos y esenciales: mover el tiempo, buscar, abrir una ficha, publicar un territorio |
+
+Fuera de `domain` no hay un porcentaje obligatorio de cobertura. Se revisa que lo importante esté probado. Una prueba inestable se arregla o se elimina con motivo escrito, y nunca se reintenta hasta que pase.
+
+## Calidad de los datos históricos
+
+### Reglas automáticas
+
+- Geometría válida, dentro del planeta y con superficie razonable para su tipo.
+- Fecha de inicio anterior a la de fin, y sin solapes de una entidad consigo misma.
+- Cita y licencia presentes.
+- Relaciones coherentes: nadie es hijo de alguien nacido después.
+- Avisos, sin bloqueo, por cambios bruscos de superficie, huecos en el tiempo o solapes entre entidades distintas.
+
+### Casos de referencia
+
+Una lista breve de hechos bien documentados se comprueba en cada importación. Por ejemplo, que el Imperio romano incluye Egipto en el año 100. La lista se amplía con cada error que aparezca.
+
+### Revisión humana
+
+- Lo que llega por la API queda en revisión, salvo que la clave sea de confianza.
+- Si dos fuentes serias discrepan, se guardan ambas como hipótesis y se muestra la discrepancia.
+- Las fronteras actuales en disputa se representan como tales, con sus fuentes.
+- El texto generado por IA no es una fuente. Puede ayudar a redactar, pero cada dato necesita su cita.
+
+## Accesibilidad
+
+El objetivo es WCAG 2.2 nivel AA. Un mapa no es accesible por sí solo, así que:
+
+- La línea temporal se maneja con teclado y anuncia el año.
+- Existe una lista de las entidades visibles en el año elegido, equivalente al mapa.
+- El color nunca es la única pista, y se respeta la preferencia de reducir el movimiento.
+
+## En producción
+
+- Registros estructurados, seguimiento de errores y aviso si el servicio no responde.
+- Copia diaria de la base de datos fuera del servidor, y restauración probada cada trimestre.
+- Cada incidente grave deja una nota breve con la causa y la medida para que no se repita.
+
+## Revisión del proceso
+
+Al cerrar cada fase se miran cuatro cifras: tiempo desde el primer commit hasta producción, frecuencia de despliegue, cambios que hubo que revertir y errores de datos comunicados por usuarios. Un control que no aporta se elimina.
