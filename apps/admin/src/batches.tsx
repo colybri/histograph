@@ -155,8 +155,9 @@ export function BatchPage({ id }: { id: string }) {
       if (step === 'REJECT' && !note.trim()) throw new ApiError('NO_REASON', 'No reason');
       await ask(operations.StepBatch, { id, step, note });
       setNote('');
-      await load();
+      // The rows first, so that the summary never says more than them.
       await refresh();
+      await load();
     });
 
   return (
