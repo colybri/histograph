@@ -1,6 +1,6 @@
 # Deployment
 
-Where each component would run in production. The provider is not chosen yet: see [ADR 0010](../adr/0010-cloud-platform.md). Nothing is deployed.
+Where each component would run in production. The provider is not chosen yet: see [ADR 0010](../adr/0010-plataforma-cloud.md). Nothing is deployed.
 
 The local version runs in containers and has its own guide: [local environment](../development/local-environment.md).
 
@@ -20,10 +20,11 @@ flowchart TB
     end
 
     subgraph runtime["Container runtime"]
-        api["API"]
+        api["API<br/>GraphQL"]
         ssr["Wiki rendering<br/>from phase 3"]
         worker["Worker<br/>generates tiles"]
         db[("PostgreSQL and PostGIS")]
+        neo[("Neo4j, genealogies<br/>proposed for phase 5")]
     end
 
     subgraph gh["GitHub"]
@@ -41,7 +42,9 @@ flowchart TB
     ssr --> api
     api --> db
     api -->|uploads media| public
+    api --> neo
     worker --> db
+    worker -->|copies genealogies| neo
     worker -->|publishes tiles| public
     db -->|daily backup| private
     actions --> registry
@@ -50,6 +53,8 @@ flowchart TB
 ```
 
 "Container runtime" may end up as one server with Docker Compose or as managed services. The components stay the same.
+
+Neo4j is drawn as a copy derived from PostgreSQL, which can be rebuilt and so needs no backup. That role is proposed, not confirmed.
 
 ## What each component needs
 
@@ -63,7 +68,8 @@ Estimates from the proposed architecture. Measure them before choosing a provide
 | Media | S3-compatible storage | 1 GB at first, 20 to 100 GB later |
 | API | One container | Memory not measured |
 | Worker | One container, used in bursts | Memory not measured |
-| Database | PostgreSQL with PostGIS | Under 2 GB at first, up to 10 GB |
+| Database | PostgreSQL 18 with PostGIS 3.7, amd64 image | Under 2 GB at first, up to 10 GB |
+| Genealogy graph | Neo4j Community, proposed for phase 5 | At least 2 GB of RAM, 2 vCPU and 10 GB of disk |
 
 ## Releasing a change
 
@@ -86,4 +92,4 @@ Estimates from the proposed architecture. Measure them before choosing a provide
 | Environment | Where | Status |
 | --- | --- | --- |
 | Local | Containers | See the [guide](../development/local-environment.md) |
-| Production | To be decided in [ADR 0010](../adr/0010-cloud-platform.md) | Pending |
+| Production | To be decided in [ADR 0010](../adr/0010-plataforma-cloud.md) | Pending |
