@@ -1,8 +1,78 @@
-import { Kysely, PostgresDialect, sql } from 'kysely';
+import { type Generated, type GeneratedAlways, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 
-/** The tables arrive with the first migration. */
-export type Schema = Record<never, never>;
+type Status = 'draft' | 'review' | 'published';
+
+/**
+ * The tables of packages/db/migrations. A `daterange` and a geometry travel as text, so queries
+ * convert them with the functions of PostgreSQL and PostGIS.
+ */
+export interface Schema {
+  source: {
+    id: string;
+    code: string;
+    title: string;
+    version: string;
+    url: string;
+    license: string;
+    attribution: string;
+  };
+  import_batch: {
+    id: Generated<string>;
+    source_id: string;
+    checksum: string;
+    imported_at: Generated<Date>;
+  };
+  entity: {
+    id: string;
+    kind: string;
+    slug: string;
+    wikidata_id: string | null;
+    status: Status;
+    hue: Generated<number>;
+    shade: Generated<number>;
+  };
+  entity_name: { entity_id: string; lang: string; name: string; valid: Generated<string> };
+  territory_version: {
+    id: Generated<string>;
+    entity_id: string;
+    hypothesis: Generated<string>;
+    valid: string;
+    date_precision: 'day' | 'month' | 'year' | 'decade' | 'century' | null;
+    geom: string;
+    area_km2: GeneratedAlways<number>;
+    border_precision: 'approximate' | 'moderate' | 'legal';
+    composed: Generated<boolean>;
+    status: Status;
+    import_batch_id: string | null;
+  };
+  /** A view: the published territories, each with the realm it belongs to. */
+  map_territory: {
+    id: GeneratedAlways<string>;
+    entity_id: GeneratedAlways<string>;
+    realm_id: GeneratedAlways<string | null>;
+    valid: GeneratedAlways<string>;
+    geom: GeneratedAlways<string>;
+    area_km2: GeneratedAlways<number>;
+    composed: GeneratedAlways<boolean>;
+  };
+  relation_type: { code: string; subject_kind: string; object_kind: string };
+  entity_relation: {
+    id: Generated<string>;
+    subject_id: string;
+    object_id: string;
+    type: string;
+    valid: string;
+    attributes: Generated<unknown>;
+    import_batch_id: string | null;
+  };
+  citation: {
+    source_id: string;
+    territory_version_id: string | null;
+    entity_relation_id: string | null;
+    locator: string;
+  };
+}
 export type Database = Kysely<Schema>;
 
 /** Connects on the first query, so creating it never fails. */

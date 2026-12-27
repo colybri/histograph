@@ -40,8 +40,13 @@ Entidades presentes en cada año:
 - **Cobertura antigua escasa.** Hay que completar a mano el tramo de 4000 a 1000 a. C., empezando por las entidades mejor documentadas.
 - **Fronteras aproximadas.** Según [el artículo que lo describe](https://pmc.ncbi.nlm.nih.gov/articles/PMC11822181/), los polígonos se suavizaron a 0,07° (unos 8 km en el ecuador), la incertidumbre no está codificada y en general solo se incluyen entidades de al menos 5000 km² y 50 años. Es adecuado para ver el mundo o una región, no una comarca.
 - **Relaciones duplicadas.** Los registros `RELATION` repiten la superficie de sus miembros. Se importan como relaciones entre entidades y no se dibujan, para no pintar dos veces el mismo suelo.
-- **Año cero.** Cinco registros terminan en el año 0, que no existe en el calendario histórico. Se revisan uno a uno al importar.
+- **Año cero.** Cinco registros terminan en el año 0, que no existe en el calendario histórico. En los cinco, el siguiente empieza en 1 d. C., así que se leen como 1 a. C.
+- **Imperios compuestos.** 1365 registros `POLITY`, con el nombre entre paréntesis, son la suma de otros: `(British Empire)` repite el suelo de sus colonias. Se ha comprobado en todos ellos que sus miembros los cubren por completo. El mapa pinta los miembros con el color del imperio, y del imperio solo el contorno y el nombre.
+- **Grupos que no son un estado.** Diez de esos nombres, como `(Warring States China)` o `(Taifas of Iberia)`, agrupan estados independientes. Se guardan como grupo y cada miembro conserva su color.
+- **Homónimos.** Seis nombres designan estados distintos en épocas distintas, como Wei. Se separan al importar.
 - **Una sola versión.** Los autores avisan de que recoge una interpretación posible. El modelo de datos admite hipótesis alternativas.
+
+Las decisiones sobre grupos y homónimos están en [`data/cliopatria.json`](../../data/cliopatria.json), donde se pueden corregir.
 
 ## Reglas para incorporar una fuente
 

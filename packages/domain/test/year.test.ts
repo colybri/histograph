@@ -4,6 +4,8 @@ import {
   fromPostgresYear,
   toAstronomicalYear,
   toHistoricalYear,
+  toPostgresDate,
+  toPostgresRange,
 } from '../src/index.ts';
 
 const cases = [
@@ -37,5 +39,13 @@ describe('years', () => {
   it('rejects year zero from PostgreSQL and fractional years', () => {
     expect(() => fromPostgresYear(0)).toThrow(RangeError);
     expect(() => toHistoricalYear(0.5)).toThrow(RangeError);
+  });
+
+  it('writes dates and periods as PostgreSQL does', () => {
+    expect(toPostgresDate(-3999)).toBe('4000-01-01 BC');
+    expect(toPostgresDate(476)).toBe('0476-01-01');
+    // From 27 BC to the last day of 1 BC.
+    expect(toPostgresRange(-26, 0)).toBe('[0027-01-01 BC,0001-01-01)');
+    expect(() => toPostgresRange(1, 0)).toThrow(RangeError);
   });
 });

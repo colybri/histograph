@@ -96,6 +96,8 @@ jobs:
     steps:
       - *checkout
       - run: make up
+      # Runs the checks on the historical data, and on the size of the tiles.
+      - run: make seed
       - run: make test
       - name: Rehearse a deployment, an update and a rollback
         run: deploy/rehearse.sh

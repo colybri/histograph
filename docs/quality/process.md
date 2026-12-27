@@ -42,7 +42,7 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 | Dependencias y secretos | Dependabot, CodeQL y escaneo de secretos de GitHub | Sí, si es grave |
 | Documentación | markdownlint y comprobación de enlaces | Sí |
 
-Todavía no hay nada que comprobar en el aspecto del mapa, el tamaño de las teselas y la calidad de los datos. Esos tres controles se añaden con el mapa y los primeros datos. El resto ya funciona.
+La calidad de los datos y el tamaño de las teselas se comprueban al ejecutar `make seed`, que forma parte de la integración continua. El aspecto del mapa se añade con el mapa. El resto ya funciona.
 
 Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo antes que quitar pruebas.
 
@@ -69,7 +69,7 @@ Fuera de `domain` no hay un porcentaje obligatorio de cobertura. Se revisa que l
 
 ### Casos de referencia
 
-Una lista breve de hechos bien documentados se comprueba en cada importación. Por ejemplo, que el Imperio romano incluye Egipto en el año 100. La lista se amplía con cada error que aparezca.
+Una lista breve de hechos bien documentados se comprueba en cada importación. Por ejemplo, que el Imperio romano incluye Egipto en el año 100. La lista está en [`data/reference-cases.json`](../../data/reference-cases.json) y se amplía con cada error que aparezca. Un lugar puede quedar hasta 8 km fuera, que es la precisión de las fronteras.
 
 ### Revisión humana
 

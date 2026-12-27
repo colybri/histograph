@@ -34,3 +34,17 @@ export function fromPostgresYear(postgresYear: number): number {
     ? toAstronomicalYear({ era: 'BC', year: -postgresYear })
     : toAstronomicalYear({ era: 'AD', year: postgresYear });
 }
+
+/** The first day of a year, as PostgreSQL writes it: `4000-01-01 BC`. */
+export function toPostgresDate(astronomicalYear: number): string {
+  const { era, year } = toHistoricalYear(astronomicalYear);
+  return `${String(year).padStart(4, '0')}-01-01${era === 'BC' ? ' BC' : ''}`;
+}
+
+/** Whole years, both included, as a `daterange`, which excludes its end. */
+export function toPostgresRange(firstYear: number, lastYear: number): string {
+  if (lastYear < firstYear) {
+    throw new RangeError(`The period ends in ${lastYear}, before it starts in ${firstYear}`);
+  }
+  return `[${toPostgresDate(firstYear)},${toPostgresDate(lastYear + 1)})`;
+}
