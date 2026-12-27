@@ -1,0 +1,105 @@
+# Production, on one server. deploy.sh runs it; .env comes from the deployment workflow.
+# No port is published: visitors only arrive through the Cloudflare tunnel.
+name: histograph-production
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-backend: &backend
+  <<: *service
+  image: ${REGISTRY:?}/histograph-backend:${VERSION:?}
+  init: true
+  environment:
+    DATABASE_URL: postgres://histograph:${POSTGRES_PASSWORD:?}@db:5432/histograph
+
+services:
+  db:
+    <<: *service
+    image: postgis/postgis:18-3.7
+    environment:
+      POSTGRES_USER: histograph
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "histograph"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    # Docker gives 64 MB by default, too little for parallel queries.
+    shm_size: 256m
+
+  # deploy.sh runs it before replacing the API and the worker.
+  migrate:
+    <<: *backend
+    restart: "no"
+    profiles: [migrate]
+    command: ["node", "packages/db/src/migrate.ts"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    mem_limit: 768m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/readyz').then((r) => process.exit(r.ok ? 0 : 1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  worker:
+    <<: *backend
+    command: ["node", "apps/worker/src/main.ts"]
+    mem_limit: 1536m
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Copies the database when it starts, and then every day at 03:00 UTC.
+  backup:
+    <<: *service
+    image: ${REGISTRY}/histograph-backup:${VERSION}
+    init: true
+    command: ["schedule.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: histograph
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: histograph
+      BACKUP_BUCKET: ${BACKUP_BUCKET:?}
+      RCLONE_CONFIG: /dev/null
+      RCLONE_CONFIG_STORAGE_TYPE: s3
+      RCLONE_CONFIG_STORAGE_PROVIDER: ${S3_PROVIDER:-Cloudflare}
+      RCLONE_CONFIG_STORAGE_ENDPOINT: ${S3_ENDPOINT:?}
+      RCLONE_CONFIG_STORAGE_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      RCLONE_CONFIG_STORAGE_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+      RCLONE_S3_NO_CHECK_BUCKET: "true"
+    depends_on:
+      db: { condition: service_healthy }
+
+  # The only way in. The rehearsal leaves this profile out.
+  tunnel:
+    <<: *service
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [public]
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  db-data:

@@ -28,7 +28,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
   3. Medir la memoria de la API y del worker al generar las teselas, para dimensionar el servidor. **Hecha:** [bastan 4 GB](trials/server-memory.md).
   4. Guardar en la CDN una consulta GraphQL fijada, y rechazar otra demasiado costosa. **Hecha en local:** [funcionan las dos](trials/api-cache.md), y falta repetirlo en Cloudflare al desplegar.
 
-**Criterio de salida:** un cambio fusionado en `main` llega a producción sin pasos manuales, y las cuatro pruebas tienen resultado escrito.
+**Criterio de salida:** un cambio fusionado en `main` llega a producción sin pasos manuales, y las cuatro pruebas tienen resultado escrito. La primera parte se cumplirá al contratar el servidor. Mientras tanto, el despliegue se ensaya en local en cada pull request.
 
 ## Fase 1. Mapa de estados
 
@@ -102,7 +102,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 | Decisión | Cuándo hace falta | Propuesta |
 | --- | --- | --- |
-| Contratar el servidor | Antes del primer despliegue | VPS-1, porque [bastan 4 GB](trials/server-memory.md). Falta confirmar el precio en el carrito. Lo aprueba Mario |
+| Contratar el servidor | Cuando el mapa de la fase 1 funcione en local | VPS-1, porque [bastan 4 GB](trials/server-memory.md). Mario decidió el 27-12-2026 esperar a tener el mapa. La [guía de producción](operations/production.md) dice qué contratar |
 | Licencia del código | Antes de aceptar código de terceros | Sin decidir. El repositorio es público y sin licencia, lo que reserva todos los derechos |
 | Licencia de los datos propios | Antes de abrir la API pública | CC BY 4.0, la misma que la fuente principal |
 | Idiomas de la web | Fase 1 | Español primero, con textos y nombres preparados para más idiomas |

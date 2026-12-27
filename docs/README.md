@@ -16,4 +16,5 @@ Se escribe en español y vive junto al código: un cambio que altera el comporta
 | [Prueba del relieve](trials/relief.md) | Tamaño del relieve y licencias de sus fuentes |
 | [Prueba de la API en la CDN](trials/api-cache.md) | Consultas que guarda la CDN y límites de coste |
 | [Modelo de costes](costs/README.md) | Excel configurable con la estimación |
+| [Producción](operations/production.md) | Qué contratar, cómo configurarlo y qué hacer si algo falla |
 | [Entorno local](development/local-environment.md) | Levantar el proyecto con Docker y `make` |

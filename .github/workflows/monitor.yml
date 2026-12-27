@@ -1,0 +1,37 @@
+name: Monitor production
+
+# GitHub emails whoever last changed the schedule when a run fails.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    name: Site, API and backups
+    if: ${{ vars.DOMAIN != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: production
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node deploy/check.mjs "$DOMAIN"
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+      - name: Look for a backup from the last 26 hours
+        if: ${{ !cancelled() }}
+        env:
+          RCLONE_CONFIG_STORAGE_TYPE: s3
+          RCLONE_CONFIG_STORAGE_PROVIDER: Cloudflare
+          RCLONE_CONFIG_STORAGE_ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_STORAGE_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY }}
+          RCLONE_CONFIG_STORAGE_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_KEY }}
+          BACKUP_BUCKET: histograph-backups
+        run: deploy/check-backup.sh

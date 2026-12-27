@@ -1,6 +1,6 @@
 # Deployment
 
-Where each component will run in production: one OVHcloud VPS with Cloudflare in front. The reasons are in [ADR 0010](../adr/0010-cloud-platform.md). Nothing is ordered or deployed yet.
+Where each component will run in production: one OVHcloud VPS with Cloudflare in front. The reasons are in [ADR 0010](../adr/0010-cloud-platform.md). Nothing is ordered or deployed yet: the [production guide](../operations/production.md) lists what to order and configure.
 
 The local version runs in containers and has its own guide: [local environment](../development/local-environment.md).
 
@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph runtime["OVHcloud VPS, Docker Compose"]
-        proxy["Reverse proxy"]
+        proxy["Cloudflare tunnel"]
         api["API<br/>GraphQL"]
         ssr["Wiki rendering<br/>from phase 3"]
         worker["Worker<br/>generates tiles"]
@@ -41,7 +41,7 @@ flowchart TB
     cdn -->|tiles| tileworker
     tileworker --> public
     cdn -->|media| public
-    cdn --> proxy
+    cdn <--> proxy
     proxy --> api
     proxy --> ssr
     ssr --> api
@@ -78,26 +78,35 @@ Estimates from the architecture. [Measured memory](../trials/server-memory.md) s
 
 ## Releasing a change
 
-1. GitHub Actions runs the checks and builds the images.
-2. Images are stored in the registry, tagged with the commit.
-3. Migrations run before the new version starts, and stay compatible with the previous one.
-4. The site is published and the containers are replaced.
-5. Rolling back means deploying the previous image.
+The [Deploy workflow](../../.github/workflows/deploy.yml) does it for every change in `main`, once CI passes:
+
+1. Builds the images and stores them in the registry, tagged with the commit.
+2. Prepares the server, copies `deploy/` to it and runs `deploy.sh`.
+3. `deploy.sh` runs the migrations, which stay compatible with the previous version, and then replaces the containers.
+4. If the new version is not healthy within 3 minutes, `deploy.sh` brings the previous one back and the workflow fails.
+5. Publishes the site and the panel, and checks everything from outside.
+
+Replacing the API takes a few seconds, during which only cached answers are available.
+
+`deploy/rehearse.sh` rehearses a deployment, an update and a rollback on every pull request. The server, the tunnel and Cloudflare are left out.
 
 ## Security and backups
 
 - The database is not reachable from the internet.
-- The server only accepts web traffic from Cloudflare, and SSH only with keys.
-- Secrets live in GitHub Actions and in a file on the server, never in the repository.
+- No web port is open: the server connects out to Cloudflare through a tunnel. SSH only accepts keys.
+- Secrets live in GitHub Actions and in a file on the server, never in the repository. Only workflows that run from `main` can read them.
+- The SSH key gives full control of the server, so it is used for nothing else.
 - Publishing files and writing backups use separate credentials.
-- The database is backed up daily and kept for 7 days, so at most one day of changes is lost.
+- The database is backed up on every deployment and daily at 03:00 UTC, and copies are kept for 7 days, so at most one day of changes is lost.
+- The [Monitor workflow](../../.github/workflows/monitor.yml) checks every hour that the site, the panel and the API answer, and that there is a recent backup. If not, GitHub sends an email.
 - Restoring a backup is rehearsed before the site goes public, and then every quarter.
 
-The `docker/backup` image does all three jobs, and `make test` checks them on every pull request:
+The `docker/backup` image does these jobs, and `make test` checks them on every pull request:
 
 | Command | What it does |
 | --- | --- |
 | `backup.sh` | Dumps the database, uploads it, compares the upload and deletes copies older than 7 days |
+| `schedule.sh` | Runs `backup.sh` on starting and then every day, and retries every hour if it fails |
 | `restore.sh <new database>` | Restores the latest copy, or the one given, into a new database |
 | `rehearse.sh` | Backs up, restores into a temporary database and compares the contents |
 
