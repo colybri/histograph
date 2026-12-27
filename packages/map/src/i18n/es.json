@@ -26,9 +26,9 @@
   "licences": "Fuentes y licencias",
   "zoomIn": "Acercar",
   "zoomOut": "Alejar",
-  "search": "Buscar un estado",
+  "search": "Buscar un estado o una ciudad",
   "searching": "Buscando…",
-  "noResults": "No hay ningún estado con ese nombre.",
+  "noResults": "No hay ningún estado ni ciudad con ese nombre.",
   "results": "Resultados",
   "searchFailed": "La búsqueda no responde. Inténtalo de nuevo en un momento.",
   "cardLoading": "Cargando la ficha…",
@@ -38,6 +38,21 @@
   "goToLargest": "Ver en el mapa",
   "border": "De dónde sale esta frontera",
   "seeOnWikidata": "Ver en Wikidata",
+  "city": "Ciudad",
+  "cities": "Ciudades",
+  "capital": "capital",
+  "cityState": "Pertenecía a",
+  "cityWithoutState": "No hay datos de su estado en este año.",
+  "cityStates": "Sus estados a lo largo del tiempo",
+  "cityStatesSource": "Deducidos de las fronteras del mapa, que son aproximadas: cerca de una frontera pueden fallar.",
+  "citySource": "De dónde sale su primera fecha",
+  "citySince": {
+    "FOUNDED": "Fundada",
+    "RECORDED": "Mencionada por primera vez",
+    "OCCUPIED": "Restos de un asentamiento desde",
+    "PERSON": "Primera noticia: alguien nació o murió allí",
+    "CAPITAL": "Primera noticia: ya era capital"
+  },
   "precision": {
     "APPROXIMATE": "Frontera aproximada.",
     "MODERATE": "Frontera bastante precisa.",
@@ -49,6 +64,8 @@
     "VASSAL_OF": ["Vasallo de", "Sus vasallos"],
     "NOMINAL_VASSAL_OF": ["Vasallo nominal de", "Sus vasallos nominales"],
     "ALLIED_WITH": ["Aliado de", "Aliado de"],
-    "PERSONAL_UNION_WITH": ["Unión personal con", "Unión personal con"]
+    "PERSONAL_UNION_WITH": ["Unión personal con", "Unión personal con"],
+    "LOCATED_IN": ["Pertenece a", "Ciudades"],
+    "CAPITAL_OF": ["Capital de", "Capital"]
   }
 }

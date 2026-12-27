@@ -34,7 +34,7 @@ Cada tesela pesa casi tanto como la de territorios, y un móvil pide varias. La 
 
 Medias de 40 teselas al azar por nivel, y de las 16 que hay en el nivel 2, en WebP sin pérdida.
 
-**Propuesta para la fase 1:** 32 m hasta el zoom 3, 16 m en 4 y 5, 8 m en 6, y 4 m en 7 y 8. Quedaría en unos 1,9 GB, una estimación a partir de esas muestras. De zoom 0 a 4 ya se ha probado en un prototipo, y las cordilleras se ven bien. De 5 a 8 hay que mirar que no aparezcan escalones en las llanuras.
+**Adoptado en la fase 1:** 32 m hasta el zoom 3, 16 m en 4 y 5, 8 m en 6, y 4 m en 7 y 8. Hasta el zoom 8 ocupa 1,92 GB y se genera en media hora. Se han mirado el valle del Po y los Países Bajos, y no aparecen escalones en las llanuras.
 
 El relieve debe cargarse después del primer mapa, para no retrasarlo.
 

@@ -8,8 +8,11 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
+import { citiesInYear, toCityFeatures } from './cities.ts';
 import {
+  type City,
   type Epoch,
+  fetchCities,
   fetchRelief,
   fetchTerritories,
   inYear,
@@ -18,7 +21,7 @@ import {
   type Territory,
 } from './data.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
-import { FONT, INK, LAND, RELIEF, SEA, territoryColour, WATER, whenOn } from './style.ts';
+import { FONT, INK, LAND, PAPER, RELIEF, SEA, territoryColour, WATER, whenOn } from './style.ts';
 import { t } from './text.ts';
 import type { Timeline } from './timeline.ts';
 
@@ -26,6 +29,8 @@ setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
 
 const EQUATOR_KM = 40_075;
+/** In pixels. */
+const TOUCH = 8;
 const TERRITORIES_END = 'territories-end';
 
 /** From ADR 0005: the borders are not exact enough to go any closer. */
@@ -44,6 +49,7 @@ export interface HistoryMapOptions {
   timeline: Timeline;
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
+  onSelectCity: (city: City) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief: (relief: Relief) => void;
 }
@@ -55,7 +61,10 @@ export class HistoryMap {
   readonly #epochs = new Map<number, Promise<LoadedEpoch>>();
   #current = -1;
   #removed = false;
-  #reliefAsked = false;
+  #detailsAsked = false;
+  #cities: Promise<City[]> | undefined;
+  #citiesShown = '';
+  #year = 0;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
 
@@ -64,6 +73,21 @@ export class HistoryMap {
     this.#options = options;
     map.on('idle', () => this.#setBusy(false));
     map.on('click', ({ point }) => {
+      // A finger is wider than the dot of a city.
+      const around: [[number, number], [number, number]] = [
+        [point.x - TOUCH, point.y - TOUCH],
+        [point.x + TOUCH, point.y + TOUCH],
+      ];
+      const [city] = map
+        .queryRenderedFeatures(around, { layers: ['cities'] })
+        .sort((a, b) => a.properties.rank - b.properties.rank);
+      if (city) {
+        void this.#cities?.then((cities) => {
+          const found = cities[Number(city.id)];
+          if (found) options.onSelectCity(found);
+        });
+        return;
+      }
       // Only this epoch: the ids mean other territories in the ones that wait next to it.
       const layers = [`${sourceOf(this.#current)}-fill`].filter((id) => map.getLayer(id));
       if (!layers.length) return options.onSelect(undefined);
@@ -105,6 +129,7 @@ export class HistoryMap {
         sources: {
           base: { type: 'vector', url: `pmtiles://${tilesUrl}/${manifest.base}` },
           labels: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+          cities: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         },
         layers: [
           { id: 'land', type: 'background', paint: { 'background-color': LAND } },
@@ -143,6 +168,31 @@ export class HistoryMap {
             'source-layer': 'ocean',
             paint: { 'line-color': INK, 'line-opacity': 0.35, 'line-width': 0.6 },
           },
+          // Below the names of the states, which choose their place first.
+          {
+            id: 'cities',
+            type: 'symbol',
+            source: 'cities',
+            filter: ['>=', ['zoom'], ['get', 'zoom']],
+            layout: {
+              'icon-image': ['case', ['get', 'capital'], 'capital', 'city'],
+              'icon-allow-overlap': true,
+              'text-field': ['get', 'name'],
+              'text-font': [FONT],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 8, 15],
+              'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+              'text-radial-offset': 0.5,
+              'text-justify': 'auto',
+              'text-optional': true,
+              'text-padding': 3,
+              'symbol-sort-key': ['get', 'rank'],
+            },
+            paint: {
+              'text-color': INK,
+              'text-halo-color': 'rgba(246, 239, 223, 0.85)',
+              'text-halo-width': 1.3,
+            },
+          },
           {
             id: 'labels',
             type: 'symbol',
@@ -168,6 +218,8 @@ export class HistoryMap {
         ],
       },
     });
+    map.addImage('city', cityIcon(3, false), { pixelRatio: 2 });
+    map.addImage('capital', cityIcon(4.5, true), { pixelRatio: 2 });
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     await new Promise<void>((resolve, reject) => {
@@ -215,13 +267,16 @@ export class HistoryMap {
       // The neighbours wait until the map has what it needs to draw this year.
       this.#map.once('idle', () => {
         if (this.#current === index) this.#keepAround(index);
-        if (this.#reliefAsked) return;
-        this.#reliefAsked = true;
-        // Without relief the map is still useful.
+        if (this.#detailsAsked) return;
+        this.#detailsAsked = true;
+        // Without them the map is still useful.
+        this.#addCities().catch((error) => console.warn(error));
         this.#addRelief().catch((error) => console.warn(error));
       });
     }
     this.#setBusy(true);
+    this.#year = year;
+    void this.#showCities();
     const territories = inYear(epoch.territories, year);
     this.#turnOn(index, epoch, territories);
     this.#map.getSource<GeoJSONSource>('labels')?.setData({
@@ -229,6 +284,39 @@ export class HistoryMap {
       features: toLabels(territories),
     });
     return territories;
+  }
+
+  async #addCities(): Promise<void> {
+    const { tilesUrl, manifest } = this.#options;
+    this.#cities ??= fetchCities(tilesUrl, manifest);
+    // A failure must not stay: looking for a city asks again.
+    this.#cities.catch(() => {
+      this.#cities = undefined;
+    });
+    await this.#cities;
+    await this.#showCities();
+  }
+
+  /** Most years have the same cities as the one before, and then there is nothing to do. */
+  async #showCities(): Promise<void> {
+    const cities = await this.#cities?.catch(() => undefined);
+    if (!cities || this.#removed) return;
+    const features = toCityFeatures(cities, this.#year);
+    const shown = features.map(({ id, properties }) => `${id}${properties.capital}`).join();
+    if (shown === this.#citiesShown) return;
+    this.#citiesShown = shown;
+    this.#setBusy(true);
+    this.#map.getSource<GeoJSONSource>('cities')?.setData({ type: 'FeatureCollection', features });
+  }
+
+  /** With the name of that year. Nothing if it did not exist. */
+  async findCity(slug: string, year: number): Promise<City | undefined> {
+    this.#cities ??= fetchCities(this.#options.tilesUrl, this.#options.manifest);
+    return citiesInYear(await this.#cities, year).find((city) => city.slug === slug);
+  }
+
+  focusCity({ point }: City): void {
+    this.#map.easeTo({ center: point, zoom: Math.max(6, this.#map.getZoom()) });
   }
 
   focus({ center, radius, areaKm2 }: Territory): void {
@@ -351,6 +439,24 @@ export class HistoryMap {
     for (const id of next) if (!epoch.on.has(id)) set(id, true);
     epoch.on = next;
   }
+}
+
+/** A dot with a ring, or two rings for a capital. Drawn at twice its size. */
+function cityIcon(radius: number, capital: boolean): ImageData {
+  const size = Math.ceil(radius * 4) + 4;
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('The browser cannot draw');
+  const circle = (r: number, colour: string) => {
+    context.beginPath();
+    context.arc(size / 2, size / 2, r * 2, 0, Math.PI * 2);
+    context.fillStyle = colour;
+    context.fill();
+  };
+  circle(radius, INK);
+  circle(radius - 1, PAPER);
+  if (capital) circle(radius - 2.2, INK);
+  return context.getImageData(0, 0, size, size);
 }
 
 const sourceOf = (index: number) => `epoch-${index}`;

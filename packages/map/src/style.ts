@@ -22,6 +22,7 @@ export const SEA = '#1d4256';
 export const LAND = '#e9dfc9';
 export const WATER = '#3a6d85';
 export const INK = '#2a1d14';
+export const PAPER = '#f6efdf';
 export const FONT = 'Alegreya Sans';
 
 /** Lit from the north-west, as printed maps are. */
