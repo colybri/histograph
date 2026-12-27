@@ -1,6 +1,6 @@
 # 0005. Relieve propio y zoom máximo 8
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
 
 ## Contexto
@@ -14,7 +14,7 @@ Mario pide que se aprecie el relieve y que el mapa tenga un zoom máximo. Las fr
 - **Relieve sombreado** a partir de un modelo de elevación, en formato Terrarium y WebP, extraído de Mapterhorn y servido desde nuestro almacenamiento.
 - El mapa base usa Natural Earth, sin carreteras ni fronteras actuales, que serían un anacronismo.
 - Lo que necesite más detalle, como una batalla, una excavación o una ciudad, se abre en su propio mapa con su propio límite de zoom.
-- La vista inclinada en 3D es opcional y no bloquea la fase 1.
+- El relieve del mapa principal es sombreado y plano. El 3D queda para las páginas anexas.
 
 ## Alternativas
 

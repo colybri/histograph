@@ -1,6 +1,6 @@
 # Proceso de calidad
 
-La calidad tiene aquí dos caras: que el software funcione y que la historia que muestra sea fiable. Las dos se comprueban antes de fusionar un cambio. El motivo está en el [ADR 0011](../adr/0011-proceso-de-calidad.md).
+La calidad tiene aquí dos caras: que el software funcione y que la historia que muestra sea fiable. Las dos se comprueban antes de fusionar un cambio. El motivo está en el [ADR 0011](../adr/0011-quality-process.md).
 
 ## Recorrido de un cambio
 
@@ -33,7 +33,7 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 | Límites entre módulos | dependency-cruiser | Sí |
 | Pruebas unitarias | Vitest | Sí |
 | Integración con la base de datos real | Vitest y Testcontainers, con la misma imagen de PostGIS que producción | Sí |
-| Contrato de la API | Comparación del OpenAPI con el publicado | Sí, si rompe compatibilidad |
+| Contrato de la API | GraphQL Inspector compara el esquema con el publicado | Sí, si rompe compatibilidad |
 | Recorridos completos | Playwright | Sí |
 | Aspecto del mapa | Capturas de Playwright en años y zonas fijos | Sí |
 | Accesibilidad | axe | Sí |
@@ -49,8 +49,8 @@ Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo ant
 | Nivel | Qué cubre |
 | --- | --- |
 | Unitarias | Fechas y calendarios, reglas de relaciones, permisos. Cobertura mínima del 90 % en `packages/domain` |
-| Integración | Consultas espaciales y temporales, migraciones, importaciones, generación de teselas |
-| Contrato | Que la API cumple su OpenAPI y no rompe a quien la usa |
+| Integración | Consultas espaciales y temporales, migraciones, importaciones, generación de teselas y, desde la fase 5, sincronización con Neo4j |
+| Contrato | Que el esquema GraphQL no rompe a quien lo usa y que los límites de coste funcionan |
 | Recorridos | Pocos y esenciales: mover el tiempo, buscar, abrir una ficha, publicar un territorio |
 
 Fuera de `domain` no hay un porcentaje obligatorio de cobertura. Se revisa que lo importante esté probado. Una prueba inestable se arregla o se elimina con motivo escrito, y nunca se reintenta hasta que pase.

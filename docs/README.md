@@ -5,13 +5,14 @@ Se escribe en español y vive junto al código: un cambio que altera el comporta
 | Documento | Para qué sirve |
 | --- | --- |
 | [Roadmap](roadmap.md) | Fases, entregables y criterio de salida de cada una |
-| [Arquitectura](arquitectura/README.md) | Componentes, flujos y presupuestos de rendimiento |
-| [Modelo de datos](arquitectura/modelo-datos.md) | Entidades, tiempo, territorios y relaciones |
-| [Diagrama de despliegue](arquitectura/despliegue.md) | Dónde se ejecuta cada componente |
-| [Fuentes de datos](datos/fuentes.md) | Procedencia, licencia y lagunas de cada fuente |
-| [Proceso de calidad](calidad/proceso.md) | Qué debe cumplir un cambio y cómo se comprueba |
-| [Reglas para los commits](calidad/commits.md) | Formato, tipos permitidos y plantilla |
+| [Arquitectura](architecture/README.md) | Componentes, flujos y presupuestos de rendimiento |
+| [Modelo de datos](architecture/data-model.md) | Entidades, tiempo, territorios y relaciones |
+| [Diagrama de despliegue](architecture/deployment.md) | Dónde se ejecuta cada componente |
+| [Fuentes de datos](data/sources.md) | Procedencia, licencia y lagunas de cada fuente |
+| [Proceso de calidad](quality/process.md) | Qué debe cumplir un cambio y cómo se comprueba |
+| [Reglas para los commits](quality/commits.md) | Formato, tipos permitidos y plantilla. Los mensajes van en inglés |
 | [Decisiones (ADR)](adr/README.md) | Por qué se eligió cada tecnología |
-| [Modelo de costes](costes/) | Excel configurable con la estimación |
+| [Modelo de costes](costs/README.md) | Excel configurable con la estimación |
+| [Entorno local](development/local-environment.md) | Levantar el proyecto con Docker y `make` |
 
-El diagrama de despliegue, el ADR 0010 y el modelo de costes se entregan en un pull request propio, así que sus enlaces no funcionan hasta que se fusione.
+El despliegue, el ADR 0010 y los costes se entregan en un pull request, y el entorno local en otro. Sus enlaces no funcionan hasta que se fusionen.

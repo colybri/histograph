@@ -1,25 +1,25 @@
 # Reglas para los commits
 
-Seguimos [Conventional Commits 1.0.0](https://www.conventionalcommits.org/es/v1.0.0/), con la descripción en español. Así el historial se entiende de un vistazo y permite generar la lista de cambios de cada versión.
+Seguimos [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). **Los mensajes y los títulos de los pull requests se escriben en inglés.** Así el historial se entiende de un vistazo y permite generar la lista de cambios de cada versión.
 
 ## Formato
 
 ```text
-tipo(ámbito): descripción
+type(scope): description
 
-Por qué hace falta el cambio y qué conviene saber.
+Why the change is needed and what to know about it.
 
 Closes #12
 ```
 
 ## Reglas
 
-1. **Un commit, un propósito.** Si la descripción necesita una «y», probablemente son dos commits.
-2. **Descripción** en infinitivo, en minúscula, sin punto final. La primera línea completa no pasa de 72 caracteres.
+1. **Un commit, un propósito.** Si la descripción necesita un «and», probablemente son dos commits.
+2. **Descripción** en imperativo, en minúscula, sin punto final. La primera línea completa no pasa de 72 caracteres.
 3. **El cuerpo explica el porqué.** El qué ya se ve en el código. Es opcional si el motivo es evidente.
 4. **Ámbito** opcional, con uno de los nombres de la lista.
 5. **Cambio incompatible:** añade `!` antes de los dos puntos y un pie `BREAKING CHANGE:` que diga cómo adaptarse.
-6. **Datos históricos:** todo commit `data` lleva un pie `Fuente:` con el origen y su licencia.
+6. **Datos históricos:** todo commit `data` lleva un pie `Source:` con el origen y su licencia.
 7. **Incidencias:** `Closes #12` si la cierra y `Refs #12` si solo se relaciona.
 8. **Ayuda de IA:** se indica con un pie `Co-Authored-By:`.
 9. **Nunca** se incluyen secretos, datos personales ni ficheros generados.
@@ -46,36 +46,36 @@ El título del pull request sigue el mismo formato. Al fusionar, sus commits se 
 
 ## Ámbitos
 
-`web`, `admin`, `api`, `worker`, `domain`, `contracts`, `map`, `db`, `adr` y `costes`. Los ocho primeros son las carpetas de `apps/` y `packages/`. Si el cambio afecta a varios, se omite.
+`web`, `admin`, `api`, `worker`, `domain`, `contracts`, `map`, `db`, `adr` y `costs`. Los ocho primeros son las carpetas de `apps/` y `packages/`. Si el cambio afecta a varios, se omite.
 
 ## Ejemplos
 
 ```text
-feat(map): añadir la reproducción de la línea temporal
+feat(map): add timeline playback
 ```
 
 ```text
-fix(domain): corregir el salto entre 1 a. C. y 1 d. C.
+fix(domain): correct the step between 1 BC and AD 1
 
-El año cero no existe en el calendario histórico, y la conversión
-desplazaba un año todas las fechas anteriores.
+The historical calendar has no year zero, and the conversion shifted
+every earlier date by one year.
 
 Closes #31
 ```
 
 ```text
-data: corregir la extensión del Imperio romano en 117
+data: correct the extent of the Roman Empire in 117
 
-Fuente: Cliopatria, CC BY 4.0
+Source: Cliopatria, CC BY 4.0
 ```
 
 ```text
-feat(api)!: devolver las fechas en formato EDTF
+feat(api)!: return dates in EDTF format
 
-BREAKING CHANGE: el campo `year` se sustituye por `date`.
+BREAKING CHANGE: the `year` field is replaced by `date`.
 ```
 
-Mejor evitar mensajes como `cambios`, `arreglos varios` o `fix: arreglar bug`, que no dicen nada a quien los lea después.
+Mejor evitar mensajes como `changes`, `several fixes` o `fix: fix bug`, que no dicen nada a quien los lea después.
 
 ## Plantilla
 

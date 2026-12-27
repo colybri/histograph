@@ -18,15 +18,17 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 ## Fase 0. Cimientos
 
 - Monorepo con la web, la administración, la API y el worker vacíos pero desplegables.
-- Integración continua con los controles del [proceso de calidad](calidad/proceso.md).
-- Entorno local que arranca con un solo comando, y entorno de producción.
+- Integración continua con los controles del [proceso de calidad](quality/process.md).
+- [Entorno local](development/local-environment.md) con todas las aplicaciones, que arranca con `make up`.
+- Plataforma cloud elegida y entorno de producción.
 - Migraciones de base de datos, y copia de seguridad con una restauración probada.
-- Tres pruebas técnicas que confirman o corrigen los ADR:
-  1. Mover la línea temporal por 1795-1945, el tramo más denso, dentro del [presupuesto de rendimiento](arquitectura/README.md#presupuestos-de-rendimiento).
+- Cuatro pruebas técnicas que confirman o corrigen los ADR:
+  1. Mover la línea temporal por 1795-1945, el tramo más denso, dentro del [presupuesto de rendimiento](architecture/README.md#presupuestos-de-rendimiento).
   2. Extraer el relieve de z0 a z8, medir lo que ocupa y revisar la licencia de sus fuentes.
-  3. Generar las teselas en el servidor elegido sin agotar la memoria.
+  3. Medir la memoria de la API y del worker al generar las teselas, para dimensionar la plataforma.
+  4. Guardar en la CDN una consulta GraphQL fijada, y rechazar otra demasiado costosa.
 
-**Criterio de salida:** un cambio fusionado en `main` llega a producción sin pasos manuales, y las tres pruebas tienen resultado escrito.
+**Criterio de salida:** un cambio fusionado en `main` llega a producción sin pasos manuales, y las cuatro pruebas tienen resultado escrito.
 
 ## Fase 1. Mapa de estados
 
@@ -41,7 +43,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 **Criterio de salida:** cualquiera puede recorrer de 4000 a. C. al presente en un móvil, dentro del presupuesto de rendimiento, y saber de qué fuente sale cada frontera.
 
-**Riesgo principal: los datos.** La fuente elegida no tiene ningún estado antes de 3400 a. C., solo 4 en 3000 a. C. y 12 en 1000 a. C. Ese tramo se verá casi vacío hasta que se añadan culturas arqueológicas y estados tempranos. El detalle está en [Fuentes de datos](datos/fuentes.md).
+**Riesgo principal: los datos.** La fuente elegida no tiene ningún estado antes de 3400 a. C., solo 4 en 3000 a. C. y 12 en 1000 a. C. Ese tramo se completa con aportaciones propias citadas, empezando por lo mejor documentado, y el mapa avisa donde faltan datos. El detalle está en [Fuentes de datos](data/sources.md).
 
 ## Fase 2. Administración y API pública
 
@@ -49,8 +51,8 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 - Edición de territorios sobre el mapa, con sus fechas y su fuente obligatoria.
 - Relaciones entre entidades, con catálogo de tipos ampliable.
 - Borrador, revisión y publicación, con historial y vuelta atrás.
-- API pública de lectura, y de escritura con clave. Lo que llega de fuera entra en revisión salvo que la clave sea de confianza.
-- Carga por lotes en GeoJSON y CSV, con informe de errores por fila.
+- API GraphQL pública, de lectura y, con clave, de escritura. Lo que llega de fuera entra en revisión salvo que la clave sea de confianza.
+- Carga por lotes en GeoJSON y CSV por HTTP, con informe de errores por fila.
 
 **Criterio de salida:** un territorio publicado desde el panel o la API aparece en el mapa en menos de cinco minutos, y se puede deshacer.
 
@@ -66,14 +68,15 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 ## Fase 4. Campañas y batallas
 
 - Guerras, campañas y batallas con participantes, resultado y fechas de precisión variable.
-- Rutas de ejércitos animadas con la línea temporal, que admite pasos de mes y de día.
-- Mapas de detalle propios para una batalla, por encima del zoom máximo del mapa general.
+- Rutas de ejércitos animadas en el mapa principal con la línea temporal, que admite pasos de mes y de día.
+- Páginas anexas con el detalle de una batalla, con relieve en 3D cuando aporte, por encima del zoom máximo del mapa general.
 
 **Criterio de salida:** una campaña completa se reproduce de principio a fin y cada movimiento cita su fuente.
 
 ## Fase 5. Genealogías
 
 - Personas, casas y dinastías, con filiaciones, matrimonios y adopciones, incluidos los vínculos dudosos.
+- Neo4j sincronizado desde PostgreSQL, también en el entorno local.
 - Árbol navegable y grafo de conexiones entre casas.
 - Medida de afinidad entre casas. La fórmula se decide en un ADR al empezar la fase; el punto de partida es contar los matrimonios y los descendientes comunes por periodo.
 - Conexión con el mapa: quién gobernaba cada territorio en el año elegido.
@@ -99,6 +102,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 | Decisión | Cuándo hace falta | Propuesta |
 | --- | --- | --- |
+| Plataforma cloud | Al terminar la fase 0, con la memoria ya medida | [ADR 0010](adr/0010-cloud-platform.md), pendiente |
 | Licencia del código | Antes de aceptar código de terceros | Sin decidir. El repositorio es público y sin licencia, lo que reserva todos los derechos |
 | Licencia de los datos propios | Antes de abrir la API pública | CC BY 4.0, la misma que la fuente principal |
 | Idiomas de la web | Fase 1 | Español primero, con textos y nombres preparados para más idiomas |

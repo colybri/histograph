@@ -1,6 +1,6 @@
 # 0009. Cliopatria como fuente principal de territorios
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
 
 ## Contexto
@@ -11,10 +11,10 @@ Dibujar a mano la historia política del mundo no es viable. Hace falta una base
 
 - **Cliopatria** es la base de los territorios. Cubre de 3400 a. C. a 2024, tiene 1594 entidades y licencia CC BY 4.0.
 - **Natural Earth** da las costas y los ríos, **Pleiades** los lugares antiguos y **Wikidata** los identificadores comunes.
-- Las lagunas se completan con aportaciones propias citadas, empezando por el tramo de 4000 a 1000 a. C.
+- Las lagunas se completan con aportaciones propias citadas, empezando por el tramo de 4000 a 1000 a. C. y por lo mejor documentado. El mapa avisa donde faltan datos.
 - Importar es un proceso repetible que respeta las correcciones manuales.
 
-El análisis y las reglas están en [Fuentes de datos](../datos/fuentes.md).
+El análisis y las reglas están en [Fuentes de datos](../data/sources.md).
 
 ## Alternativas
 

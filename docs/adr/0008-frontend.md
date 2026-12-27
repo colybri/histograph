@@ -1,6 +1,6 @@
 # 0008. Astro para la web y React para el mapa y la administración
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
 
 ## Contexto
@@ -23,4 +23,4 @@ La web tiene dos naturalezas. El mapa es una aplicación muy interactiva. La wik
 
 ## Consecuencias
 
-Las páginas de texto llegan casi sin JavaScript y la fase 1 no necesita servidor web. Hay dos aplicaciones que mantener, que comparten el mapa y los contratos. Desde la fase 3 hace falta un proceso más en el servidor.
+Las páginas de texto llegan casi sin JavaScript y la fase 1 no necesita servidor web. Hay dos aplicaciones que mantener, que comparten el mapa y los tipos de la API. Desde la fase 3 hace falta un proceso más en el servidor.

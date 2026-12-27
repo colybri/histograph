@@ -1,6 +1,6 @@
 # 0011. Integración continua sobre una rama principal
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
 
 ## Contexto
@@ -10,12 +10,12 @@ El equipo es pequeño y parte del trabajo lo hará una IA. La revisión humana e
 ## Decisión
 
 - Una rama principal siempre desplegable, con ramas cortas y pull requests.
-- Los controles automáticos bloquean la fusión, y Mario da la aprobación final.
+- Los controles automáticos bloquean la fusión, y Mario aprueba cada cambio.
 - Los datos históricos pasan controles igual que el código.
 - Pocas pruebas de recorrido completo y muchas en las reglas de dominio.
 - Biome para formato y estilo, y GitHub Actions para la integración continua.
 
-El detalle está en el [proceso de calidad](../calidad/proceso.md).
+El detalle está en el [proceso de calidad](../quality/process.md).
 
 ## Alternativas
 

@@ -1,6 +1,6 @@
 # Fuentes de datos
 
-Comprobado el 27 de diciembre de 2026. La elección se justifica en el [ADR 0009](../adr/0009-fuentes-de-datos.md).
+Comprobado el 27 de diciembre de 2026. La elección se justifica en el [ADR 0009](../adr/0009-data-sources.md).
 
 ## Resumen
 

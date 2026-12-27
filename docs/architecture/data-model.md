@@ -111,7 +111,19 @@ Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes
 
 Los tipos viven en una tabla, así que se añaden desde el panel. Ejemplos: `parte_de`, `vasallo_de`, `sucede_a`, `capital_de`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
 
-Las genealogías se consultan con SQL recursivo. No hace falta una base de datos de grafos mientras esas consultas cumplan el presupuesto de rendimiento.
+### Genealogías en Neo4j
+
+Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus citas y su historial. Desde la fase 5, el worker copia los publicados a Neo4j, donde se recorren.
+
+| En PostgreSQL | En Neo4j |
+| --- | --- |
+| Entidad de tipo persona | Nodo `Person` |
+| Entidad de tipo familia | Nodo `House` |
+| `hijo_de`, `casado_con`, `pertenece_a_casa` | `CHILD_OF`, `MARRIED_TO`, `MEMBER_OF`, con sus fechas |
+
+- Cada nodo lleva el identificador de su entidad en PostgreSQL. La API toma de Neo4j la forma del árbol y de PostgreSQL el contenido de cada ficha.
+- Nadie escribe en Neo4j salvo el worker.
+- Un trabajo periódico compara ambas bases y avisa si difieren. Ante la duda, el grafo se regenera entero.
 
 ## Procedencia
 

@@ -1,6 +1,6 @@
 # 0001. Registrar las decisiones como ADR
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
 
 ## Contexto
@@ -9,7 +9,7 @@ El proyecto abarca muchas funcionalidades que llegarán a lo largo del tiempo. S
 
 ## Decisión
 
-Las decisiones difíciles de revertir se escriben como ADR en `docs/adr`, en español, y se aprueban en un pull request.
+Las decisiones difíciles de revertir se escriben como ADR en `docs/adr`, en español, y se aprueban en un pull request. Los nombres de los ficheros van en inglés, como los commits.
 
 ## Alternativas
 

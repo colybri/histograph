@@ -1,6 +1,6 @@
 # 0004. Teselas estáticas de territorios, divididas por épocas
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
 
 ## Contexto
@@ -22,6 +22,7 @@ Lo medimos con Cliopatria y tippecanoe, de zoom 0 a 6 y sin descartar polígonos
 - Las épocas tienen duración variable: 500 años en la Antigüedad y desde 10 en el siglo XIX. Cada una contiene como máximo unos 600 registros.
 - Cada polígono lleva su año inicial y final, y el navegador filtra. Mover la línea temporal dentro de una época no usa la red.
 - Un manifiesto enumera las épocas y sus ficheros. Los ficheros llevan un hash en el nombre y nunca se modifican.
+- Las campañas y batallas van en capas aparte del mismo mapa, con sus propios datos, así que no obligan a regenerar los territorios.
 - Al publicar un cambio, el worker regenera solo las épocas afectadas.
 
 ## Alternativas
@@ -32,6 +33,6 @@ Lo medimos con Cliopatria y tippecanoe, de zoom 0 a 6 y sin descartar polígonos
 
 ## Consecuencias
 
-Servir el mapa cuesta casi nada y sobrevive a una caída del servidor. A cambio, un cambio tarda unos minutos en verse, y un territorio que dura mucho se repite en varias épocas.
+Servir el mapa cuesta casi nada y sobrevive a una caída del servidor. A cambio, lo que se publica tarda unos minutos en verse en el mapa, y un territorio que dura mucho se repite en varias épocas.
 
 Las cifras son de una máquina de prueba con 4 núcleos. El servidor real será más lento, y se mide en la fase 0.

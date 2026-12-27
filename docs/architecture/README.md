@@ -1,6 +1,6 @@
 # Arquitectura
 
-Histograph separa lo que se lee mucho de lo que se escribe poco. El mapa público se sirve con ficheros estáticos desde una CDN. La API y la base de datos solo trabajan para las fichas, la búsqueda y la edición. Así un único servidor pequeño basta para empezar.
+Histograph separa lo que se lee mucho de lo que se escribe poco. El mapa público se sirve con ficheros estáticos desde una CDN. La API y la base de datos solo trabajan para las fichas, la búsqueda y la edición. El frontal y el backend son aplicaciones separadas que se comunican por la API.
 
 ## Componentes
 
@@ -17,10 +17,11 @@ flowchart LR
     medios[(Medios<br/>imágenes, planos y 3D)]
   end
 
-  subgraph servidor[Servidor]
-    api[API<br/>Fastify]
+  subgraph servidor[Backend]
+    api[API GraphQL<br/>Fastify + Mercurius]
     worker[Worker<br/>importar y generar teselas]
-    db[(PostgreSQL + PostGIS)]
+    db[(PostgreSQL + PostGIS<br/>fuente de verdad)]
+    grafo[(Neo4j<br/>genealogías, fase 5)]
   end
 
   visitante --> web
@@ -32,19 +33,22 @@ flowchart LR
   admin --> api
   api --> db
   worker --> db
+  worker -.->|sincroniza| grafo
+  api -.->|árboles y afinidad| grafo
   worker -->|publica| teselas
 ```
 
 | Componente | Responsabilidad | Tecnología | Decisión |
 | --- | --- | --- | --- |
-| Web | Mapa, línea temporal, fichas y wiki | Astro 7, React 19, MapLibre GL JS 6 | [0003](../adr/0003-motor-de-mapas.md), [0008](../adr/0008-frontend.md) |
+| Web | Mapa, línea temporal, fichas y wiki | Astro 7, React 19, MapLibre GL JS 6 | [0003](../adr/0003-map-engine.md), [0008](../adr/0008-frontend.md) |
 | Administración | Alta, edición y revisión | React 19, Vite, Terra Draw | [0008](../adr/0008-frontend.md) |
-| API | Lectura pública, escritura y permisos | Node.js 26, Fastify 5, Zod, OpenAPI | [0007](../adr/0007-api.md) |
-| Worker | Importaciones y generación de teselas | Node.js 26, pg-boss, tippecanoe | [0004](../adr/0004-teselas-por-epocas.md) |
-| Base de datos | Fuente única de verdad | PostgreSQL 18, PostGIS 3.7 | [0006](../adr/0006-base-de-datos-y-tiempo.md) |
-| Teselas | Territorios, mapa base y relieve | PMTiles en almacenamiento S3 | [0004](../adr/0004-teselas-por-epocas.md), [0005](../adr/0005-relieve-y-zoom.md) |
+| API | Lectura pública, escritura y permisos | Node.js 26, Fastify 5, Mercurius, Pothos | [0007](../adr/0007-api.md) |
+| Worker | Importaciones y generación de teselas | Node.js 26, pg-boss, tippecanoe | [0004](../adr/0004-tiles-by-epoch.md) |
+| Base de datos | Fuente de verdad de todos los datos | PostgreSQL 18, PostGIS 3.7 | [0006](../adr/0006-databases-and-time.md) |
+| Grafo | Copia de personas y casas para recorrer genealogías, desde la fase 5 | Neo4j Community | [0006](../adr/0006-databases-and-time.md) |
+| Teselas | Territorios, mapa base y relieve | PMTiles en almacenamiento S3 | [0004](../adr/0004-tiles-by-epoch.md), [0005](../adr/0005-relief-and-zoom.md) |
 
-La plataforma donde se ejecuta todo está en el [ADR 0010](../adr/0010-plataforma-cloud.md) y en el [diagrama de despliegue](despliegue.md).
+La plataforma cloud está **pendiente de elegir**: los criterios están en el [ADR 0010](../adr/0010-cloud-platform.md) y el reparto de componentes, en el [diagrama de despliegue](deployment.md). En local, todo se levanta con el [entorno en Docker](../development/local-environment.md).
 
 ## Organización del código
 
@@ -52,11 +56,11 @@ La plataforma donde se ejecuta todo está en el [ADR 0010](../adr/0010-plataform
 apps/
   web/        Sitio público
   admin/      Panel de administración
-  api/        API HTTP
+  api/        API GraphQL
   worker/     Trabajos en segundo plano
 packages/
   domain/     Reglas históricas y de tiempo, sin dependencias de infraestructura
-  contracts/  Esquemas Zod compartidos por la API y los clientes
+  contracts/  Esquema GraphQL publicado y tipos generados para los clientes
   map/        Mapa y línea temporal reutilizables
   db/         Migraciones y consultas
 data/         Correcciones y metadatos de importación
@@ -102,12 +106,13 @@ Las publicaciones seguidas se agrupan en un solo trabajo. La ficha de la entidad
 
 ## API
 
-- REST bajo `/v1`, con contrato OpenAPI generado desde los esquemas y publicado.
+- GraphQL en `/graphql`, con el esquema publicado en el repositorio.
 - Geometrías en GeoJSON y paginación por cursor.
-- Lectura sin clave, con límite de peticiones y respuestas que la CDN puede guardar.
+- La web y el panel usan consultas fijadas de antemano, que la CDN puede guardar.
+- Terceros: lectura sin clave, con límite de profundidad, coste y frecuencia por consulta.
 - Escritura con clave, que tiene permisos concretos y caducidad.
 - Las altas admiten una clave de idempotencia, para que reintentar no duplique datos.
-- Las cargas grandes son lotes asíncronos con informe de errores por fila.
+- Las cargas grandes de GeoJSON o CSV van por HTTP normal, como lotes asíncronos con informe de errores por fila.
 
 ## Presupuestos de rendimiento
 
@@ -128,11 +133,13 @@ Son objetivos que la fase 0 debe confirmar en un móvil de gama media con conexi
 - Sesiones en cookie para el panel y claves con hash para la API. Nunca se guarda una clave en claro.
 - Permisos comprobados en la API, no solo en la interfaz.
 - Toda escritura queda en el historial con autor, fecha y valor anterior.
+- Límites de profundidad y coste en GraphQL, para que una consulta no agote el servidor.
 - Validación de tamaño y geometría en cada carga, para que un polígono malicioso no bloquee el servidor.
 - El texto de la wiki se guarda como contenido estructurado y se limpia al mostrarlo.
 - Los secretos viven en la plataforma y no en el repositorio, que es público.
 
 ## Límites conocidos
 
-- Un solo servidor es un punto único de fallo. Si cae, el mapa sigue funcionando desde la CDN, pero no las fichas, la búsqueda ni la edición.
+- Si el backend cae, el mapa sigue funcionando desde la CDN, pero no las fichas, la búsqueda ni la edición.
+- El árbol genealógico puede ir unos instantes por detrás de la ficha, porque Neo4j se actualiza después de publicar.
 - Las costas son las actuales en todas las épocas. Es incorrecto en zonas como la antigua Mesopotamia, y se avisa al usuario.
