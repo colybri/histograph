@@ -6,6 +6,7 @@ import {
 } from '@histograph/contracts/panel';
 import { useCallback, useEffect, useState } from 'react';
 import { ask } from './api.ts';
+import { CopyNotice } from './copy-notice.tsx';
 import { ErrorMessage, Field, Form, useAction } from './form.tsx';
 import t from './i18n/es.json';
 
@@ -17,39 +18,6 @@ const roleOptions = ROLES.map((role) => (
   </option>
 ));
 const date = new Intl.DateTimeFormat('es', { dateStyle: 'long', timeStyle: 'short' });
-
-function LinkNotice({ link }: { link: Link }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <section className="message" aria-label={`${t.linkTitle} ${link.member.name}`}>
-      <h2>
-        {t.linkTitle} {link.member.name}
-      </h2>
-      <p>
-        {t.linkHint} {date.format(new Date(link.expiresAt))}.
-      </p>
-      <div className="link">
-        <input
-          readOnly
-          aria-label={t.link}
-          value={link.url}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <button
-          type="button"
-          onClick={() =>
-            navigator.clipboard.writeText(link.url).then(
-              () => setCopied(true),
-              () => {},
-            )
-          }
-        >
-          {copied ? t.copied : t.copy}
-        </button>
-      </div>
-    </section>
-  );
-}
 
 export function Members({ viewerId, onChange }: { viewerId: string; onChange: () => void }) {
   const [members, setMembers] = useState<MembersQuery['members']>();
@@ -72,7 +40,15 @@ export function Members({ viewerId, onChange }: { viewerId: string; onChange: ()
     <>
       <h1>{t.members}</h1>
       <ErrorMessage>{error}</ErrorMessage>
-      {link && <LinkNotice key={link.url} link={link} />}
+      {link && (
+        <CopyNotice
+          key={link.url}
+          title={`${t.linkTitle} ${link.member.name}`}
+          hint={`${t.linkHint} ${date.format(new Date(link.expiresAt))}.`}
+          label={t.link}
+          value={link.url}
+        />
+      )}
       {members ? (
         <table>
           <thead>

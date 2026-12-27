@@ -1,6 +1,7 @@
 import type { Database } from '@histograph/db';
 import SchemaBuilder from '@pothos/core';
 import ComplexityPlugin, { type ComplexityErrorFn } from '@pothos/plugin-complexity';
+import type { Program } from './api-keys.ts';
 import type { Auth, Viewer } from './auth.ts';
 import type { MultiPolygon } from './borders.ts';
 import type { Loaders } from './entities.ts';
@@ -14,6 +15,8 @@ export interface Context {
   auth: Auth;
   /** Who is asking. Always null in the persisted queries, because their answers are shared. */
   viewer: Viewer | null;
+  /** The program that is asking, if it sends a key. Then there is no viewer. */
+  program: Program | null;
 }
 
 /**

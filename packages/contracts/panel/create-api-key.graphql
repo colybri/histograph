@@ -1,0 +1,9 @@
+mutation CreateApiKey($name: String!, $canPublish: Boolean!, $days: Int!) {
+  createApiKey(name: $name, canPublish: $canPublish, days: $days) {
+    secret
+    apiKey {
+      name
+      expiresAt
+    }
+  }
+}

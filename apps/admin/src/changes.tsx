@@ -65,7 +65,8 @@ export function Changes({ canCreate }: { canCreate: boolean }) {
           </thead>
           <tbody>
             {changes.map((change) => {
-              const { id, name, from, to, author, updatedAt, status, editable, deletable } = change;
+              const { id, name, from, to, author, apiKey, updatedAt, status, editable, deletable } =
+                change;
               return (
                 <tr key={id}>
                   <th scope="row">
@@ -77,6 +78,11 @@ export function Changes({ canCreate }: { canCreate: boolean }) {
                   </td>
                   <td>
                     {author}
+                    {apiKey && (
+                      <small>
+                        {t.withKey} {apiKey}
+                      </small>
+                    )}
                     <small>{formatDate(updatedAt)}</small>
                   </td>
                   <td>

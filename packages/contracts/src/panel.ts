@@ -150,6 +150,20 @@ export type AddMemberMutation = {
   addMember: { url: string; expiresAt: string; member: { name: string } };
 };
 
+export type ApiKeysQueryVariables = Exact<{ [key: string]: never }>;
+
+export type ApiKeysQuery = {
+  apiKeys: Array<{
+    id: string;
+    name: string;
+    author: string;
+    canPublish: boolean;
+    expiresAt: string;
+    lastUsedAt: string | null;
+    revoked: boolean;
+  }>;
+};
+
 export type BordersQueryVariables = Exact<{
   slug: string;
   year: number;
@@ -229,6 +243,7 @@ export type ChangesQuery = {
         id: string;
         status: ChangeStatus;
         author: string;
+        apiKey: string | null;
         updatedAt: string;
         editable: boolean;
         deletable: boolean;
@@ -247,6 +262,7 @@ export type ChangesQuery = {
         id: string;
         status: ChangeStatus;
         author: string;
+        apiKey: string | null;
         updatedAt: string;
         editable: boolean;
         deletable: boolean;
@@ -262,6 +278,7 @@ export type ChangesQuery = {
         id: string;
         status: ChangeStatus;
         author: string;
+        apiKey: string | null;
         updatedAt: string;
         editable: boolean;
         deletable: boolean;
@@ -293,6 +310,16 @@ export type CreateAccessLinkMutationVariables = Exact<{
 
 export type CreateAccessLinkMutation = {
   createAccessLink: { url: string; expiresAt: string; member: { name: string } };
+};
+
+export type CreateApiKeyMutationVariables = Exact<{
+  name: string;
+  canPublish: boolean;
+  days: number;
+}>;
+
+export type CreateApiKeyMutation = {
+  createApiKey: { secret: string; apiKey: { name: string; expiresAt: string } };
 };
 
 export type DeleteChangeMutationVariables = Exact<{
@@ -340,6 +367,12 @@ export type ReviewQuery = {
     history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
   } | null;
 };
+
+export type RevokeApiKeyMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+export type RevokeApiKeyMutation = { revokeApiKey: { id: string } };
 
 export type SaveCityChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -399,6 +432,11 @@ export const operations = {
       AddMemberMutation,
       AddMemberMutationVariables
     >,
+  ApiKeys:
+    'query ApiKeys{apiKeys{id name author canPublish expiresAt lastUsedAt revoked}}' as Operation<
+      ApiKeysQuery,
+      ApiKeysQueryVariables
+    >,
   Borders:
     'query Borders($slug:String!$year:Int!){entity(slug:$slug){borders(year:$year)}}' as Operation<
       BordersQuery,
@@ -410,7 +448,7 @@ export const operations = {
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes{proposedChanges(first:100){__typename id status author updatedAt editable deletable updating problem name slug from to ...on RelationChange{type holds objectName}}}' as Operation<
+    'query Changes{proposedChanges(first:100){__typename id status author apiKey updatedAt editable deletable updating problem name slug from to ...on RelationChange{type holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -422,6 +460,11 @@ export const operations = {
     'mutation CreateAccessLink($memberId:ID!){createAccessLink(memberId:$memberId){url expiresAt member{name}}}' as Operation<
       CreateAccessLinkMutation,
       CreateAccessLinkMutationVariables
+    >,
+  CreateApiKey:
+    'mutation CreateApiKey($name:String!$canPublish:Boolean!$days:Int!){createApiKey(name:$name canPublish:$canPublish days:$days){secret apiKey{name expiresAt}}}' as Operation<
+      CreateApiKeyMutation,
+      CreateApiKeyMutationVariables
     >,
   DeleteChange: 'mutation DeleteChange($id:ID!){deleteChange(id:$id)}' as Operation<
     DeleteChangeMutation,
@@ -445,6 +488,10 @@ export const operations = {
       ReviewQuery,
       ReviewQueryVariables
     >,
+  RevokeApiKey: 'mutation RevokeApiKey($id:ID!){revokeApiKey(id:$id){id}}' as Operation<
+    RevokeApiKeyMutation,
+    RevokeApiKeyMutationVariables
+  >,
   SaveCityChange:
     'mutation SaveCityChange($id:ID$change:CityChangeInput!){saveCityChange(id:$id change:$change){id}}' as Operation<
       SaveCityChangeMutation,

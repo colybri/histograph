@@ -165,6 +165,8 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 
 El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0013](../adr/0013-changes-as-proposals.md).
 
+`api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
+
 `change_event` guarda el historial: cada paso, con quién lo dio, cuándo y su comentario.
 
 ### Aplicar y deshacer

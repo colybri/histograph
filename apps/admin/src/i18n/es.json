@@ -32,7 +32,7 @@
     },
     "ADMIN": {
       "name": "Administrador",
-      "can": "Lo mismo que un editor, publica y deshace los cambios, y gestiona a las personas."
+      "can": "Lo mismo que un editor, publica y deshace los cambios, y gestiona a las personas y las claves de la API."
     }
   },
   "role": "Función",
@@ -231,5 +231,31 @@
     "NO_ENTITY": "No está en el mapa: lo que cambia ya no existe.",
     "NO_YEARS": "No está en el mapa: sus años quedan después del final del mapa.",
     "FAILED": "No está en el mapa: ha fallado al aplicarlo."
-  }
+  },
+  "apiKeys": "Claves de la API",
+  "apiKeysHint": "Con una clave, un programa de fuera puede proponer cambios. Actúa en nombre de quien la creó, y su nombre aparece junto a cada cambio.",
+  "keyTitle": "Clave nueva:",
+  "keyHint": "Cópiala ahora: no se puede volver a ver. Quien la tenga puede enviar cambios, así que guárdala como una contraseña.",
+  "key": "Clave",
+  "noKeys": "Todavía no hay ninguna clave.",
+  "keyCan": "Lo que envía",
+  "keyProposes": "Espera revisión",
+  "keyPublishes": "Llega al mapa sin revisión",
+  "keyLastUse": "Último uso",
+  "never": "Nunca",
+  "keyRevoked": "Anulada",
+  "keyExpires": "Caduca el",
+  "keyExpired": "Caducó el",
+  "revoke": "Anular",
+  "reallyRevoke": "¿Anular del todo?",
+  "newKey": "Nueva clave",
+  "createKey": "Crear clave",
+  "keyNameHint": "Quién la va a usar, como un museo o un programa.",
+  "keyDays": "Caduca en",
+  "keyDurations": {
+    "30": "30 días",
+    "90": "90 días",
+    "365": "Un año"
+  },
+  "withKey": "Con la clave"
 }

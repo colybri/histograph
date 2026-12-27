@@ -142,8 +142,8 @@ Publicar, rechazar y quitar del mapa son pasos de los administradores. Los demá
 - La web y el panel usan consultas fijadas de antemano, que la CDN puede guardar. Se piden por `GET` en `/graphql/queries/<hash>`.
 - El mapa funciona sin la API: las teselas ya traen el nombre, las fechas y la superficie. De la API salen la búsqueda y el resto de la ficha.
 - Terceros: lectura sin clave, con límite de profundidad, coste y frecuencia por consulta.
-- Escritura con clave, que tiene permisos concretos y caducidad.
-- Las altas admiten una clave de idempotencia, para que reintentar no duplique datos.
+- Escritura con [clave](../api/README.md), que caduca y se puede anular. Lo que envía entra en revisión, salvo que la clave pueda publicar. De la clave solo se guarda su hash.
+- Las altas admiten un identificador propio, `idempotencyKey`, para que reintentar no duplique datos.
 - Las cargas grandes de GeoJSON o CSV van por HTTP normal, como lotes asíncronos con informe de errores por fila.
 
 ### Roles
@@ -152,7 +152,7 @@ Publicar, rechazar y quitar del mapa son pasos de los administradores. Los demá
 | --- | --- |
 | Lector | Ver el panel |
 | Editor | Lo anterior, preparar cambios, que solo él y los administradores pueden corregir, y enviarlos a revisión |
-| Administrador | Lo anterior, publicar los cambios, quitarlos del mapa y gestionar a las personas |
+| Administrador | Lo anterior, publicar los cambios, quitarlos del mapa y gestionar a las personas y las claves de la API |
 
 Un cambio de rol se aplica al momento. A quien se le cierra el acceso pierde sus sesiones, pero su nombre se conserva, porque el historial lo cita. Siempre queda al menos un administrador.
 
