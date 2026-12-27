@@ -1,5 +1,6 @@
-query StateSearch($text: String!) {
+query Search($text: String!) {
   search(text: $text, first: 10) {
+    kind
     slug
     name
     firstYear

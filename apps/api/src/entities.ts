@@ -1,5 +1,5 @@
 import type { Database } from '@histograph/db';
-import { fromPostgresYear } from '@histograph/domain';
+import { fromPostgresYear, toPostgresDate } from '@histograph/domain';
 import DataLoader from 'dataloader';
 import { type RawBuilder, sql } from 'kysely';
 
@@ -15,6 +15,13 @@ export interface Entity {
   name: string;
   englishName: string | null;
   wikidataId: string | null;
+  kind: 'polity' | 'group' | 'city';
+}
+
+export interface City extends Period {
+  longitude: number;
+  latitude: number;
+  since: 'founded' | 'recorded' | 'occupied' | 'person' | 'capital';
 }
 
 export interface Territory extends Period {
@@ -49,7 +56,7 @@ const toPeriod = <T extends Period>(row: T): T => ({
 });
 
 const entityColumns = sql`
-  e.id, e.slug, e.wikidata_id AS "wikidataId",
+  e.id, e.slug, e.kind, e.wikidata_id AS "wikidataId",
   coalesce(
     (SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang = 'es' ORDER BY valid DESC LIMIT 1),
     (SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang = 'en' ORDER BY valid DESC LIMIT 1),
@@ -67,8 +74,8 @@ export async function findEntity(database: Database, slug: string): Promise<Enti
 }
 
 /**
- * States by name in any language, without accents. The best match goes first and,
- * among equals, the one that grew the largest. Names that look alike only count when none has the text.
+ * States and cities by name in any language, without accents. The best match goes first. Among
+ * equals, states go before cities, the largest ones first, and then the best known cities. Names that look alike only count when none has the text.
  */
 export async function searchEntities(
   database: Database,
@@ -90,10 +97,13 @@ export async function searchEntities(
       GROUP BY n.entity_id
     ),
     found AS (
-      SELECT entity_id, rank, max(area_km2) AS area
+      SELECT entity_id, rank, max(area_km2) AS area, NULL::int AS prominence
       FROM match JOIN territory_version t USING (entity_id)
       WHERE rank IS NOT NULL AND t.status = 'published' AND t.hypothesis = 'main'
       GROUP BY entity_id, rank
+      UNION ALL
+      SELECT entity_id, rank, NULL, prominence FROM match JOIN city USING (entity_id)
+      WHERE rank IS NOT NULL
     )
     SELECT ${entityColumns}
     FROM found JOIN entity e ON e.id = found.entity_id
@@ -107,10 +117,43 @@ export async function searchEntities(
           AND realm.lang = own.lang AND realm.name = own.name
         WHERE r.subject_id = e.id AND r.type = 'part_of'
       )
-    ORDER BY rank, area DESC, e.slug
+    ORDER BY rank, area DESC NULLS LAST, prominence DESC, e.slug
     LIMIT ${first}
   `.execute(database);
   return rows;
+}
+
+/**
+ * The cities of a state in a year, also the ones of the states that it is made of. Its capitals go
+ * first, and then the best known ones.
+ */
+export async function citiesOf(
+  database: Database,
+  state: string,
+  year: number,
+  first: number,
+): Promise<{ total: number; cities: (Entity & { capital: boolean })[] }> {
+  const day = sql`${toPostgresDate(year)}::date`;
+  const { rows } = await sql<Entity & { capital: boolean; total: number }>`
+    WITH member AS (
+      SELECT ${state}::uuid AS id
+      UNION
+      SELECT subject_id FROM entity_relation
+      WHERE object_id = ${state} AND type = 'part_of' AND valid @> ${day}
+    ), inside AS (
+      SELECT DISTINCT subject_id AS id FROM entity_relation
+      WHERE object_id IN (SELECT id FROM member) AND type = 'located_in' AND valid @> ${day}
+    )
+    SELECT ${entityColumns}, count(*) OVER ()::int AS total, EXISTS (
+      SELECT FROM entity_relation
+      WHERE subject_id = e.id AND object_id = ${state} AND type = 'capital_of' AND valid @> ${day}
+    ) AS capital
+    FROM inside JOIN entity e USING (id) JOIN city ON city.entity_id = e.id
+    WHERE e.status = 'published'
+    ORDER BY capital DESC, prominence DESC, e.slug
+    LIMIT ${first}
+  `.execute(database);
+  return { total: rows[0]?.total ?? 0, cities: rows };
 }
 
 /** Each one asks the database once for everything that a query needs. */
@@ -142,7 +185,20 @@ export function createLoaders(database: Database) {
       return rows.map(toPeriod);
     }),
 
-    /** Seen from either end, and without cutting a period in two when it goes on. */
+    city: new DataLoader<string, City | null>(async (ids) => {
+      const { rows } = await sql<City & { key: string }>`
+        SELECT entity_id AS key, ST_X(location) AS longitude, ST_Y(location) AS latitude, since,
+          ${years(sql`valid`)}
+        FROM city WHERE entity_id = ANY(${ids}::uuid[])
+      `.execute(database);
+      const byId = new Map(rows.map((row) => [row.key, toPeriod(row)]));
+      return ids.map((id) => byId.get(id) ?? null);
+    }),
+
+    /**
+     * Seen from either end, and without cutting a period in two when it goes on. A state can have
+     * thousands of cities over time, so they are apart: `citiesOf`.
+     */
     relations: many<Relation>(async (ids) => {
       const { rows } = await sql<Relation & { key: string }>`
         SELECT key, type, inverse, other, ${years(sql`period`)}
@@ -154,6 +210,7 @@ export function createLoaders(database: Database) {
             UNION ALL
             SELECT object_id, type, true, subject_id, valid
             FROM entity_relation WHERE object_id = ANY(${ids}::uuid[])
+              AND type NOT IN ('located_in', 'capital_of')
           ) AS seen
           JOIN entity e ON e.id = other AND e.status = 'published'
           GROUP BY key, type, inverse, other
@@ -165,9 +222,10 @@ export function createLoaders(database: Database) {
 
     citations: many<Citation>(async (ids) => {
       const { rows } = await sql<Citation & { key: string }>`
-        SELECT territory_version_id AS key, locator, title, url, license, attribution
+        SELECT coalesce(territory_version_id, city_id) AS key,
+          locator, title, url, license, attribution
         FROM citation JOIN source ON source.id = source_id
-        WHERE territory_version_id = ANY(${ids}::uuid[])
+        WHERE territory_version_id = ANY(${ids}::uuid[]) OR city_id = ANY(${ids}::uuid[])
         ORDER BY source.code, locator
       `.execute(database);
       return rows;

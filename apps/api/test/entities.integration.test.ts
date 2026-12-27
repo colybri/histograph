@@ -83,6 +83,47 @@ beforeAll(async () => {
     ])
     .execute();
 
+  // Two cities of the province of the empire. One of them was its capital for a time.
+  const cities = [
+    { n: 7, slug: 'tarraco-city', en: 'Tarraco', es: 'Tarraco', prominence: 5 },
+    { n: 8, slug: 'aragon-city', en: 'Aragon', es: 'Aragón', prominence: 9 },
+  ];
+  for (const { n, slug, en, es, prominence } of cities) {
+    await database
+      .insertInto('entity')
+      .values({ id: id(n), kind: 'city', slug, status: 'published' })
+      .execute();
+    await database
+      .insertInto('entity_name')
+      .values([
+        { entity_id: id(n), lang: 'en', name: en },
+        { entity_id: id(n), lang: 'es', name: es },
+      ])
+      .execute();
+    await database
+      .insertInto('city')
+      .values({
+        ...{ entity_id: id(n), location: sql`ST_SetSRID(ST_MakePoint(1, 41), 4326)` },
+        ...{ valid: toPostgresRange(-217, 2024), since: 'founded', prominence },
+      })
+      .execute();
+    await database
+      .insertInto('citation')
+      .values({ source_id: id(100), city_id: id(n), locator: `city ${n}` })
+      .execute();
+  }
+  const inside = (city: number, state: number, type: string, from: number, to: number) => ({
+    ...{ subject_id: id(city), object_id: id(state), type, valid: toPostgresRange(from, to) },
+  });
+  await database
+    .insertInto('entity_relation')
+    .values([
+      inside(7, 3, 'located_in', 1, 100),
+      inside(8, 3, 'located_in', 1, 60),
+      inside(7, 1, 'capital_of', 20, 40),
+    ])
+    .execute();
+
   app = await buildApp({ database, version: 'test', persistedQueries });
 });
 
@@ -134,9 +175,68 @@ describe('card of a state', () => {
   });
 });
 
+describe('cities', () => {
+  const citiesOf = async (slug: string, year: number) => {
+    const { data } = await ask(queries.StateCities, { slug, year });
+    const { total, cities } = data.entity.cities;
+    return [
+      total,
+      ...cities.map((c: { capital: boolean; entity: { slug: string } }) => [
+        c.entity.slug,
+        c.capital,
+      ]),
+    ];
+  };
+
+  it('says where a city was, since when it is known, and from which source', async () => {
+    const { data } = await ask(queries.CityCard, { slug: 'tarraco-city' });
+    expect(data.entity).toMatchObject({
+      name: 'Tarraco',
+      firstYear: -217,
+      lastYear: 2024,
+      city: { since: 'FOUNDED', citations: [{ locator: 'city 7' }] },
+      relations: [
+        { type: 'LOCATED_IN', from: 1, to: 100, entity: { slug: 'aragon' } },
+        { type: 'CAPITAL_OF', from: 20, to: 40, entity: { slug: 'roman-empire' } },
+      ],
+    });
+  });
+
+  it('lists the ones of a state in a year, with its capital first', async () => {
+    expect(await citiesOf('aragon', 30)).toEqual([
+      2,
+      ['aragon-city', false],
+      ['tarraco-city', false],
+    ]);
+    // The ones of its provinces are also of the empire.
+    expect(await citiesOf('roman-empire', 30)).toEqual([
+      2,
+      ['tarraco-city', true],
+      ['aragon-city', false],
+    ]);
+    expect(await citiesOf('roman-empire', 70)).toEqual([1, ['tarraco-city', false]]);
+    // Aragon was not part of the empire then.
+    expect(await citiesOf('roman-empire', 85)).toEqual([0]);
+  });
+
+  it('are not among the relations of the state', async () => {
+    const { data } = await ask(queries.StateCard, { slug: 'aragon' });
+    const types = data.entity.relations.map(({ type }: { type: string }) => type);
+    expect(new Set(types)).toEqual(new Set(['PART_OF']));
+  });
+
+  it('rejects a year out of range', async () => {
+    const response = await app.inject({
+      url: `/graphql/queries/${queries.StateCities}`,
+      query: { variables: JSON.stringify({ slug: 'aragon', year: -5000 }) },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+});
+
 describe('search', () => {
   const search = async (text: string) => {
-    const { data } = await ask(queries.StateSearch, { text });
+    const { data } = await ask(queries.Search, { text });
     return data.search.map(({ slug }: { slug: string }) => slug);
   };
 
@@ -144,9 +244,11 @@ describe('search', () => {
     ['imperio', ['roman-empire']],
     ['ROMANO', ['roman-empire']],
     ['roman empire', ['roman-empire']],
-    ['aragon', ['aragon']],
+    // A name that is exactly the text goes before one that only has it.
+    ['aragon', ['aragon-city', 'aragon']],
+    ['tarraco', ['tarraco-city']],
     ['  reino   de aragón ', ['aragon']],
-    ['aragno', ['aragon']],
+    ['aragno', ['aragon', 'aragon-city']],
     ['dai viet', ['dai-viet']],
     ['100%', []],
     [' ', []],
@@ -156,7 +258,7 @@ describe('search', () => {
 
   it('does not accept endless texts nor pages', async () => {
     const response = await app.inject({
-      url: `/graphql/queries/${queries.StateSearch}`,
+      url: `/graphql/queries/${queries.Search}`,
       query: { variables: JSON.stringify({ text: 'a'.repeat(101) }) },
     });
     expect(response.statusCode).toBe(400);

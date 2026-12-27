@@ -7,14 +7,74 @@ export type Incremental<T> =
 /** How exact the borders are, according to their source. */
 export type BorderPrecision = 'APPROXIMATE' | 'LEGAL' | 'MODERATE';
 
+/** What is known of the first year of a city. */
+export type CitySince =
+  /** It was already the capital of a state. */
+  | 'CAPITAL'
+  | 'FOUNDED'
+  /** The start of a period with remains in it. */
+  | 'OCCUPIED'
+  /** Someone was born or died there. */
+  | 'PERSON'
+  /** The oldest text that mentions it. */
+  | 'RECORDED';
+
+export type EntityKind =
+  | 'CITY'
+  /** A name for independent states. */
+  | 'GROUP'
+  /** A state, or an empire made of several. */
+  | 'POLITY';
+
 export type RelationType =
   | 'ALLIED_WITH'
   /** The group is a name for independent states, such as the Warring States. */
   | 'BELONGS_TO_GROUP'
+  | 'CAPITAL_OF'
+  /** From a city to the state that has it. */
+  | 'LOCATED_IN'
   | 'NOMINAL_VASSAL_OF'
   | 'PART_OF'
   | 'PERSONAL_UNION_WITH'
   | 'VASSAL_OF';
+
+export type CityCardQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type CityCardQuery = {
+  entity: {
+    name: string;
+    wikidataId: string | null;
+    firstYear: number | null;
+    lastYear: number | null;
+    city: {
+      since: CitySince;
+      citations: Array<{ locator: string; title: string; url: string; license: string }>;
+    } | null;
+    relations: Array<{
+      type: RelationType;
+      from: number;
+      to: number;
+      entity: { slug: string; name: string };
+    }>;
+  } | null;
+};
+
+export type SearchQueryVariables = Exact<{
+  text: string;
+}>;
+
+export type SearchQuery = {
+  search: Array<{
+    kind: EntityKind;
+    slug: string;
+    name: string;
+    firstYear: number | null;
+    lastYear: number | null;
+    largest: { from: number } | null;
+  }>;
+};
 
 export type StateCardQueryVariables = Exact<{
   slug: string;
@@ -45,18 +105,18 @@ export type StateCardQuery = {
   } | null;
 };
 
-export type StateSearchQueryVariables = Exact<{
-  text: string;
+export type StateCitiesQueryVariables = Exact<{
+  slug: string;
+  year: number;
 }>;
 
-export type StateSearchQuery = {
-  search: Array<{
-    slug: string;
-    name: string;
-    firstYear: number | null;
-    lastYear: number | null;
-    largest: { from: number } | null;
-  }>;
+export type StateCitiesQuery = {
+  entity: {
+    cities: {
+      total: number;
+      cities: Array<{ capital: boolean; entity: { slug: string; name: string } }>;
+    } | null;
+  } | null;
 };
 
 export type VersionQueryVariables = Exact<{ [key: string]: never }>;
@@ -67,13 +127,21 @@ export type VersionQuery = { version: string };
 export type QueryHash<Result, Variables> = string & { __types?: [Result, Variables] };
 
 export const queries = {
+  CityCard: '515b8fa2236f09da4b9f66ebab820d3155fafea8e7622f084d9e181f277c4bf4' as QueryHash<
+    CityCardQuery,
+    CityCardQueryVariables
+  >,
+  Search: '1aff41c187c27bc7169e8ac618c7af779ba6acacdbfafc50eb254ada67f4460a' as QueryHash<
+    SearchQuery,
+    SearchQueryVariables
+  >,
   StateCard: 'a9405b29eed53320f4fcef0991a89c271eeaaf3c32c073612bd9e9d81e42149d' as QueryHash<
     StateCardQuery,
     StateCardQueryVariables
   >,
-  StateSearch: 'd0bf1f712fc7f11708ac1f7d16188117c755937102f2e6037e8dc6cdcf196188' as QueryHash<
-    StateSearchQuery,
-    StateSearchQueryVariables
+  StateCities: 'c27e5a6ba61b447cb7057e78db6246949a74c948bf299bda00df7c679461c39d' as QueryHash<
+    StateCitiesQuery,
+    StateCitiesQueryVariables
   >,
   Version: '75b2e0fdc2b8ba40e76db2abcd1704a8c183d24cbffd19ce6b93a0a25561da37' as QueryHash<
     VersionQuery,
