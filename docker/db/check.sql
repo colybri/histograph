@@ -1,4 +1,14 @@
--- Used by `make test`. Everything runs in a transaction that is rolled back.
+-- Used by `make test`. Nothing it creates is kept.
+DO $$
+BEGIN
+  FOR attempt IN 1..20 LOOP
+    IF to_regclass('pgboss.job') IS NOT NULL THEN RETURN; END IF;
+    PERFORM pg_sleep(0.5);
+  END LOOP;
+  RAISE EXCEPTION 'the worker has not created its job queue';
+END $$;
+SELECT 'ok: the worker created its job queue';
+
 BEGIN;
 SELECT 'ok: PostgreSQL ' || current_setting('server_version') || ', PostGIS ' || postgis_lib_version();
 

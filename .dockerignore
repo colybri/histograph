@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.astro
+**/.env
+**/.env.*
+.git
+.github
+.lighthouseci
+coverage
+docs
+e2e
+playwright-report
+test-results
