@@ -31,7 +31,6 @@ services:
     volumes:
       # From PostgreSQL 18 the volume goes in the parent folder, not in data/.
       - db-data:/var/lib/postgresql
-      - ./docker/db/20-extensions.sql:/docker-entrypoint-initdb.d/20-extensions.sql:ro
     healthcheck:
       # Through TCP, because during initialisation the server only listens on its socket.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -45,7 +44,7 @@ services:
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run make up, which creates .env}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run make up, which creates .env}
-      S3_BUCKET: ${S3_BUCKETS:-tiles,media}
+      S3_BUCKET: tiles,media,backups
     ports:
       - "127.0.0.1:${S3_PORT:-8333}:8333"
     volumes:
@@ -56,16 +55,24 @@ services:
       timeout: 3s
       retries: 60
 
-  api:
+  # Runs before the API and the worker, and ends.
+  migrate:
     <<: *app
-    command: ["pnpm", "--filter", "@histograph/api", "dev"]
+    command: ["pnpm", "--filter", "@histograph/db", "migrate"]
     environment: &database
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       HOST: 0.0.0.0
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["pnpm", "--filter", "@histograph/api", "dev"]
+    environment: *database
     ports:
       - "127.0.0.1:${API_PORT:-3000}:3000"
     depends_on:
-      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
     healthcheck:
       test:
         [
@@ -85,7 +92,7 @@ services:
     command: ["pnpm", "--filter", "@histograph/worker", "dev"]
     environment: *database
     depends_on:
-      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
     develop: *watch
 
   web:
@@ -123,6 +130,29 @@ services:
         ]
       <<: *health
     develop: *watch
+
+  # Only runs on request: `make backup`.
+  backup:
+    build: docker/backup
+    platform: linux/amd64
+    profiles: [tools]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      BACKUP_BUCKET: backups
+      # rclone reads the remote called "storage" from these variables.
+      RCLONE_CONFIG: /dev/null
+      RCLONE_CONFIG_STORAGE_TYPE: s3
+      RCLONE_CONFIG_STORAGE_PROVIDER: Other
+      RCLONE_CONFIG_STORAGE_ENDPOINT: http://storage:8333
+      RCLONE_CONFIG_STORAGE_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      RCLONE_CONFIG_STORAGE_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      RCLONE_S3_NO_CHECK_BUCKET: "true"
+    depends_on:
+      db: { condition: service_healthy }
+      storage: { condition: service_healthy }
 
 volumes:
   db-data:

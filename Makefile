@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help up dev down restart status logs psql test reset
+.PHONY: help up dev down restart status logs psql migrate backup restore test reset
 
 help: ## Show the available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z]+:.*## / {printf "  make %-9s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -33,10 +33,21 @@ logs: .env ## Follow the logs; choose one service with s=db
 psql: .env ## Open a database console
 	@$(COMPOSE) exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
+migrate: .env ## Apply the pending database migrations
+	@$(COMPOSE) run --rm --build migrate
+
+backup: .env ## Copy the database to the file storage
+	@$(COMPOSE) run --rm --build backup backup.sh
+
+restore: .env ## Restore the latest copy into a new database, named with to=
+	@test -n "$(to)" || { echo "Usage: make restore to=new_database [copy=file.dump]"; exit 1; }
+	@$(COMPOSE) run --rm --build backup restore.sh $(to) $(copy)
+
 test: .env ## Check that the services really work
 	@$(COMPOSE) exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -qAt -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < docker/db/check.sql
 	@$(COMPOSE) exec -T storage sh -s < docker/storage/check.sh
 	@$(COMPOSE) exec -T admin node - < docker/apps/check.mjs
+	@$(COMPOSE) run --rm --build backup check.sh
 
 reset: .env ## Delete the local data, after asking
 	@printf "This deletes the local database and files. Type yes to continue: "; \

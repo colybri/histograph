@@ -17,7 +17,10 @@ La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio 
 | `make status` | Muestra los servicios y sus puertos |
 | `make logs` | Sigue los registros. `make logs s=db` muestra un solo servicio |
 | `make psql` | Abre una consola de la base de datos |
-| `make test` | Comprueba PostGIS, las fechas a. C., la restricción de solapes, los almacenes de ficheros y que las aplicaciones se comunican |
+| `make migrate` | Aplica las migraciones pendientes. `make up` ya lo hace |
+| `make backup` | Copia la base de datos al almacén `backups` |
+| `make restore to=nombre` | Restaura la última copia en una base de datos nueva. Con `copy=fichero.dump` se elige otra |
+| `make test` | Comprueba PostGIS, las fechas a. C., la restricción de solapes, los almacenes de ficheros, que las aplicaciones se comunican y que una copia de seguridad se restaura entera |
 | `make reset` | Borra los datos locales, después de preguntar |
 
 `make seed`, que cargará los datos históricos de ejemplo, llega en la fase 1 con el importador.
@@ -30,12 +33,18 @@ La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio 
 | `admin` | `Dockerfile` | `http://localhost:5173` | Panel de administración |
 | `api` | `Dockerfile` | `http://localhost:3000/graphql` | API GraphQL |
 | `worker` | `Dockerfile` | – | Trabajos en segundo plano |
-| `db` | `postgis/postgis:18-3.7` | `localhost:5432` | PostgreSQL con PostGIS y `btree_gist` |
-| `storage` | `chrislusf/seaweedfs:4.59` | `http://localhost:8333` | Ficheros por S3, con los almacenes `tiles` y `media` |
+| `db` | `postgis/postgis:18-3.7` | `localhost:5432` | PostgreSQL con PostGIS |
+| `storage` | `chrislusf/seaweedfs:4.59` | `http://localhost:8333` | Ficheros por S3, con los almacenes `tiles`, `media` y `backups` |
 
 Los puertos solo escuchan en tu propia máquina. Las credenciales y los puertos están en `.env`, y los valores iniciales sirven solo para desarrollo.
 
 Neo4j se añade en la fase 5.
+
+## Migraciones
+
+Cada cambio de la base de datos es un fichero SQL en `packages/db/migrations`, con el número siguiente: `0002_entities.sql`. Las pendientes se aplican juntas en una transacción, así que si una falla no se aplica ninguna.
+
+Una migración fusionada no se modifica ni se deshace: los errores se corrigen con otra nueva. Tiene que ser compatible con la versión anterior del código, que sigue funcionando mientras se despliega.
 
 ## Controles de calidad
 
