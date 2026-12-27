@@ -1,0 +1,19 @@
+
+
+# tipo(ámbito): descripción en infinitivo, minúscula y sin punto final
+# Máximo 72 caracteres ------------------------------------------------|
+#
+# Tipos:   feat fix data docs refactor perf test build ci chore revert
+# Ámbitos: web admin api worker domain contracts map db adr costes
+#          (opcional; se omite si afecta a varios)
+#
+# Cuerpo: tras una línea en blanco, por qué hace falta el cambio.
+#
+# Pies, si corresponden:
+#   Closes #12              cierra una incidencia
+#   Refs #12                se relaciona con ella
+#   Fuente: origen, licencia            obligatorio en los commits data
+#   BREAKING CHANGE: cómo adaptarse     y añade ! antes de los dos puntos
+#   Co-Authored-By: Nombre <correo>
+#
+# Reglas completas: docs/calidad/commits.md

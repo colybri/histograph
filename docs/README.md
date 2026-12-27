@@ -10,6 +10,7 @@ Se escribe en español y vive junto al código: un cambio que altera el comporta
 | [Diagrama de despliegue](arquitectura/despliegue.md) | Dónde se ejecuta cada componente |
 | [Fuentes de datos](datos/fuentes.md) | Procedencia, licencia y lagunas de cada fuente |
 | [Proceso de calidad](calidad/proceso.md) | Qué debe cumplir un cambio y cómo se comprueba |
+| [Reglas para los commits](calidad/commits.md) | Formato, tipos permitidos y plantilla |
 | [Decisiones (ADR)](adr/README.md) | Por qué se eligió cada tecnología |
 | [Modelo de costes](costes/) | Excel configurable con la estimación |
 
