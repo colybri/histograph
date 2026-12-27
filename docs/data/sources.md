@@ -7,7 +7,7 @@ Comprobado el 27 de diciembre de 2026. La elección se justifica en el [ADR 0009
 | Fuente | Uso | Licencia | Decisión |
 | --- | --- | --- | --- |
 | [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) | Territorios, 3400 a. C. – 2024 | CC BY 4.0 | Fuente principal |
-| [Mapterhorn](https://source.coop/mapterhorn/mapterhorn) | Relieve | Suma de fuentes abiertas; hay que revisar su lista | Adoptada, pendiente de esa revisión |
+| [Mapterhorn](https://source.coop/mapterhorn/mapterhorn) | Relieve | Suma de fuentes abiertas, [ya revisadas](../trials/relief.md) | Adoptada. Falta confirmar el permiso para los datos de Japón |
 | [Natural Earth](https://www.naturalearthdata.com/) | Costas, ríos y lagos | Dominio público | Adoptada |
 | [Pleiades](https://zenodo.org/records/14828116) | Lugares y topónimos antiguos | CC BY 3.0 | Adoptada para la fase 1 |
 | [Wikidata](https://www.wikidata.org/) | Identificadores, nombres y, más adelante, batallas y personas | CC0 | Adoptada |

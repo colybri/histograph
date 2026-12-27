@@ -69,7 +69,7 @@ Estimates from the architecture. [Measured memory](../trials/server-memory.md) s
 | --- | --- | --- |
 | Site and admin panel | Static hosting behind a CDN | Small |
 | Historical tiles | S3-compatible storage with range requests | About 24 MB with Cliopatria data |
-| Relief | S3-compatible storage with range requests | 3 to 4 GB up to zoom 8 |
+| Relief | S3-compatible storage with range requests | [3.2 GB](../trials/relief.md) up to zoom 8 |
 | Media | S3-compatible storage | 1 GB at first, 20 to 100 GB later |
 | API | One container | About 200 MB of RAM |
 | Worker | One container, used in bursts | About 250 MB of RAM |
