@@ -12,6 +12,7 @@ import { type Dispute, importDisputes } from './import/disputes.ts';
 import { download, unzipSingle } from './import/download.ts';
 import { importCliopatria } from './import/import-cliopatria.ts';
 import { importSpanishNames } from './import/names.ts';
+import { checkPrecision } from './import/precision.ts';
 import type { ReferenceCase } from './import/quality.ts';
 import { publishTiles } from './tiles/publish.ts';
 import { storageFromEnvironment } from './tiles/storage.ts';
@@ -28,6 +29,11 @@ try {
     referenceCases as unknown as ReferenceCase[],
     file,
   );
+  const { ocean, lakes } = naturalEarth.files;
+  const matched = await checkPrecision(database, naturalEarth.source, {
+    borders: await download(naturalEarth.borders),
+    water: [await download(ocean), await download(lakes)],
+  });
   const untranslated = await importSpanishNames(database, spanishNames);
   const disputes = await importDisputes(
     database,
@@ -43,6 +49,8 @@ try {
     `Imported ${imported.entities} entities, ${imported.territories} territories, ` +
       `${imported.relations} relations, ${cities} cities and ${disputes} disputes, with ${warnings.length} warnings`,
   );
+
+  console.log(`The borders of ${matched} territories match the ones of today`);
 
   if (process.env.TILES_PUBLIC_READ === 'true') await storage.allowPublicRead();
   const published = await publishTiles(database, storage, naturalEarth.files);

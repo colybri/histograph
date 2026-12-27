@@ -50,6 +50,14 @@ export const territoryColour = [
   '#888',
 ] as unknown as ExpressionSpecification;
 
+/** One value for the borders that match the ones of today, and another for the approximate ones. */
+export const whenExact = (exact: number, approximate: number): ExpressionSpecification => [
+  'case',
+  ['boolean', ['get', 'exact'], false],
+  exact,
+  approximate,
+];
+
 /** The tiles hold a whole epoch. Only the territories of the chosen year are turned on. */
 export const whenOn = (value: number): ExpressionSpecification => [
   'case',
