@@ -77,7 +77,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 ## Fase 5. Genealogías
 
 - Personas, casas y dinastías, con filiaciones, matrimonios y adopciones, incluidos los vínculos dudosos.
-- Neo4j sincronizado desde PostgreSQL, también en el entorno local.
+- Neo4j [actualizado a la vez que PostgreSQL](adr/0015-graph-in-step.md), también en el entorno local.
 - Árbol navegable y grafo de conexiones entre casas.
 - Medida de afinidad entre casas. La fórmula se decide en un ADR al empezar la fase; el punto de partida es contar los matrimonios y los descendientes comunes por periodo.
 - Conexión con el mapa: quién gobernaba cada territorio en el año elegido.

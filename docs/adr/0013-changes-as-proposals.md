@@ -1,6 +1,6 @@
 # 0013. Los cambios se guardan como propuestas
 
-- **Estado:** aceptado
+- **Estado:** sustituido por el [0014](0014-own-data-model.md)
 - **Fecha:** 2026-12-27
 
 ## Contexto

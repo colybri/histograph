@@ -1,5 +1,7 @@
 # Modelo de datos
 
+Este documento describe lo que está programado. El modelo acordado, al que hay que llegar, está en el [modelo conceptual](domain-model.md).
+
 Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una persona, una familia, una batalla o una religión. Lo que cambia con el tiempo se guarda aparte con su intervalo de fechas. Añadir un tipo nuevo no obliga a rehacer lo anterior.
 
 ## Esquema conceptual
@@ -139,7 +141,7 @@ Los tipos viven en una tabla, `relation_type`, con su nombre desde cada lado: «
 
 ### Genealogías en Neo4j
 
-Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus citas y su historial. Desde la fase 5, el worker copia los publicados a Neo4j, donde se recorren.
+Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus citas y su historial. Desde la fase 5, el worker los escribe también en Neo4j al publicarlos, donde se recorren. El [ADR 0015](../adr/0015-graph-in-step.md) amplía esa copia a todas las entidades y relaciones publicadas.
 
 | En PostgreSQL | En Neo4j |
 | --- | --- |
