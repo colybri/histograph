@@ -4,7 +4,10 @@ import { toAstronomicalYear } from '@histograph/domain';
 export interface CliopatriaRules {
   /** Composed records that are a historians' name for independent states, not a state. */
   groups: string[];
-  /** Different states that the source calls the same, told apart from a year on. */
+  /**
+   * Different states that the source calls the same, told apart from a year on. The new name
+   * is for their address: people still see the one of the source.
+   */
   namesakes: { name: string; from: number; rename: string }[];
 }
 
@@ -145,8 +148,9 @@ export class CliopatriaReader {
       (a, b) => Number(isComposed(b)) - Number(isComposed(a)) || (a < b ? -1 : 1),
     );
     return keys.map((key) => {
-      const name = withoutParentheses(key);
-      const base = toSlug(name);
+      const namesake = this.#rules.namesakes.find(({ rename }) => rename === key);
+      const name = namesake?.name ?? withoutParentheses(key);
+      const base = toSlug(withoutParentheses(key));
       const slug = slugs.has(base) ? `${base}-proper` : base;
       if (!slug || slugs.has(slug)) throw new Error(`Two entities share the address "${slug}"`);
       slugs.add(slug);

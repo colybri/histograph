@@ -82,7 +82,7 @@ it('tells apart two states with the same name', () => {
   );
   expect(entities).toMatchObject([
     { name: 'Wei', slug: 'wei', wikidataId: 'Q1' },
-    { name: 'Wei (Eighteen Kingdoms)', slug: 'wei-eighteen-kingdoms', wikidataId: 'Q2' },
+    { name: 'Wei', slug: 'wei-eighteen-kingdoms', wikidataId: 'Q2' },
   ]);
 });
 
