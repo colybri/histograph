@@ -24,6 +24,8 @@ erDiagram
     text slug UK
     text wikidata_id
     text status "draft, review, published"
+    int hue "color en el mapa"
+    int shade "tono dentro de un imperio"
   }
   ENTITY_NAME {
     uuid entity_id FK
@@ -39,6 +41,7 @@ erDiagram
     text date_precision
     geometry geom "MultiPolygon, EPSG 4326"
     text border_precision "approximate, moderate, legal"
+    boolean composed
     text status
   }
   ENTITY_RELATION {
@@ -103,13 +106,15 @@ ALTER TABLE territory_version
   ) WHERE (status = 'published');
 ```
 
+Un imperio compuesto por varios territorios se guarda con `composed`. Su superficie es la suma de la de sus miembros, unidos a él con la relación `part_of`, y el mapa solo dibuja su contorno.
+
 Se ha probado en PostgreSQL 16 con fechas desde 4000 a. C.: acepta intervalos contiguos, borradores e hipótesis alternativas, y rechaza el solape publicado. La prueba no incluyó la columna de geometría.
 
 Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes, condominios y disputas. El mapa lo indica con una trama y no lo trata como error.
 
 ## Relaciones
 
-Los tipos viven en una tabla, así que se añaden desde el panel. Ejemplos: `parte_de`, `vasallo_de`, `sucede_a`, `capital_de`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
+Los tipos viven en una tabla, así que se añaden desde el panel. Los primeros son `part_of`, `belongs_to_group`, `vassal_of`, `nominal_vassal_of`, `allied_with` y `personal_union_with`. Después llegarán otros como `sucede_a`, `capital_de`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
 
 ### Genealogías en Neo4j
 

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help up dev down restart status logs psql migrate backup restore test reset
+.PHONY: help up dev down restart status logs psql migrate seed backup restore test reset
 
 help: ## Show the available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z]+:.*## / {printf "  make %-9s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -35,6 +35,9 @@ psql: .env ## Open a database console
 
 migrate: .env ## Apply the pending database migrations
 	@$(COMPOSE) run --rm --build migrate
+
+seed: .env ## Load the historical data and publish the map
+	@$(COMPOSE) run --rm --build seed
 
 backup: .env ## Copy the database to the file storage
 	@$(COMPOSE) run --rm --build backup backup.sh

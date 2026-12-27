@@ -95,6 +95,24 @@ services:
       migrate: { condition: service_completed_successfully }
     develop: *watch
 
+  # Only runs on request: `make seed`.
+  seed:
+    <<: *app
+    command: ["pnpm", "--filter", "@histograph/worker", "seed"]
+    profiles: [tools]
+    environment:
+      <<: *database
+      DOWNLOADS_DIR: /downloads
+      TILES_BUCKET_URL: http://storage:8333/tiles
+      TILES_PUBLIC_READ: "true"
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    volumes:
+      - downloads:/downloads
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage: { condition: service_healthy }
+
   web:
     <<: *app
     command: ["pnpm", "--filter", "@histograph/web", "dev", "--host", "0.0.0.0"]
@@ -157,3 +175,5 @@ services:
 volumes:
   db-data:
   storage-data:
+  # The sources that `make seed` has already downloaded.
+  downloads:
