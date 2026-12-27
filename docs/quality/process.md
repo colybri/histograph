@@ -42,11 +42,17 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 | Dependencias y secretos | Dependabot, CodeQL y escaneo de secretos de GitHub | Sí, si es grave |
 | Documentación | markdownlint y comprobación de enlaces | Sí |
 
-La calidad de los datos y el tamaño de las teselas se comprueban al ejecutar `make seed`, que forma parte de la integración continua. El aspecto del mapa se compara después, sobre esos mismos datos.
+La calidad de los datos y el tamaño de las teselas se comprueban al ejecutar `make seed`, que la integración continua repite cuando cambia algo que les afecta. El aspecto del mapa se compara después, sobre esos mismos datos.
 
 El relieve de la integración continua llega solo al zoom 4, para no descargar gigabytes en cada cambio.
 
 Lighthouse mide la página sin las teselas, que no existen en ese control. La velocidad del mapa ya dibujado se mide aparte, porque los servidores de integración no tienen tarjeta gráfica y darían cifras engañosas. La última medida está en la [prueba de la línea temporal](../trials/timeline.md#el-mapa-de-la-fase-1).
+
+El control del entorno local es el más lento, así que no repite lo que no ha cambiado:
+
+- **La base importada, con su mapa, se guarda entre ejecuciones.** Se rehace si cambia algo de lo que sale: los datos, el worker, las migraciones, las dependencias o las imágenes. La lista está en la clave `data-` de [`ci.yml`](../../.github/workflows/ci.yml), y hay que ampliarla si la importación empieza a depender de otra cosa.
+- **Un pull request solo de documentación se lo salta.** El ensayo de despliegue se hace cuando cambian las imágenes, las dependencias, las migraciones o el propio despliegue.
+- **En `main` se hace siempre todo**, y la importación, desde cero. Un fallo que un pull request no haya visto aparece ahí, antes de desplegar.
 
 Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo antes que quitar pruebas.
 

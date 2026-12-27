@@ -16,6 +16,22 @@ env:
   ASTRO_TELEMETRY_DISABLED: 1
 
 jobs:
+  changes:
+    name: What changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      app: ${{ steps.files.outputs.app }}
+      deployment: ${{ steps.files.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out already merged, so its first parent is the base.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: files
+        run: docker/ci/changes.sh >> "$GITHUB_OUTPUT"
+
   static:
     name: Style, types, units and contract
     runs-on: ubuntu-24.04
@@ -93,21 +109,63 @@ jobs:
           if-no-files-found: ignore
 
   containers:
-    name: Local environment and deployment
+    name: Local environment
+    needs: changes
+    if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      COMPOSE_FILE: compose.yaml:docker/ci/compose.yaml
     steps:
       - *checkout
-      - run: make up
-      # Runs the checks on the historical data, and on the size of the tiles.
-      - run: make seed
-      # The first zooms only: they weigh 24 MB, and 3.2 GB up to the last one.
-      - run: make relief zoom=4
-      - run: make test
       - *pnpm
       - *node
-      - *install
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tippecanoe
+        with:
+          path: .cache/tippecanoe
+          key: tippecanoe-${{ hashFiles('Dockerfile') }}
+      - name: Compile tippecanoe
+        if: ${{ steps.tippecanoe.outputs.cache-hit != 'true' }}
+        run: |
+          docker build --target tippecanoe --tag tippecanoe .
+          mkdir -p .cache/tippecanoe
+          docker cp "$(docker create tippecanoe)":/out .cache/tippecanoe/out
+      # The imported data and its map, while nothing that makes them changes. It goes before
+      # installing the dependencies, which would add files to these folders.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: data
+        with:
+          path: .cache/data
+          key: >-
+            data-${{ hashFiles('data/**', 'apps/worker/src/**', 'packages/db/src/**',
+            'packages/db/migrations/**', 'packages/domain/src/**', 'compose.yaml', '.env.example',
+            'docker/ci/**', 'Dockerfile', 'pnpm-lock.yaml') }}
+          # In main everything is done from the start, in case the key forgets something.
+          lookup-only: ${{ github.event_name == 'push' }}
+      - run: docker/ci/data.sh load
+        if: ${{ github.event_name != 'push' && steps.data.outputs.cache-hit == 'true' }}
+      - name: Run make up, and install the browser meanwhile
+        run: |
+          (pnpm install --frozen-lockfile \
+            && pnpm exec playwright install --with-deps --only-shell chromium) &> browser.log &
+          make up
+          wait $! || { cat browser.log; exit 1; }
+      # Runs the checks on the historical data, and on the size of the tiles.
+      - run: make seed
+        if: &from-the-start ${{ github.event_name == 'push' || steps.data.outputs.cache-hit != 'true' }}
+      # The first zooms only: they weigh 24 MB, and 3.2 GB up to the last one.
+      - run: make relief zoom=4
+        if: *from-the-start
+      - name: Keep the imported data for the next runs
+        if: &new-data ${{ steps.data.outputs.cache-hit != 'true' }}
+        run: docker/ci/data.sh save && make up
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: *new-data
+        with:
+          path: .cache/data
+          key: ${{ steps.data.outputs.cache-primary-key }}
+      - run: make test
       - run: pnpm test:local
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
@@ -117,19 +175,29 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: ignore
-      - name: Rehearse a deployment, an update and a rollback
-        run: deploy/rehearse.sh
       - run: docker compose logs
         if: ${{ failure() }}
+
+  deployment:
+    name: Deployment
+    needs: changes
+    if: ${{ needs.changes.outputs.deployment == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - name: Rehearse a deployment, an update and a rollback
+        run: deploy/rehearse.sh
 
   # The only check of this workflow that main requires, so jobs can change freely.
   ci:
     name: CI
     if: ${{ always() }}
-    needs: [static, integration, browser, containers]
+    needs: [changes, static, integration, browser, containers, deployment]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+          # Only what `changes` leaves out can be skipped, and if that job fails, so does this one.
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: test "$FAILED" = false
