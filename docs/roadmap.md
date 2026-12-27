@@ -20,7 +20,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 - Monorepo con la web, la administración, la API y el worker vacíos pero desplegables.
 - Integración continua con los controles del [proceso de calidad](quality/process.md).
 - [Entorno local](development/local-environment.md) con todas las aplicaciones, que arranca con `make up`.
-- Plataforma cloud elegida y entorno de producción.
+- Entorno de producción en [OVHcloud y Cloudflare](adr/0010-cloud-platform.md).
 - Migraciones de base de datos, y copia de seguridad con una restauración probada.
 - Cuatro pruebas técnicas que confirman o corrigen los ADR:
   1. Mover la línea temporal por 1795-1945, el tramo más denso, dentro del [presupuesto de rendimiento](architecture/README.md#presupuestos-de-rendimiento).
@@ -102,7 +102,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 | Decisión | Cuándo hace falta | Propuesta |
 | --- | --- | --- |
-| Plataforma cloud | Antes del primer despliegue. Las tecnologías ya están elegidas, así que se puede decidir | [ADR 0010](adr/0010-cloud-platform.md), pendiente |
+| Contratar el servidor | Antes del primer despliegue | Confirmar antes el precio mensual y si bastan 4 GB de memoria. Lo aprueba Mario |
 | Licencia del código | Antes de aceptar código de terceros | Sin decidir. El repositorio es público y sin licencia, lo que reserva todos los derechos |
 | Licencia de los datos propios | Antes de abrir la API pública | CC BY 4.0, la misma que la fuente principal |
 | Idiomas de la web | Fase 1 | Español primero, con textos y nombres preparados para más idiomas |

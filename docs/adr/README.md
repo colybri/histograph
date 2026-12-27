@@ -15,7 +15,7 @@ Un ADR pasa de **propuesto** a **aceptado** cuando Mario confirma la decisión, 
 | [0007](0007-api.md) | API GraphQL con Fastify | Aceptado |
 | [0008](0008-frontend.md) | Astro para la web y React para el mapa y la administración | Aceptado |
 | [0009](0009-data-sources.md) | Cliopatria como fuente principal de territorios | Aceptado |
-| [0010](0010-cloud-platform.md) | Plataforma cloud | Pendiente |
+| [0010](0010-cloud-platform.md) | OVHcloud y Cloudflare como plataforma | Aceptado |
 | [0011](0011-quality-process.md) | Integración continua sobre una rama principal | Aceptado |
 | [0012](0012-local-environment.md) | Entorno local en Docker con Makefile | Aceptado |
 

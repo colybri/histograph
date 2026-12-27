@@ -48,7 +48,7 @@ flowchart LR
 | Grafo | Copia de personas y casas para recorrer genealogías, desde la fase 5 | Neo4j Community | [0006](../adr/0006-databases-and-time.md) |
 | Teselas | Territorios, mapa base y relieve | PMTiles en almacenamiento S3 | [0004](../adr/0004-tiles-by-epoch.md), [0005](../adr/0005-relief-and-zoom.md) |
 
-La plataforma cloud está **pendiente de elegir**: los criterios están en el [ADR 0010](../adr/0010-cloud-platform.md) y el reparto de componentes, en el [diagrama de despliegue](deployment.md). En local, todo se levanta con el [entorno en Docker](../development/local-environment.md).
+En producción, el backend se ejecuta en un servidor de OVHcloud, y Cloudflare sirve la web, las teselas y los medios. El motivo está en el [ADR 0010](../adr/0010-cloud-platform.md) y el reparto, en el [diagrama de despliegue](deployment.md). En local, todo se levanta con el [entorno en Docker](../development/local-environment.md).
 
 ## Organización del código
 
