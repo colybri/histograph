@@ -1,6 +1,6 @@
 # Deployment
 
-Where each component would run in production. The provider is not chosen yet: see [ADR 0010](../adr/0010-cloud-platform.md). Nothing is deployed.
+Where each component will run in production: one OVHcloud VPS with Cloudflare in front. The reasons are in [ADR 0010](../adr/0010-cloud-platform.md). Nothing is ordered or deployed yet.
 
 The local version runs in containers and has its own guide: [local environment](../development/local-environment.md).
 
@@ -12,14 +12,16 @@ flowchart TB
     external["Public API client"]
     editor["Editor"]
 
-    subgraph edge["CDN and object storage"]
+    subgraph edge["Cloudflare"]
         cdn["DNS, CDN and TLS"]
         web["Site and admin panel<br/>static files"]
-        public[("Public storage<br/>tiles, relief and media")]
-        private[("Private storage<br/>database backups")]
+        tileworker["Tile Worker<br/>reads PMTiles"]
+        public[("Public R2<br/>tiles, relief and media")]
+        private[("Private R2<br/>database backups")]
     end
 
-    subgraph runtime["Container runtime"]
+    subgraph runtime["OVHcloud VPS, Docker Compose"]
+        proxy["Reverse proxy"]
         api["API<br/>GraphQL"]
         ssr["Wiki rendering<br/>from phase 3"]
         worker["Worker<br/>generates tiles"]
@@ -36,9 +38,12 @@ flowchart TB
     external --> cdn
     editor --> cdn
     cdn --> web
-    cdn --> public
-    cdn --> api
-    cdn --> ssr
+    cdn -->|tiles| tileworker
+    tileworker --> public
+    cdn -->|media| public
+    cdn --> proxy
+    proxy --> api
+    proxy --> ssr
     ssr --> api
     api --> db
     api -->|uploads media| public
@@ -52,13 +57,13 @@ flowchart TB
     registry -->|images| runtime
 ```
 
-"Container runtime" may end up as one server with Docker Compose or as managed services. The components stay the same.
+The tile Worker is needed because Cloudflare does not cache files over 512 MB outside its Enterprise plan, and the relief file is larger.
 
 Neo4j is drawn as a copy derived from PostgreSQL, which can be rebuilt and so needs no backup. That role is proposed, not confirmed.
 
 ## What each component needs
 
-Estimates from the proposed architecture. Measure them before choosing a provider.
+Estimates from the architecture. Memory must be measured before ordering the server: 4 GB is the budget without Neo4j, and 8 GB with it.
 
 | Component | Needs | Size |
 | --- | --- | --- |
@@ -79,10 +84,11 @@ Estimates from the proposed architecture. Measure them before choosing a provide
 4. The site is published and the containers are replaced.
 5. Rolling back means deploying the previous image.
 
-## Requirements for any provider
+## Security and backups
 
 - The database is not reachable from the internet.
-- Secrets live in the platform, never in the repository.
+- The server only accepts web traffic from Cloudflare, and SSH only with keys.
+- Secrets live in GitHub Actions and in a file on the server, never in the repository.
 - Publishing files and writing backups use separate credentials.
 - The database is backed up daily and kept for 7 days, so at most one day of changes is lost.
 - Restoring a backup is rehearsed before the site goes public.
@@ -92,4 +98,4 @@ Estimates from the proposed architecture. Measure them before choosing a provide
 | Environment | Where | Status |
 | --- | --- | --- |
 | Local | Containers | See the [guide](../development/local-environment.md) |
-| Production | To be decided in [ADR 0010](../adr/0010-cloud-platform.md) | Pending |
+| Production | OVHcloud and Cloudflare | Not ordered |

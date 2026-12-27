@@ -1,9 +1,7 @@
 # 0010. Plataforma cloud
 
-- **Estado:** propuesto
+- **Estado:** aceptado
 - **Fecha:** 2026-12-27
-
-Mario todavía no ha elegido plataforma. Este documento recoge la comparación y una recomendación para decidir.
 
 ## Contexto
 
@@ -25,12 +23,13 @@ Lo que más encarece una web de mapas al crecer es la salida de datos, así que 
 
 ## Decisión
 
-Se recomienda **un VPS de OVHcloud con Docker Compose y Cloudflare delante**, con R2 para teselas, relieve y medios.
+La plataforma es **un VPS de OVHcloud con Docker Compose y Cloudflare delante**, con R2 para teselas, relieve y medios.
 
 - **Hasta la fase 5:** VPS-1, con 2 vCores y 4 GB de RAM.
 - **Con Neo4j:** VPS-2, con 4 vCores y 8 GB de RAM.
 - **Sin compromiso de permanencia** al principio.
-- **Sin contratar nada** hasta que haya algo que publicar.
+
+Mario eligió esta opción el 27-12-2026. Elegirla no contrata nada: se le consultará antes de contratar.
 
 ## Alternativas
 
@@ -62,7 +61,7 @@ Coste al mes con IVA del 21 %, según el [modelo](../costs/README.md) y precios 
 - Los contenedores, PostgreSQL y el almacenamiento S3 permiten cambiar de proveedor.
 - GraphQL solo aprovecha la CDN con consultas guardadas y enviadas por GET. Sin eso, todas las consultas llegan al servidor. En el VPS no cambia el precio, pero sí la carga.
 
-Falta comprobar dos cosas antes de contratar:
+Antes de pedir a Mario permiso para contratar hay que comprobar dos cosas:
 
 - **Que 4 GB bastan** para la API, el worker y PostgreSQL. Es un presupuesto, no una medida. Si no bastan, se empieza por el VPS-2 y el lanzamiento cuesta 11,95 €.
 - **El precio mensual de OVHcloud**, que procede de webs de terceros.
