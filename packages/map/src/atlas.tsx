@@ -1,7 +1,16 @@
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { readYear, writeYear } from './address.ts';
 import './atlas.css';
-import { type City, fetchManifest, type Manifest, type Relief, type Territory } from './data.ts';
+import {
+  type City,
+  type Dispute,
+  fetchManifest,
+  inYear,
+  type Manifest,
+  type Relief,
+  type Territory,
+} from './data.ts';
+import { DisputeCard } from './dispute-card.tsx';
 import type { HistoryMap } from './history-map.ts';
 import { StateSearch } from './state-search.tsx';
 import { formatArea, formatPeriod, t } from './text.ts';
@@ -42,13 +51,22 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const [selected, setSelected] = useState<Territory | null>();
 
   const [city, setCity] = useState<City>();
+  const [disputes, setDisputes] = useState<Dispute[]>([]);
+  const [dispute, setDispute] = useState<Dispute>();
   const selectState = useCallback((territory: Territory | null | undefined) => {
     setCity(undefined);
+    setDispute(undefined);
     setSelected(territory);
   }, []);
   const selectCity = useCallback((found: City | undefined) => {
     setSelected(undefined);
+    setDispute(undefined);
     setCity(found);
+  }, []);
+  const selectDispute = useCallback((found: Dispute) => {
+    setSelected(undefined);
+    setCity(undefined);
+    setDispute(found);
   }, []);
 
   /** The state to look at once its year is on the map. */
@@ -95,6 +113,8 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         timeline,
         onSelect: (territory) => selectState(territory ?? null),
         onSelectCity: selectCity,
+        onSelectDispute: selectDispute,
+        onDisputes: setDisputes,
         onRelief: setRelief,
       });
       if (cancelled) return created.remove();
@@ -111,7 +131,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
       setLoaded(undefined);
       setReady(false);
     };
-  }, [tilesUrl, attempt, selectState, selectCity]);
+  }, [tilesUrl, attempt, selectState, selectCity, selectDispute]);
 
   useEffect(() => {
     if (!ready) return;
@@ -225,6 +245,10 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     );
   }
 
+  const currentDisputes = inYear(disputes, year);
+  // The panel closes when the dispute ends, and before it starts.
+  const openDispute = dispute && currentDisputes.find(({ slug }) => slug === dispute.slug);
+
   const notice = !territories
     ? undefined
     : territories.length === 0
@@ -262,7 +286,10 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             {notice && <p className="atlas-panel atlas-notice">{notice}</p>}
             {/* The card itself is too long to be read out whenever something changes in it. */}
             <p className="atlas-hidden">
-              {city?.name ?? selected?.name ?? (selected === null && t.nothingHere)}
+              {city?.name ??
+                openDispute?.name ??
+                selected?.name ??
+                (selected === null && t.nothingHere)}
             </p>
           </div>
           {city && (
@@ -273,6 +300,18 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               <Suspense fallback={<p>{t.cardLoading}</p>}>
                 <CityCard apiUrl={apiUrl} slug={city.slug} year={year} onGo={go} />
               </Suspense>
+            </section>
+          )}
+          {openDispute && territories && (
+            <section className="atlas-panel atlas-selection">
+              <CloseButton onClose={() => setDispute(undefined)} />
+              <DisputeCard
+                dispute={openDispute}
+                year={year}
+                states={territories}
+                lastYear={loaded?.timeline.last ?? year}
+                onGo={go}
+              />
             </section>
           )}
           {selected !== undefined && (
@@ -293,9 +332,14 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
           {territories && territories.length > 0 && (
             <StateList
               territories={territories}
+              disputes={currentDisputes}
               onChoose={(territory) => {
                 selectState(territory);
                 map.current?.focus(territory);
+              }}
+              onChooseDispute={(chosen) => {
+                selectDispute(chosen);
+                map.current?.focusDispute(chosen);
               }}
             />
           )}
@@ -367,10 +411,14 @@ const byName = new Intl.Collator('es');
 /** The same content as the map, for those who cannot see it or use a pointer. */
 function StateList({
   territories,
+  disputes,
   onChoose,
+  onChooseDispute,
 }: {
   territories: Territory[];
+  disputes: Dispute[];
   onChoose: (territory: Territory) => void;
+  onChooseDispute: (dispute: Dispute) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -393,6 +441,22 @@ function StateList({
               </li>
             ))}
         </ul>
+      )}
+      {open && disputes.length > 0 && (
+        <>
+          <h2>{t.disputes}</h2>
+          <ul>
+            {disputes
+              .toSorted((a, b) => byName.compare(a.name, b.name))
+              .map((dispute) => (
+                <li key={dispute.slug}>
+                  <button type="button" onClick={() => onChooseDispute(dispute)}>
+                    {dispute.name}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </>
       )}
     </details>
   );

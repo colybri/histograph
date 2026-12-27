@@ -119,7 +119,13 @@ Un imperio compuesto por varios territorios se guarda con `composed`. Su superfi
 
 Se ha probado en PostgreSQL 16 con fechas desde 4000 a. C.: acepta intervalos contiguos, borradores e hipótesis alternativas, y rechaza el solape publicado. La prueba no incluyó la columna de geometría.
 
-Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes, condominios y disputas. El mapa lo indica con una trama y no lo trata como error.
+Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes y condominios. No se trata como error.
+
+## Disputas
+
+Una zona en disputa no es de nadie en el modelo: `dispute` guarda su forma y sus años, y `dispute_party`, quién la controla (`controls`) y quién la reclama (`claims`), cada uno con sus años. Una parte puede no ser un estado del mapa, como Palestina, y entonces solo tiene nombre.
+
+El mapa raya la zona sobre el color que dé la fuente de las fronteras y no elige una versión. Las disputas se publican en un único fichero para todos los años, como las ciudades. La API todavía no las da.
 
 ## Ciudades
 

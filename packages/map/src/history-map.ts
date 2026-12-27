@@ -2,6 +2,7 @@ import {
   addProtocol,
   type ExpressionSpecification,
   type GeoJSONSource,
+  LngLatBounds,
   Map as MapLibre,
   NavigationControl,
   setWorkerUrl,
@@ -11,8 +12,11 @@ import { Protocol } from 'pmtiles';
 import { citiesInYear, toCityFeatures } from './cities.ts';
 import {
   type City,
+  type Dispute,
+  type Disputes,
   type Epoch,
   fetchCities,
+  fetchDisputes,
   fetchRelief,
   fetchTerritories,
   inYear,
@@ -50,6 +54,9 @@ export interface HistoryMapOptions {
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
   onSelectCity: (city: City) => void;
+  onSelectDispute: (dispute: Dispute) => void;
+  /** They have arrived: all of them, of any year. */
+  onDisputes: (disputes: Dispute[]) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief: (relief: Relief) => void;
 }
@@ -64,6 +71,8 @@ export class HistoryMap {
   #detailsAsked = false;
   #cities: Promise<City[]> | undefined;
   #citiesShown = '';
+  #disputes: Disputes | undefined;
+  #disputesShown = '';
   #year = 0;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
@@ -88,6 +97,12 @@ export class HistoryMap {
         });
         return;
       }
+      // Its card names the states that hold it and claim it, and leads to them.
+      const [disputed] = map.getLayer('disputes')
+        ? map.queryRenderedFeatures(point, { layers: ['disputes'] })
+        : [];
+      const dispute = this.#disputes?.features.find(({ id }) => id === disputed?.id);
+      if (dispute) return options.onSelectDispute(dispute.properties);
       // Only this epoch: the ids mean other territories in the ones that wait next to it.
       const layers = [`${sourceOf(this.#current)}-fill`].filter((id) => map.getLayer(id));
       if (!layers.length) return options.onSelect(undefined);
@@ -218,6 +233,7 @@ export class HistoryMap {
         ],
       },
     });
+    map.addImage('disputed', stripes(), { pixelRatio: 2 });
     map.addImage('city', cityIcon(3, false), { pixelRatio: 2 });
     map.addImage('capital', cityIcon(4.5, true), { pixelRatio: 2 });
     map.touchZoomRotate.disableRotation();
@@ -272,11 +288,13 @@ export class HistoryMap {
         // Without them the map is still useful.
         this.#addCities().catch((error) => console.warn(error));
         this.#addRelief().catch((error) => console.warn(error));
+        this.#addDisputes().catch((error) => console.warn(error));
       });
     }
     this.#setBusy(true);
     this.#year = year;
     void this.#showCities();
+    this.#showDisputes();
     const territories = inYear(epoch.territories, year);
     this.#turnOn(index, epoch, territories);
     this.#map.getSource<GeoJSONSource>('labels')?.setData({
@@ -295,6 +313,57 @@ export class HistoryMap {
     });
     await this.#cities;
     await this.#showCities();
+  }
+
+  async #addDisputes(): Promise<void> {
+    const { tilesUrl, manifest, onDisputes } = this.#options;
+    const disputes = await fetchDisputes(tilesUrl, manifest);
+    if (this.#removed) return;
+    this.#map.addSource('disputes', { type: 'geojson', data: { ...disputes, features: [] } });
+    // Under the relief, like the territories.
+    this.#map.addLayer(
+      {
+        id: 'disputes',
+        type: 'fill',
+        source: 'disputes',
+        paint: { 'fill-pattern': 'disputed' },
+      },
+      TERRITORIES_END,
+    );
+    this.#map.addLayer(
+      {
+        id: 'disputes-border',
+        type: 'line',
+        source: 'disputes',
+        paint: { 'line-color': INK, 'line-width': 1.2, 'line-dasharray': [3, 2] },
+      },
+      TERRITORIES_END,
+    );
+    this.#disputes = disputes;
+    this.#showDisputes();
+    onDisputes(disputes.features.map(({ properties }) => properties));
+  }
+
+  #showDisputes(): void {
+    if (!this.#disputes) return;
+    const features = this.#disputes.features.filter(
+      ({ properties: { from, to } }) => from <= this.#year && to >= this.#year,
+    );
+    const shown = features.map(({ id }) => id).join();
+    if (shown === this.#disputesShown) return;
+    this.#disputesShown = shown;
+    this.#setBusy(true);
+    this.#map.getSource<GeoJSONSource>('disputes')?.setData({ ...this.#disputes, features });
+  }
+
+  focusDispute({ slug }: Dispute): void {
+    const dispute = this.#disputes?.features.find(({ properties }) => properties.slug === slug);
+    if (!dispute) return;
+    const bounds = new LngLatBounds();
+    for (const [ring] of dispute.geometry.coordinates) {
+      for (const point of ring ?? []) bounds.extend(point);
+    }
+    this.#map.fitBounds(bounds, { padding: 80, maxZoom: MAX_ZOOM - 1 });
   }
 
   /** Most years have the same cities as the one before, and then there is nothing to do. */
@@ -439,6 +508,28 @@ export class HistoryMap {
     for (const id of next) if (!epoch.on.has(id)) set(id, true);
     epoch.on = next;
   }
+}
+
+/** Diagonal lines, which leave the colours below in sight. A square that repeats without seams. */
+function stripes(): ImageData {
+  const size = 16;
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('The browser cannot draw');
+  for (const [colour, width, shift] of [
+    [PAPER, 3, 2.5],
+    [INK, 2.5, 0],
+  ] as const) {
+    context.strokeStyle = colour;
+    context.lineWidth = width;
+    for (const x of [-size, 0, size, 2 * size]) {
+      context.beginPath();
+      context.moveTo(x + shift - 2, size + 2);
+      context.lineTo(x + shift + size + 2, -2);
+      context.stroke();
+    }
+  }
+  return context.getImageData(0, 0, size, size);
 }
 
 /** A dot with a ring, or two rings for a capital. Drawn at twice its size. */

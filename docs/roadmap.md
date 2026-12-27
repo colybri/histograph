@@ -107,4 +107,4 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 | Licencia de los datos propios | Antes de abrir la API pública | CC BY 4.0, la misma que la fuente principal |
 | Idiomas de la web | Fase 1 | Español primero, con textos y nombres preparados para más idiomas |
 | Quién revisa las aportaciones externas | Fase 2 | Los administradores |
-| Representación de fronteras actuales en disputa | Fase 1 | Mostrar la disputa y sus fuentes, sin elegir una versión |
+| Representación de fronteras actuales en disputa | Fase 1 | Hecho: el mapa muestra la disputa y sus fuentes, sin elegir una versión |

@@ -127,6 +127,22 @@ test('opens a city from the map', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Madrid' })).toBeVisible();
 });
 
+test('says who holds and who claims a disputed land', async ({ page }) => {
+  await open(page, '/?year=2000#6/23.5/-14.5');
+  await drawn(page);
+  await page.getByRole('region', { name: 'Mapa de estados e imperios' }).click();
+  await expect(page.getByRole('heading', { name: 'Sahara Occidental' })).toBeVisible();
+  await expect(page.getByText('Zona en disputa, desde 1976')).toBeVisible();
+  await expect(page.getByText('República Árabe Saharaui Democrática')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Marruecos' }).click();
+  await expect(page.getByRole('heading', { name: 'Marruecos' })).toBeVisible();
+
+  await states(page).click();
+  await page.getByRole('button', { name: 'Triángulo de Halaib' }).click();
+  await expect(page.getByRole('heading', { name: 'Triángulo de Halaib' })).toBeVisible();
+});
+
 test('keeps working when the API does not answer', async ({ page }) => {
   await page.route('**/graphql/**', (route) => route.abort());
   await open(page, '/?year=117');

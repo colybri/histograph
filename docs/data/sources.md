@@ -85,6 +85,18 @@ Las fechas prehistóricas de Pleiades no se usan: que hubiera gente en el Paleol
 
 **Falta la población histórica.** Hasta entonces, el mapa enseña antes las capitales y las ciudades más conocidas hoy, que no siempre eran las mayores de su época.
 
+## Zonas en disputa
+
+[`data/disputes.json`](../../data/disputes.json) reúne 47 zonas. La forma es la de [Natural Earth](https://www.naturalearthdata.com/), que solo describe el presente y no da fechas. Los años y las partes salen del artículo de Wikipedia que enlaza cada una, de donde se toman los hechos y no el texto.
+
+- **Cuáles están:** las que Natural Earth dibuja con más de 3 km², salvo las que siguen. No es una selección propia.
+- **Cuáles faltan:** las que Natural Earth dibuja sin ser una reclamación entre estados (zonas desmilitarizadas, bases arrendadas) y las que no tienen todavía una fecha con fuente: Spratly, el rincón de Artigas, Junagadh, Bir Tawil, Sabah, los valles centrales entre India y China, Europa, Shebaa, Navaza, Juan de Nova, Wake, Tirán y Sanafir, Guantánamo, Šarengrad y los pasos de Om Parvat. Tampoco está Israel, que Natural Earth marca sin decir quién lo reclama.
+- **El primer año** es el primero que documenta la fuente para la disputa entre esas partes, no siempre el origen del conflicto.
+- **La forma no cambia con los años.** El Alto Karabaj tiene la de después de 2020, y Donetsk y Lugansk, la de antes de 2022. Zaporiyia y Jersón, que Rusia ocupa en parte desde ese año, no están en esta versión de Natural Earth.
+- **Las disputas históricas** ya cerradas, como Alsacia, no están.
+
+**Para corregir o añadir una**, se cambia el fichero con su enlace y se repite `make seed`.
+
 ## Reglas para incorporar una fuente
 
 1. Se registra con su versión, fecha de descarga, licencia y texto de atribución.
