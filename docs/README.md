@@ -12,5 +12,6 @@ Se escribe en español y vive junto al código: un cambio que altera el comporta
 | [Proceso de calidad](quality/process.md) | Qué debe cumplir un cambio y cómo se comprueba |
 | [Reglas para los commits](quality/commits.md) | Formato, tipos permitidos y plantilla. Los mensajes van en inglés |
 | [Decisiones (ADR)](adr/README.md) | Por qué se eligió cada tecnología |
+| [Prueba de memoria](trials/server-memory.md) | Cuánta memoria necesita el servidor, medida |
 | [Modelo de costes](costs/README.md) | Excel configurable con la estimación |
 | [Entorno local](development/local-environment.md) | Levantar el proyecto con Docker y `make` |

@@ -63,7 +63,7 @@ Neo4j is drawn as a copy derived from PostgreSQL, which can be rebuilt and so ne
 
 ## What each component needs
 
-Estimates from the architecture. Memory must be measured before ordering the server: 4 GB is the budget without Neo4j, and 8 GB with it.
+Estimates from the architecture. [Measured memory](../trials/server-memory.md) stays under 1 GB for the API, the worker and the database together, so 4 GB is enough without Neo4j. With it, 8 GB.
 
 | Component | Needs | Size |
 | --- | --- | --- |
@@ -71,8 +71,8 @@ Estimates from the architecture. Memory must be measured before ordering the ser
 | Historical tiles | S3-compatible storage with range requests | About 24 MB with Cliopatria data |
 | Relief | S3-compatible storage with range requests | 3 to 4 GB up to zoom 8 |
 | Media | S3-compatible storage | 1 GB at first, 20 to 100 GB later |
-| API | One container | Memory not measured |
-| Worker | One container, used in bursts | Memory not measured |
+| API | One container | About 200 MB of RAM |
+| Worker | One container, used in bursts | About 250 MB of RAM |
 | Database | PostgreSQL 18 with PostGIS 3.7, amd64 image | Under 2 GB at first, up to 10 GB |
 | Genealogy graph | Neo4j Community, proposed for phase 5 | At least 2 GB of RAM, 2 vCPU and 10 GB of disk |
 
