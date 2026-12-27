@@ -109,6 +109,7 @@ Las publicaciones seguidas se agrupan en un solo trabajo. La ficha de la entidad
 - GraphQL en `/graphql`, con el esquema publicado en el repositorio.
 - Geometrías en GeoJSON y paginación por cursor.
 - La web y el panel usan consultas fijadas de antemano, que la CDN puede guardar. Se piden por `GET` en `/graphql/queries/<hash>`.
+- El mapa funciona sin la API: las teselas ya traen el nombre, las fechas y la superficie. De la API salen la búsqueda y el resto de la ficha.
 - Terceros: lectura sin clave, con límite de profundidad, coste y frecuencia por consulta.
 - Escritura con clave, que tiene permisos concretos y caducidad.
 - Las altas admiten una clave de idempotencia, para que reintentar no duplique datos.
