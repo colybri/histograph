@@ -17,7 +17,8 @@ export default defineConfig({
     toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
   },
   snapshotPathTemplate: '{testDir}/map/screenshots/{arg}-{projectName}{ext}',
-  reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // The list says how long each test takes.
+  reporter: ci ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: process.env.WEB_URL ?? 'http://localhost:4321', trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: devices['Desktop Chrome'] },
