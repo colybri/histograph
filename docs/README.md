@@ -12,6 +12,7 @@ Se escribe en español y vive junto al código: un cambio que altera el comporta
 | [Proceso de calidad](quality/process.md) | Qué debe cumplir un cambio y cómo se comprueba |
 | [Reglas para los commits](quality/commits.md) | Formato, tipos permitidos y plantilla. Los mensajes van en inglés |
 | [Decisiones (ADR)](adr/README.md) | Por qué se eligió cada tecnología |
+| [Prueba de la línea temporal](trials/timeline.md) | Fluidez al cambiar de año y tiempo del primer mapa |
 | [Prueba de memoria](trials/server-memory.md) | Cuánta memoria necesita el servidor, medida |
 | [Prueba del relieve](trials/relief.md) | Tamaño del relieve y licencias de sus fuentes |
 | [Prueba de la API en la CDN](trials/api-cache.md) | Consultas que guarda la CDN y límites de coste |
