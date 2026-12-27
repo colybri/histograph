@@ -115,6 +115,16 @@ Las publicaciones seguidas se agrupan en un solo trabajo. La ficha de la entidad
 - Las altas admiten una clave de idempotencia, para que reintentar no duplique datos.
 - Las cargas grandes de GeoJSON o CSV van por HTTP normal, como lotes asíncronos con informe de errores por fila.
 
+### Roles
+
+| Rol | Puede |
+| --- | --- |
+| Lector | Ver el panel |
+| Editor | Lo anterior y, cuando exista la edición, preparar cambios |
+| Administrador | Lo anterior, gestionar a las personas y, cuando exista la revisión, publicar |
+
+Un cambio de rol se aplica al momento. A quien se le cierra el acceso pierde sus sesiones, pero su nombre se conserva, porque el historial lo citará. Siempre queda al menos un administrador.
+
 ## Presupuestos de rendimiento
 
 Son objetivos que la fase 0 debe confirmar en un móvil de gama media con conexión 4G.
@@ -132,6 +142,9 @@ Son objetivos que la fase 0 debe confirmar en un móvil de gama media con conexi
 ## Seguridad
 
 - Sesiones en cookie para el panel y claves con hash para la API. Nunca se guarda una clave en claro.
+- La API solo atiende una sesión si la petición sale de una página del panel. Las consultas guardadas en la CDN nunca llevan sesión.
+- Nadie puede registrarse. Un administrador añade a cada persona y le envía un enlace de un solo uso, que caduca a los tres días, para que elija su contraseña.
+- Diez intentos de entrar por minuto desde cada dirección.
 - Permisos comprobados en la API, no solo en la interfaz.
 - Toda escritura queda en el historial con autor, fecha y valor anterior.
 - Límites de profundidad y coste en GraphQL, para que una consulta no agote el servidor.

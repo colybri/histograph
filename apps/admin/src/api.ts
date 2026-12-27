@@ -1,12 +1,43 @@
-/** Clients generated from the published schema replace this with the first real query. */
-export async function fetchVersion(signal: AbortSignal): Promise<string> {
-  const response = await fetch('/graphql', {
+import type { Operation } from '@histograph/contracts/panel';
+
+/** A refusal of the API, with the code that says why. */
+export class ApiError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+async function post(path: string, body: object, signal?: AbortSignal) {
+  const response = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ query: '{ version }' }),
-    signal,
+    body: JSON.stringify(body),
+    signal: signal ?? null,
   });
-  if (!response.ok) throw new Error(`The API answered ${response.status}`);
-  const { data } = (await response.json()) as { data: { version: string } };
-  return data.version;
+  const answer = await response.json().catch(() => ({}));
+  if (response.status === 429) throw new ApiError('TOO_MANY_REQUESTS', 'Too many requests');
+  return { ok: response.ok, answer };
+}
+
+export async function ask<Result, Variables>(
+  operation: Operation<Result, Variables>,
+  variables: Variables,
+  signal?: AbortSignal,
+): Promise<Result> {
+  const { ok, answer } = await post('/graphql', { query: operation, variables }, signal);
+  const [error] = answer.errors ?? [];
+  if (error) throw new ApiError(error.extensions?.code ?? 'UNKNOWN', error.message);
+  if (!ok || !answer.data) throw new ApiError('UNKNOWN', 'The API did not answer');
+  return answer.data;
+}
+
+/** Signing in and out, and passwords, which are not part of GraphQL. */
+export async function authenticate(
+  action: 'sign-in/email' | 'sign-out' | 'reset-password' | 'change-password',
+  body: object = {},
+): Promise<void> {
+  const { ok, answer } = await post(`/auth/${action}`, body);
+  if (!ok) throw new ApiError(answer.code ?? 'UNKNOWN', answer.message ?? 'The API did not answer');
 }

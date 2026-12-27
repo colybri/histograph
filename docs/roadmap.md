@@ -48,7 +48,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 ## Fase 2. Administración y API pública
 
-- Panel con acceso por roles: lector, editor y administrador.
+- Panel con acceso por [roles](architecture/README.md#roles): lector, editor y administrador. **Hecho.**
 - Edición de territorios sobre el mapa, con sus fechas y su fuente obligatoria.
 - Relaciones entre entidades, con catálogo de tipos ampliable.
 - Borrador, revisión y publicación, con historial y vuelta atrás.

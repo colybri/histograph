@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/queries.ts",
+    "./panel": "./src/panel.ts",
     "./persisted-queries.json": "./persisted-queries.json",
     "./schema.graphql": "./schema.graphql"
   },

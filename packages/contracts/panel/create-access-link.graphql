@@ -1,0 +1,9 @@
+mutation CreateAccessLink($memberId: ID!) {
+  createAccessLink(memberId: $memberId) {
+    url
+    expiresAt
+    member {
+      name
+    }
+  }
+}

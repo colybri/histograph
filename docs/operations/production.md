@@ -50,6 +50,7 @@ En [Settings > Environments](https://github.com/colybri/histograph/settings/envi
 | --- | --- |
 | `SSH_KEY` | El contenido de `histograph-deploy` |
 | `POSTGRES_PASSWORD` | Una contraseña nueva, con `openssl rand -hex 32`. No se cambia después del primer despliegue |
+| `AUTH_SECRET` | Otra clave nueva, con `openssl rand -hex 32`. Firma las sesiones del panel: al cambiarla se cierran todas |
 | `TUNNEL_TOKEN` | El token del túnel |
 | `R2_ACCESS_KEY` y `R2_SECRET_KEY` | Las dos claves del token de R2 |
 | `CLOUDFLARE_API_TOKEN` | El token de la cuenta |
@@ -64,6 +65,14 @@ En [Settings > Secrets and variables > Actions > Variables](https://github.com/c
 | `DOMAIN` | El dominio, sin `https://` |
 
 El siguiente cambio que se fusione se publica solo.
+
+## Primer administrador
+
+Después del primer despliegue, esta orden en el servidor muestra el enlace para elegir la contraseña del panel. También sirve si nadie puede entrar:
+
+```bash
+sudo sh -c 'cd /opt/histograph && VERSION=$(cat current) docker compose exec api node apps/api/src/add-admin.ts tu@correo TuNombre'
+```
 
 ## Si algo falla
 

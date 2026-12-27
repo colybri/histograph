@@ -1,0 +1,6 @@
+mutation SetMemberRole($memberId: ID!, $role: MemberRole!) {
+  setMemberRole(memberId: $memberId, role: $role) {
+    id
+    role
+  }
+}

@@ -1,0 +1,9 @@
+mutation AddMember($name: String!, $email: String!, $role: MemberRole!) {
+  addMember(name: $name, email: $email, role: $role) {
+    url
+    expiresAt
+    member {
+      name
+    }
+  }
+}

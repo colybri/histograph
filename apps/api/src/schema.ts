@@ -12,6 +12,15 @@ import {
   type Territory,
 } from './entities.ts';
 
+import {
+  addMember,
+  changeMember,
+  findMember,
+  listMembers,
+  type Member,
+  requireRole,
+} from './members.ts';
+
 const builder = createBuilder();
 
 const YEAR =
@@ -236,8 +245,53 @@ EntityType.implement({
   }),
 });
 
+const MemberRole = builder.enumType('MemberRole', {
+  description: 'Each one can do what the ones before it can.',
+  values: {
+    READER: { value: 'reader', description: 'Sees the panel.' },
+    EDITOR: { value: 'editor', description: 'Prepares changes.' },
+    ADMIN: { value: 'admin', description: 'Publishes them, and manages the members.' },
+  },
+} as const);
+
+const MemberType = builder.objectRef<Member>('Member').implement({
+  description: 'Someone who can use the panel.',
+  fields: (t) => ({
+    id: t.exposeID('id'),
+    name: t.exposeString('name'),
+    email: t.exposeString('email'),
+    role: t.field({ type: MemberRole, resolve: ({ role }) => role }),
+    active: t.exposeBoolean('active', { description: 'Whether they can sign in.' }),
+  }),
+});
+
+const AccessLink = builder
+  .objectRef<{ member: Member; url: string; expiresAt: Date }>('AccessLink')
+  .implement({
+    description: 'Where a member chooses a password. It works once.',
+    fields: (t) => ({
+      member: t.field({ type: MemberType, resolve: ({ member }) => member }),
+      url: t.exposeString('url'),
+      expiresAt: t.string({ resolve: ({ expiresAt }) => expiresAt.toISOString() }),
+    }),
+  });
+
 builder.queryType({
   fields: (t) => ({
+    viewer: t.field({
+      type: MemberType,
+      nullable: true,
+      description: 'Who is asking. Nothing for the public.',
+      resolve: (_root, _args, { viewer }) => viewer && { ...viewer, active: true },
+    }),
+    members: t.field({
+      type: [MemberType],
+      description: 'Only for administrators.',
+      resolve: (_root, _args, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return listMembers(database);
+      },
+    }),
     version: t.string({
       description: 'Commit that this API was built from, or "development".',
       resolve: (_root, _args, context) => context.version,
@@ -261,6 +315,61 @@ builder.queryType({
           throw new GraphQLError('"text" is too long', { extensions: { code: BAD_INPUT } });
         }
         return searchEntities(database, text, page(first ?? 10, 50));
+      },
+    }),
+  }),
+});
+
+builder.mutationType({
+  description: 'All of these are only for administrators.',
+  fields: (t) => ({
+    addMember: t.field({
+      type: AccessLink,
+      args: {
+        name: t.arg.string({ required: true }),
+        email: t.arg.string({ required: true }),
+        role: t.arg({ type: MemberRole, required: true }),
+      },
+      resolve: async (_root, args, { viewer, database, auth }) => {
+        requireRole(viewer, 'admin');
+        const member = await addMember(database, args);
+        return { member, ...(await auth.createLink(member.id)) };
+      },
+    }),
+    createAccessLink: t.field({
+      type: AccessLink,
+      description: 'For whoever forgets their password. It cancels the earlier links.',
+      args: { memberId: t.arg.id({ required: true }) },
+      resolve: async (_root, { memberId }, { viewer, database, auth }) => {
+        requireRole(viewer, 'admin');
+        const member = await findMember(database, memberId);
+        if (!member.active) {
+          throw new GraphQLError('The member is not active', { extensions: { code: BAD_INPUT } });
+        }
+        return { member, ...(await auth.createLink(member.id)) };
+      },
+    }),
+    setMemberRole: t.field({
+      type: MemberType,
+      args: {
+        memberId: t.arg.id({ required: true }),
+        role: t.arg({ type: MemberRole, required: true }),
+      },
+      resolve: (_root, { memberId, role }, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return changeMember(database, memberId, { role });
+      },
+    }),
+    setMemberActive: t.field({
+      type: MemberType,
+      description: 'Opens or closes their access. Closing it ends their sessions.',
+      args: {
+        memberId: t.arg.id({ required: true }),
+        active: t.arg.boolean({ required: true }),
+      },
+      resolve: (_root, { memberId, active }, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return changeMember(database, memberId, { active });
       },
     }),
   }),

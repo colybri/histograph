@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { testAuth } from './panel.ts';
 
 let container: Awaited<ReturnType<typeof startPostgis>>;
 let database: Database;
@@ -124,7 +125,7 @@ beforeAll(async () => {
     ])
     .execute();
 
-  app = await buildApp({ database, version: 'test', persistedQueries });
+  app = await buildApp({ database, auth: testAuth(database), version: 'test', persistedQueries });
 });
 
 afterAll(async () => {

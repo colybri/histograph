@@ -12,7 +12,7 @@ x-backend: &backend
   <<: *service
   image: ${REGISTRY:?}/histograph-backend:${VERSION:?}
   init: true
-  environment:
+  environment: &database
     DATABASE_URL: postgres://histograph:${POSTGRES_PASSWORD:?}@db:5432/histograph
 
 services:
@@ -44,6 +44,10 @@ services:
   api:
     <<: *backend
     mem_limit: 768m
+    environment:
+      <<: *database
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      PANEL_URL: ${PANEL_URL:?}
     depends_on:
       db: { condition: service_healthy }
     healthcheck:

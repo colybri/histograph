@@ -193,7 +193,7 @@ test('draws the relief, and works without it', async ({ page }) => {
   expect(shaded.length).toBeGreaterThan(flat.length * 1.2);
 });
 
-// If a change is intended: pnpm test:map --update-snapshots
+// If a change is intended: pnpm test:local --update-snapshots
 for (const [name, address] of [
   ['rome-117', '/?year=117#3.5/41/18'],
   ['europe-1500', '/?year=1500#4.5/48/10'],

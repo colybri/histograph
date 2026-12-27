@@ -3,6 +3,7 @@ import { createDatabase, type Database } from '@histograph/db';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { testAuth } from './panel.ts';
 
 let app: FastifyInstance;
 let database: Database;
@@ -10,7 +11,7 @@ let database: Database;
 beforeAll(async () => {
   // Nothing listens here, which is what these tests need.
   database = createDatabase('postgres://nobody@127.0.0.1:1/none');
-  app = await buildApp({ database, version: 'abc123', persistedQueries });
+  app = await buildApp({ database, auth: testAuth(database), version: 'abc123', persistedQueries });
 });
 
 afterAll(async () => {

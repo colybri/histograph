@@ -3,12 +3,12 @@ import worker from '../edge/worker.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('passes the request on to the API unchanged', async () => {
+it.each(['graphql', 'auth/sign-out'])('passes /%s on to the API unchanged', async (path) => {
   const upstream = vi.fn(async (_request: Request) => new Response('answer', { status: 202 }));
   vi.stubGlobal('fetch', upstream);
 
   const response = await worker.fetch(
-    new Request('https://admin.example.org/graphql?a=1', {
+    new Request(`https://admin.example.org/${path}?a=1`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie: 'session=1' },
       body: '{"query":"{ version }"}',
@@ -18,7 +18,7 @@ it('passes the request on to the API unchanged', async () => {
 
   expect(response.status).toBe(202);
   const sent = upstream.mock.calls[0]?.[0] as Request;
-  expect(sent.url).toBe('https://api.example.org/graphql?a=1');
+  expect(sent.url).toBe(`https://api.example.org/${path}?a=1`);
   expect(sent.method).toBe('POST');
   expect(sent.headers.get('cookie')).toBe('session=1');
   expect(await sent.text()).toBe('{"query":"{ version }"}');

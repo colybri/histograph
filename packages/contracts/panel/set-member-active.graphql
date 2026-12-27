@@ -1,0 +1,6 @@
+mutation SetMemberActive($memberId: ID!, $active: Boolean!) {
+  setMemberActive(memberId: $memberId, active: $active) {
+    id
+    active
+  }
+}

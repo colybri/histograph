@@ -9,6 +9,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@fontsource/alegreya-sans": "6.0.0",
+    "@histograph/contracts": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

@@ -151,6 +151,10 @@ Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus 
 - Nadie escribe en Neo4j salvo el worker.
 - Un trabajo periódico compara ambas bases y avisa si difieren. Ante la duda, el grafo se regenera entero.
 
+## Personas del panel
+
+`member` guarda quién puede usar el panel, con su rol. `member_session`, `member_credential` y `member_link` son de Better Auth: las sesiones abiertas, las contraseñas con hash y los enlaces para elegirlas, también con hash.
+
 ## Procedencia
 
 - Ningún territorio ni relación se publica sin al menos una cita.
