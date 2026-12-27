@@ -206,6 +206,7 @@
   "stepNote": "Comentario (opcional)",
   "reviewNote": "Comentario (obligatorio para rechazar)",
   "saveFirst": "Guarda el borrador antes de enviarlo.",
+  "laterChanges": "Cambios posteriores sobre lo mismo: {count}. Si quitas este del mapa, los demás se quedan como están.",
   "updating": "El mapa público se está actualizando.",
   "steps": {
     "SUBMIT": "Enviar a revisión",

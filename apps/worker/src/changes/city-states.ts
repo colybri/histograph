@@ -1,149 +1,193 @@
 import type { Schema } from '@histograph/db';
 import { type RawBuilder, sql, type Transaction } from 'kysely';
-import { MAX_DISTANCE_METRES } from '../import/cities.ts';
-import { cutRelations } from './replace.ts';
+import { stackRelations } from './layers.ts';
 
-// When a border moves, only the cities that enter it or leave it change of state, and only if
-// their state came from the borders: what a person has corrected stays.
+/** The coasts of the main source are smoothed, and leave out many ports by more than its borders. */
+const MAX_DISTANCE_METRES = 20_000;
 
-const derived = sql`attributes ? 'derived'`;
-const near = (geom: RawBuilder<unknown>, point: RawBuilder<unknown>) => sql`(
-  ${geom} && ST_Expand(${point}, ${MAX_DISTANCE_METRES} / 111000.0 / greatest(cos(radians(ST_Y(${point}))), 0.1))
-  AND ST_DWithin(${geom}::geography, ${point}::geography, ${MAX_DISTANCE_METRES})
-)`;
-/** The years in which someone said that the city was not in that state. */
-const denied = (city: RawBuilder<unknown>, state: RawBuilder<unknown>) => sql`coalesce((
-  SELECT range_agg(r.valid) FROM change_relation r JOIN change c ON c.id = r.change_id
-  WHERE c.applied_at IS NOT NULL AND c.status = 'published' AND NOT holds AND type = 'located_in'
-    AND entity_id = ${city} AND object_id = ${state}
-), '{}')`;
+/** A box in degrees that holds the circle, to use the index. */
+const around = (point: RawBuilder<unknown>) =>
+  sql`ST_Expand(${point}, ${MAX_DISTANCE_METRES} / 111000.0 / greatest(cos(radians(ST_Y(${point}))), 0.1))`;
 
-/** The cities of the state that its new borders leave out. Another state can have them. */
-export async function loseCities(
+/**
+ * The cities whose state can depend on the borders that a change gives to a state, in its years.
+ * It has to be asked while the change is on the map: after applying it, and before undoing it.
+ */
+export async function findAffected(
   tx: Transaction<Schema>,
-  change: string,
   state: string,
-  territory: string,
+  years: string,
 ): Promise<void> {
-  const lost = await sql<{ city: string; years: string }>`
-    SELECT city.entity_id AS city, range_agg(r.valid * t.valid)::text AS years
-    FROM territory_version t
-    JOIN entity_relation r ON r.object_id = ${state} AND r.type = 'located_in' AND r.valid && t.valid
-      AND ${derived}
-    JOIN city ON city.entity_id = r.subject_id
-    WHERE t.id = ${territory} AND NOT ${near(sql`t.geom`, sql`city.location`)}
-    GROUP BY 1 ORDER BY 1
+  await sql`
+    CREATE TEMP TABLE affected ON COMMIT DROP AS
+    SELECT DISTINCT city.entity_id AS city_id, location,
+      datemultirange(city.valid * ${years}::daterange) AS years
+    FROM territory_version t JOIN city ON t.geom && ${around(sql`location`)}
+    WHERE t.entity_id = ${state} AND t.hypothesis = 'main' AND t.valid && ${years}::daterange
+      AND city.valid && ${years}::daterange
   `.execute(tx);
-  for (const { city, years } of lost.rows) {
-    await cutRelations(
-      tx,
-      change,
-      sql`SELECT id, datemultirange(valid) * ${years}::datemultirange AS years FROM entity_relation
-        WHERE subject_id = ${city} AND object_id = ${state} AND type = 'located_in' AND ${derived}
-          AND valid && ${years}::datemultirange`,
-    );
-    await fillState(tx, change, city, sql`${years}::datemultirange`);
-  }
 }
 
-/** The cities that its new borders surround, or almost, and the ones from before did not. */
-export async function gainCities(
-  tx: Transaction<Schema>,
-  change: string,
-  state: string,
-  territory: string,
-): Promise<void> {
-  const gained = await sql<{ city: string; years: string }>`
-    WITH candidate AS (
-      SELECT city.entity_id AS city, location, ST_Intersects(t.geom, location) AS inside,
-        datemultirange(t.valid * city.valid) - ${denied(sql`city.entity_id`, sql`${state}`)} AS years
-      FROM territory_version t JOIN city ON city.valid && t.valid
-      WHERE t.id = ${territory} AND ${near(sql`t.geom`, sql`location`)}
-    ), free AS (
-      SELECT city, years - coalesce((
-        SELECT range_agg(valid) FROM entity_relation
-        WHERE subject_id = city AND type = 'located_in'
-          -- One that is only near does not take the city from another state.
-          AND (NOT inside OR object_id = ${state} OR NOT ${derived})
-      ), '{}') - coalesce((
-        SELECT range_agg(valid) FROM old_border o
-        WHERE CASE WHEN inside THEN ST_Intersects(o.geom, location)
-          ELSE ${near(sql`o.geom`, sql`location`)} END
-      ), '{}') AS years
-      FROM candidate
-    )
-    SELECT city, years::text FROM free WHERE NOT isempty(years) ORDER BY city
+/** One city, or all of them, with all their years. */
+export async function affect(tx: Transaction<Schema>, city?: string): Promise<void> {
+  await sql`
+    CREATE TEMP TABLE affected ON COMMIT DROP AS
+    SELECT entity_id AS city_id, location, datemultirange(valid) AS years FROM city
+    WHERE ${city ?? null}::uuid IS NULL OR entity_id = ${city ?? null}
   `.execute(tx);
-  for (const { city, years } of gained.rows) {
-    await cutRelations(
-      tx,
-      change,
-      sql`SELECT id, datemultirange(valid) * ${years}::datemultirange AS years FROM entity_relation
-        WHERE subject_id = ${city} AND type = 'located_in' AND valid && ${years}::datemultirange`,
-    );
-    await locate(
-      tx,
-      change,
-      sql`SELECT ${city}::uuid AS city_id, ${state}::uuid AS state_id, ${years}::datemultirange AS years`,
-    );
-  }
 }
 
 /**
- * Finds the state of a city in the years in which it has none: the smallest one around it, which
- * is the member and not its empire, or else the nearest one.
+ * Works out from the borders the state of the affected cities in their years, and forgets which
+ * ones they were. A city belongs to the states whose borders surround it. If a change has just put
+ * it inside one, only to that one. If there is none, to the nearest one that is not too far.
+ *
+ * It depends only on the borders and not on how they came to be, so undoing a change leaves the
+ * cities as they were.
  */
-export async function fillState(
-  tx: Transaction<Schema>,
-  change: string,
-  city: string,
-  years: RawBuilder<unknown>,
-): Promise<void> {
-  await locate(
-    tx,
-    change,
-    sql`
-      WITH gap AS (
-        SELECT entity_id AS city_id, location, ${years} * datemultirange(valid) - coalesce((
-          SELECT range_agg(valid) FROM entity_relation
-          WHERE subject_id = entity_id AND type = 'located_in'
-        ), '{}') AS years
-        FROM city WHERE entity_id = ${city}
-      ), candidate AS (
-        SELECT city_id, t.entity_id AS state_id,
-          gap.years * datemultirange(t.valid) - ${denied(sql`city_id`, sql`t.entity_id`)} AS years,
-          CASE WHEN ST_Intersects(t.geom, location) THEN 0
-            ELSE ST_Distance(t.geom::geography, location::geography) END AS distance,
-          area_km2, t.id
-        FROM gap JOIN map_territory t ON t.valid && gap.years AND NOT composed
-          AND ${near(sql`t.geom`, sql`location`)}
-      )
-      SELECT city_id, state_id, years - coalesce(range_agg(years) OVER (
-        ORDER BY distance, area_km2, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+export async function locateCities(tx: Transaction<Schema>): Promise<void> {
+  // Whole empires have too many vertices to look for one point in them.
+  await sql`
+    CREATE TEMP TABLE piece ON COMMIT DROP AS
+    SELECT t.id, entity_id, valid, shown, ST_Subdivide(geom, 128) AS geom
+    FROM territory_version t JOIN entity e ON e.id = entity_id
+    WHERE hypothesis = 'main' AND t.status = 'published' AND e.status = 'published'
+      AND e.kind <> 'group' AND NOT composed
+      AND valid && (SELECT range_agg(y) FROM affected, LATERAL unnest(years) AS y)
+      AND EXISTS (SELECT FROM affected WHERE geom && ${around(sql`location`)})
+  `.execute(tx);
+  await sql`CREATE INDEX ON piece USING gist (geom)`.execute(tx);
+  await sql`CREATE INDEX ON affected (city_id)`.execute(tx);
+  // Without it the database looks at every piece for every city.
+  await sql`ANALYZE piece, affected`.execute(tx);
+
+  await sql`
+    CREATE TEMP TABLE surrounded ON COMMIT DROP AS
+    SELECT DISTINCT city_id, p.id, p.entity_id AS state_id, p.shown * years AS years
+    FROM affected JOIN piece p ON ST_Intersects(p.geom, location) AND p.valid && years
+  `.execute(tx);
+  await sql`ANALYZE surrounded`.execute(tx);
+  await takeGained(tx);
+  await sql`
+    CREATE TEMP TABLE located ON COMMIT DROP AS
+    SELECT city_id, state_id, years FROM surrounded WHERE NOT isempty(years)
+  `.execute(tx);
+  await sql`CREATE INDEX ON located (city_id)`.execute(tx);
+  await sql`
+    CREATE TEMP TABLE alone ON COMMIT DROP AS
+    SELECT * FROM (
+      SELECT city_id, location, years - coalesce((
+        SELECT range_agg(period) FROM located l, LATERAL unnest(l.years) AS period
+        WHERE l.city_id = affected.city_id
       ), '{}') AS years
-      FROM candidate
-    `,
-  );
+      FROM affected
+    ) AS rest WHERE NOT isempty(years)
+  `.execute(tx);
+  await sql`ANALYZE alone`.execute(tx);
+  await sql`
+    WITH near AS (
+      SELECT city_id, p.entity_id AS state_id, alone.years * p.shown AS years,
+        min(ST_Distance(p.geom::geography, location::geography)) AS distance
+      FROM alone JOIN piece p ON p.shown && alone.years AND p.geom && ${around(sql`location`)}
+      GROUP BY 1, 2, 3
+    )
+    INSERT INTO located
+    SELECT city_id, state_id, years - coalesce(range_agg(years) OVER (
+      PARTITION BY city_id ORDER BY distance GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+    ), '{}')
+    FROM near WHERE distance <= ${MAX_DISTANCE_METRES}
+  `.execute(tx);
+  await save(tx);
+  await stackRelations(tx, sql`r.subject_id IN (SELECT city_id FROM affected)`);
+  await sql`DROP TABLE affected, piece, surrounded, located, alone`.execute(tx);
 }
 
-/** Saves the state of the cities, citing where its borders come from. */
-async function locate(
-  tx: Transaction<Schema>,
-  change: string,
-  located: RawBuilder<unknown>,
-): Promise<void> {
+/**
+ * When the borders of a change surround a city that the state did not have before, it leaves the
+ * others that surround it, although nobody has corrected their borders yet. With several, the last
+ * change wins. A state that someone has denied to the city takes it from nobody.
+ */
+async function takeGained(tx: Transaction<Schema>): Promise<void> {
   await sql`
-    WITH located AS (${located}), relation AS (
+    WITH contested AS (
+      SELECT city_id FROM surrounded JOIN territory_version USING (id) WHERE layer > 0
+      GROUP BY city_id
+    ), version AS (
+      SELECT s.city_id, t.entity_id, t.valid,
+        -- The cities of an empire belong to its members, so what it had whole comes last.
+        CASE WHEN composed THEN -1 ELSE t.layer END AS layer,
+        EXISTS (SELECT FROM surrounded WHERE city_id = s.city_id AND id = t.id)
+          OR (composed AND ST_Intersects(t.geom, a.location)) AS inside
+      FROM (SELECT DISTINCT city_id, state_id FROM surrounded JOIN contested USING (city_id)) AS s
+      JOIN affected a USING (city_id)
+      JOIN territory_version t ON t.entity_id = s.state_id
+        AND t.hypothesis = 'main' AND t.status = 'published'
+    ), denied AS (
+      SELECT subject_id AS city_id, object_id AS entity_id, valid FROM entity_relation
+      WHERE type = 'located_in' AND NOT holds AND subject_id IN (SELECT city_id FROM contested)
+    ), bound AS (
+      SELECT city_id, unnest(ARRAY[lower(valid), upper(valid)]) AS day FROM version
+      UNION SELECT city_id, unnest(ARRAY[lower(valid), upper(valid)]) FROM denied
+    ), slice AS (
+      SELECT city_id, daterange(day, lead(day) OVER (PARTITION BY city_id ORDER BY day)) AS period
+      FROM bound
+    ), held AS (
+      -- Since which layer the state has had the city without a break.
+      SELECT city_id, period, entity_id,
+        min(layer) FILTER (WHERE inside AND layer > coalesce(left_out, -2)) AS since
+      FROM (
+        SELECT v.*, period, max(layer) FILTER (WHERE NOT inside)
+          OVER (PARTITION BY v.city_id, period, entity_id) AS left_out
+        FROM version v JOIN slice ON slice.city_id = v.city_id AND v.valid @> period
+        WHERE NOT upper_inf(period)
+      ) AS layered
+      WHERE NOT EXISTS (
+        SELECT FROM denied d WHERE d.city_id = layered.city_id
+          AND d.entity_id = layered.entity_id AND d.valid @> period
+      )
+      GROUP BY city_id, period, entity_id, left_out
+    ), lost AS (
+      SELECT city_id, entity_id AS state_id, range_agg(period) AS years
+      FROM (
+        SELECT *, max(since) OVER (PARTITION BY city_id, period) AS last FROM held
+      ) AS compared
+      WHERE since < last GROUP BY city_id, entity_id
+    )
+    UPDATE surrounded s SET years = s.years - lost.years
+    FROM lost WHERE s.city_id = lost.city_id AND s.state_id = lost.state_id
+  `.execute(tx);
+}
+
+/** The states of the affected cities, citing where their borders come from. */
+async function save(tx: Transaction<Schema>): Promise<void> {
+  await sql`
+    INSERT INTO located
+    SELECT city_id, object_id, datemultirange(valid) - years
+    FROM entity_relation JOIN affected ON subject_id = city_id
+    WHERE type = 'located_in' AND attributes ? 'derived'
+      -- What it had out of its life, when its dates have changed.
+      AND years <> (SELECT datemultirange(valid) FROM city WHERE entity_id = city_id)
+  `.execute(tx);
+  await sql`
+    DELETE FROM entity_relation USING affected
+    WHERE subject_id = city_id AND type = 'located_in' AND attributes ? 'derived'
+  `.execute(tx);
+  await sql`
+    WITH relation AS (
       SELECT gen_random_uuid() AS id, city_id, state_id, unnest(range_agg(period)) AS valid
-      FROM located, LATERAL unnest(years) AS period GROUP BY city_id, state_id
+      FROM located, LATERAL unnest(years) AS period
+      GROUP BY city_id, state_id
     ), saved AS (
-      INSERT INTO entity_relation (id, subject_id, object_id, type, valid, attributes, change_id)
-      SELECT id, city_id, state_id, 'located_in', valid, '{"derived": true}', ${change} FROM relation
+      INSERT INTO entity_relation (id, subject_id, object_id, type, valid, shown, attributes)
+      SELECT id, city_id, state_id, 'located_in', valid, '{}', '{"derived": true}' FROM relation
+      RETURNING id
     )
     INSERT INTO citation (source_id, entity_relation_id, locator)
     SELECT DISTINCT c.source_id, r.id, 'Borders of ' || e.slug
-    FROM relation r JOIN entity e ON e.id = r.state_id
-    JOIN territory_version t ON t.entity_id = r.state_id AND t.valid && r.valid AND t.hypothesis = 'main'
+    FROM saved JOIN relation r USING (id)
+    JOIN entity e ON e.id = r.state_id
+    JOIN territory_version t ON t.entity_id = r.state_id AND t.shown && r.valid
+      AND t.hypothesis = 'main'
     JOIN citation c ON c.territory_version_id = t.id
   `.execute(tx);
 }

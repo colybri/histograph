@@ -21,13 +21,27 @@ export async function withMapLock<T>(database: Database, action: () => Promise<T
   });
 }
 
+/** Fills the database, only the first time. If it fails halfway, the next attempt starts again. */
+export async function importOnce(
+  database: Database,
+  importSources: () => Promise<void>,
+): Promise<boolean> {
+  const { rows } = await sql<{ done: boolean }>`
+    SELECT imported_at IS NOT NULL AS done FROM map_update
+  `.execute(database);
+  if (rows[0]?.done) return false;
+  await importSources();
+  await sql`UPDATE map_update SET imported_at = now()`.execute(database);
+  return true;
+}
+
 /** Whether something is published and not on the map, or the other way round. */
 export async function needsUpdate(database: Database): Promise<boolean> {
   const { rows } = await sql<{ needed: boolean }>`
-    SELECT pending OR EXISTS (
+    SELECT imported_at IS NOT NULL AND (pending OR EXISTS (
       SELECT FROM change
       WHERE (status = 'published') <> (applied_at IS NOT NULL) AND problem IS NULL
-    ) AS needed FROM map_update
+    )) AS needed FROM map_update
   `.execute(database);
   return rows[0]?.needed ?? false;
 }

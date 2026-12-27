@@ -3,7 +3,7 @@ import { startPostgis } from '@histograph/db/testing';
 import { toPostgresRange } from '@histograph/domain';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { needsUpdate, updateMap } from '../src/changes/update-map.ts';
+import { importOnce, needsUpdate, updateMap } from '../src/changes/update-map.ts';
 import { type CitiesFile, type City, importCities } from '../src/import/cities.ts';
 import { importCliopatria } from '../src/import/import-cliopatria.ts';
 import { importSpanishNames } from '../src/import/names.ts';
@@ -65,6 +65,11 @@ beforeEach(async () => {
   await sql`UPDATE change SET status = 'undone'`.execute(database);
   await updateMap(database, storage);
   await sql`DELETE FROM change`.execute(database);
+  await sql`UPDATE map_update SET imported_at = NULL`.execute(database);
+  await importOnce(database, importSources);
+});
+
+async function importSources(): Promise<void> {
   const states = sourceFile([
     { name: 'Empire', from: 1, to: 200, box: [0, 0, 10, 10], wikidata: 'Q1' },
     { name: 'Neighbour', from: 1, to: 200, box: [10, 0, 20, 10], wikidata: 'Q2' },
@@ -74,7 +79,7 @@ beforeEach(async () => {
   const names = { source: source('names'), wikidata: {}, project: {} };
   await importSpanishNames(database, names);
   await importCities(database, cities);
-});
+}
 
 let minute = 0;
 async function publish(
@@ -146,23 +151,23 @@ const drawn = (slug: string) =>
   `);
 const relations = (slug: string, type = 'located_in') =>
   list(sql`
-    SELECT concat_ws(' ', o.slug, ${years}) AS row FROM entity_relation r
+    SELECT concat_ws(' ', o.slug, ${years}) AS row FROM map_relation r
     JOIN entity s ON s.id = subject_id JOIN entity o ON o.id = object_id
     WHERE s.slug = ${slug} AND type = ${type} ORDER BY valid
   `);
 /** Everything that a change can touch, with its citations and without the ids of its rows. */
 const everything = () =>
   list(sql`
-    SELECT concat_ws('|', 'territory', entity_id, hypothesis, valid, ST_AsText(geom), (
+    SELECT concat_ws('|', 'territory', entity_id, hypothesis, valid, shown, ST_AsText(geom), (
       SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE territory_version_id = t.id
     )) AS row FROM territory_version t
     UNION ALL
-    SELECT concat_ws('|', type, subject_id, object_id, valid, attributes, (
+    SELECT concat_ws('|', type, subject_id, object_id, holds, valid, shown, attributes, (
       SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE entity_relation_id = r.id
     )) FROM entity_relation r
     UNION ALL
     SELECT concat_ws('|', 'city', entity_id, valid, since, ST_AsText(location), (
-      SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE city_id = c.entity_id
+      SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE city_version_id = c.version_id
     )) FROM city c
     UNION ALL SELECT concat_ws('|', 'entity', id, slug) FROM entity
     UNION ALL SELECT concat_ws('|', 'source', id, title) FROM source
@@ -290,5 +295,79 @@ it('says why a change cannot be applied, and applies the rest', async () => {
   expect(await problemOf(late)).toBe('no_years');
   expect(await problemOf(good)).toBeNull();
   expect(await drawn('empire')).toEqual(['1-149 0 0 10 10', '150-200 0 0 5 10']);
+  expect(await needsUpdate(database)).toBe(false);
+});
+
+it('keeps what later changes say about the same when an earlier one is undone', async () => {
+  const wide = await publish({ entity: 'neighbour', box: [7, 0, 20, 10], years: [51, 100] });
+  const later = await publish({ entity: 'neighbour', box: [6, 0, 20, 10], years: [80, 120] });
+  const place = await publish({ entity: 'west-city', point: [3, 5], years: [10, 200] });
+  await publish({ entity: 'west-city', point: [4, 5], years: [20, 200] });
+  await updateMap(database, storage);
+  expect(await relations('middle-city')).toEqual([
+    'empire 1-50',
+    'neighbour 51-120',
+    'empire 121-200',
+  ]);
+
+  await undo(wide);
+  expect(await drawn('neighbour')).toEqual([
+    '1-79 10 0 20 10',
+    '80-120 6 0 20 10',
+    '121-200 10 0 20 10',
+  ]);
+  expect(await relations('middle-city')).toEqual([
+    'empire 1-79',
+    'neighbour 80-120',
+    'empire 121-200',
+  ]);
+  await undo(place);
+  expect(await relations('west-city')).toEqual(['empire 20-200']);
+
+  // What one said and another covered was there all the time.
+  await undo(later);
+  expect(await drawn('neighbour')).toEqual(['1-200 10 0 20 10']);
+});
+
+it('does not give a city to a state that someone has denied to it', async () => {
+  await publish({
+    ...{ entity: 'middle-city', type: 'located_in', object: 'neighbour', holds: false },
+    years: [60, 70],
+  });
+  await publish({ entity: 'neighbour', box: [7, 0, 20, 10], years: [51, 100] });
+  await updateMap(database, storage);
+  expect(await relations('middle-city')).toEqual([
+    'empire 1-50',
+    'neighbour 51-59',
+    'empire 60-70',
+    'neighbour 71-100',
+    'empire 101-200',
+  ]);
+});
+
+it('applies a change that was waiting for what another adds', async () => {
+  const state = await publish({ name: 'Island', box: [30, 1, 35, 5] });
+  await updateMap(database, storage);
+  const [slug] = await list(sql`SELECT slug AS row FROM entity WHERE id = ${state}`);
+  const member = await publish({ entity: 'empire', type: 'part_of', object: slug ?? '' });
+  await sql`UPDATE change SET status = 'undone' WHERE id = ${state}`.execute(database);
+  await updateMap(database, storage);
+  expect(await problemOf(member)).toBe('no_entity');
+  await sql`UPDATE change SET status = 'published' WHERE id = ${state}`.execute(database);
+  await updateMap(database, storage);
+  expect(await problemOf(member)).toBeNull();
+  expect(await relations('empire', 'part_of')).toEqual(['island 1-200']);
+});
+
+it('imports the sources only once, and applies nothing until they are whole', async () => {
+  await publish({ entity: 'empire', box: [0, 0, 7, 10] });
+  await updateMap(database, storage);
+  expect(await importOnce(database, importSources)).toBe(false);
+  expect(await drawn('empire')).toEqual(['1-200 0 0 7 10']);
+
+  await sql`UPDATE map_update SET imported_at = NULL, pending = true`.execute(database);
+  expect(await needsUpdate(database)).toBe(false);
+  const broken = importOnce(database, () => Promise.reject(new Error('No network')));
+  await expect(broken).rejects.toThrow('No network');
   expect(await needsUpdate(database)).toBe(false);
 });

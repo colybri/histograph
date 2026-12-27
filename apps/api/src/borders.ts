@@ -54,7 +54,7 @@ export async function bordersOf(
   const { rows } = await sql<{ borders: string }>`
     SELECT ST_AsGeoJSON(geom, 5) AS borders FROM territory_version
     WHERE entity_id = ${entity} AND status = 'published' AND hypothesis = 'main'
-      AND valid @> ${toPostgresDate(year)}::date
+      AND shown @> ${toPostgresDate(year)}::date
   `.execute(database);
   return rows[0] ? JSON.parse(rows[0].borders) : null;
 }

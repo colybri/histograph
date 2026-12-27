@@ -33,7 +33,7 @@ export function ReviewSection({ id, unsaved }: Props) {
     });
 
   if (!review) return <ErrorMessage>{error}</ErrorMessage>;
-  const { status, steps, history } = review;
+  const { status, steps, history, laterChanges } = review;
   return (
     <section className="form" aria-label={t.review}>
       <h2>{t.review}</h2>
@@ -62,6 +62,9 @@ export function ReviewSection({ id, unsaved }: Props) {
             />
           </label>
           {unsaved && steps.includes('SUBMIT') && <p>{t.saveFirst}</p>}
+          {laterChanges > 0 && steps.includes('UNDO') && (
+            <p>{t.laterChanges.replace('{count}', String(laterChanges))}</p>
+          )}
           <ErrorMessage>{error}</ErrorMessage>
           <div className="actions">
             {steps.map((step) => (

@@ -10,7 +10,7 @@ Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una 
 erDiagram
   ENTITY ||--o{ ENTITY_NAME : "se llama"
   ENTITY ||--o{ TERRITORY_VERSION : "ocupa"
-  ENTITY ||--o| CITY : "es una ciudad"
+  ENTITY ||--o{ CITY_VERSION : "es una ciudad"
   ENTITY ||--o{ ENTITY_RELATION : "origen"
   ENTITY ||--o{ ENTITY_RELATION : "destino"
   RELATION_TYPE ||--o{ ENTITY_RELATION : "clasifica"
@@ -19,7 +19,7 @@ erDiagram
   SOURCE ||--o{ CITATION : "respalda"
   TERRITORY_VERSION ||--o{ CITATION : "cita"
   ENTITY_RELATION ||--o{ CITATION : "cita"
-  CITY ||--o{ CITATION : "cita"
+  CITY_VERSION ||--o{ CITATION : "cita"
   IMPORT_BATCH ||--o{ TERRITORY_VERSION : "aporta"
 
   ENTITY {
@@ -42,14 +42,18 @@ erDiagram
     uuid entity_id FK
     text hypothesis
     daterange valid
+    datemultirange shown "lo que no tapa otra versión"
+    bigint layer
     text date_precision
     geometry geom "MultiPolygon, EPSG 4326"
     text border_precision "approximate, moderate, legal"
     boolean composed
     text status
   }
-  CITY {
-    uuid entity_id PK
+  CITY_VERSION {
+    uuid id PK
+    uuid entity_id FK
+    boolean current
     geometry location "Point, EPSG 4326"
     daterange valid
     text since "qué pasó en su primer año"
@@ -60,6 +64,9 @@ erDiagram
     uuid object_id FK
     text type FK
     daterange valid
+    datemultirange shown
+    bigint layer
+    boolean holds
     jsonb attributes
   }
   RELATION_TYPE {
@@ -103,7 +110,7 @@ En la fase 1 solo se crean las tablas de entidades, nombres, territorios, relaci
 
 ## Territorios
 
-Una entidad no puede tener dos territorios publicados a la vez dentro de la misma hipótesis. Lo garantiza la base de datos:
+Una entidad no puede mostrar dos territorios publicados a la vez dentro de la misma hipótesis. Lo garantiza la base de datos:
 
 ```sql
 CREATE EXTENSION btree_gist;
@@ -113,8 +120,8 @@ ALTER TABLE territory_version
   EXCLUDE USING gist (
     entity_id  WITH =,
     hypothesis WITH =,
-    valid      WITH &&
-  ) WHERE (status = 'published');
+    shown      WITH &&
+  ) WHERE (status = 'published') DEFERRABLE;
 ```
 
 Un imperio compuesto por varios territorios se guarda con `composed`. Su superficie es la suma de la de sus miembros, unidos a él con la relación `part_of`, y el mapa solo dibuja su contorno.
@@ -165,7 +172,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_city`: el punto de una ciudad y qué se sabe de su primer año.
 - `change_relation`: que una entidad tuvo una relación con otra o, con `holds` a falso, que no la tuvo.
 
-El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0013](../adr/0013-changes-as-proposals.md).
+El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0014](../adr/0014-own-data-model.md).
 
 `api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
 
@@ -175,22 +182,31 @@ El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relació
 
 ### Aplicar y deshacer
 
-El worker lleva los cambios publicados a las tablas del mapa, en el orden en que se publicaron:
+Publicar un cambio no borra nada: añade una versión encima de las que había. Cada versión de unas fronteras o de una relación tiene:
+
+- `valid`: los años que dice. No cambian nunca.
+- `layer`: el orden en que se aplicó. Lo importado está en la capa 0, debajo de todo.
+- `shown`: los años que se ven en el mapa, es decir, los de `valid` que no tapa ninguna versión posterior.
+
+El worker aplica los cambios en el orden en que se publicaron:
 
 - Las filas que crea un cambio llevan su `change_id`. Un estado o una ciudad nuevos toman el identificador del cambio que los añade.
-- Lo importado que un cambio sustituye se guarda entero: los territorios con la hipótesis `replaced`, y las relaciones y las ciudades en `replaced_relation` y `replaced_city`.
-- Deshacer uno, o importar de nuevo, es quitar lo que hicieron todos, devolver lo importado a su sitio y volver a aplicar los que quedan.
+- Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
+- De una ciudad solo cuenta la última versión entera, la que tiene `current`.
+- Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.
+- Un `located_in` tapa cualquier otro de esa ciudad en esos años, porque solo puede estar en un estado. Lo que dice una persona tapa siempre lo deducido de las fronteras.
+- El estado deducido de una ciudad no tiene versiones: se calcula otra vez cuando cambian las fronteras de su alrededor. Si un cambio mete la ciudad en un estado donde no estaba, sale de los demás.
 - Las fronteras se recortan con el mar, que está en `sea`, y sus años con el final del mapa.
-- Si las fronteras cambian, cambia también el estado de las ciudades que entran o salen de ellas, salvo el que alguien haya corregido.
-- Un `located_in` sustituye al que tenga la ciudad en esos años, porque solo puede estar en un estado.
-- Si un cambio no se puede aplicar, `problem` dice por qué y los demás siguen adelante.
+- Si un cambio no se puede aplicar, `problem` dice por qué y los demás siguen adelante. Si le faltaba una entidad, se intenta de nuevo cuando otro cambio la añade.
+
+Lo que lee el mapa y la API sale de tres vistas: `map_territory`, `map_relation` y `city`.
 
 Unas fronteras nuevas solo cambian su estado. El vecino conserva las suyas, así que ceder terreno de uno a otro son dos cambios.
 
-`map_update` guarda los años que ya han cambiado en las tablas y todavía no en los ficheros del mapa. Si la generación falla, se repite.
+`map_update` guarda los años que ya han cambiado en las tablas y todavía no en los ficheros del mapa. Si la generación falla, se repite. También guarda cuándo se importaron las fuentes, `imported_at`: hasta entonces no se aplica ningún cambio, y después no se importa más.
 
 ## Procedencia
 
 - Ningún territorio ni relación se publica sin al menos una cita.
 - Cada edición crea una versión con su autor. Nada se sobrescribe sin rastro.
-- Las correcciones manuales sobre datos importados se marcan, y una importación posterior las respeta.
+- Lo importado queda siempre debajo de las correcciones, con su fuente.

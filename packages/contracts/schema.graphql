@@ -68,6 +68,11 @@ interface Change {
   history: [ChangeEvent!]!
   id: ID!
 
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
   """The place inside the source."""
   locator: String!
   name: String!
@@ -198,6 +203,11 @@ type CityChange implements Change {
   from: Int!
   history: [ChangeEvent!]!
   id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
   latitude: Float!
 
   """The place inside the source."""
@@ -550,6 +560,11 @@ type RelationChange implements Change {
   holds: Boolean!
   id: ID!
 
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
   """The place inside the source."""
   locator: String!
   name: String!
@@ -710,6 +725,11 @@ type StateChange implements Change {
   from: Int!
   history: [ChangeEvent!]!
   id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
 
   """The place inside the source."""
   locator: String!

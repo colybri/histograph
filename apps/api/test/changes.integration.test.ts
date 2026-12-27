@@ -330,3 +330,26 @@ it('does not undo what later changes need, nor publish what has no state', async
   await panel.database.deleteFrom('entity').where('id', '=', first).execute();
   expect(await step('admin', later, 'PUBLISH')).toBe('NOT_ON_MAP');
 });
+
+it('says how many later changes touch the same', async () => {
+  const later = async (id: string) =>
+    (await panel.ask(`{ proposedChange(id: "${id}") { laterChanges } }`, people.admin.cookie)).data
+      .proposedChange.laterChanges;
+  const publish = async (from: number, to: number) => {
+    const id = await saved({ ...draft, from, to });
+    await step('emma', id, 'SUBMIT');
+    await step('admin', id, 'PUBLISH');
+    return id;
+  };
+  const first = await publish(500, 520);
+  expect(await later(first)).toBe(0);
+  const second = await publish(510, 530);
+  await publish(521, 540);
+  await saved({ ...draft, from: 500, to: 520 });
+  // Only the ones that are published, and share some year with it.
+  expect(await later(first)).toBe(1);
+  expect(await later(second)).toBe(1);
+  await step('admin', second, 'UNDO');
+  expect(await later(first)).toBe(0);
+  expect(await later(second)).toBe(0);
+});

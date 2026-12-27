@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { Database, Schema } from '@histograph/db';
 import { toPostgresRange } from '@histograph/domain';
 import { sql, type Transaction } from 'kysely';
+import { affect, locateCities } from '../changes/city-states.ts';
+import { stackRelations } from '../changes/layers.ts';
 import { toSlug } from './cliopatria.ts';
 import { type Source, saveSource, stableId } from './source.ts';
 
@@ -65,7 +67,7 @@ export async function importCities(
 
     await sql`
       CREATE TEMP TABLE replaced_batch ON COMMIT DROP AS
-      SELECT DISTINCT import_batch_id AS id FROM city
+      SELECT DISTINCT import_batch_id AS id FROM city_version WHERE import_batch_id IS NOT NULL
     `.execute(tx);
     await sql`DELETE FROM entity WHERE kind = 'city'`.execute(tx);
     await sql`DELETE FROM import_batch WHERE id IN (SELECT id FROM replaced_batch)`.execute(tx);
@@ -78,8 +80,9 @@ export async function importCities(
       ) AS c (id, slug, wikidata_id)
     `.execute(tx);
     await sql`
-      INSERT INTO city (entity_id, location, valid, since, prominence, import_batch_id)
-      SELECT id, ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), valid, since, prominence, ${batch}
+      INSERT INTO city_version
+        (id, entity_id, location, valid, since, prominence, import_batch_id)
+      SELECT id, id, ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), valid, since, prominence, ${batch}
       FROM unnest(
         ${cities.map((c) => id(c.id))}::uuid[],
         ${cities.map((c) => c.point[0])}::float8[],
@@ -90,7 +93,7 @@ export async function importCities(
       ) AS c (id, longitude, latitude, valid, since, prominence)
     `.execute(tx);
     await sql`
-      INSERT INTO citation (source_id, city_id, locator)
+      INSERT INTO citation (source_id, city_version_id, locator)
       SELECT CASE since WHEN 'occupied' THEN ${pleiades}::uuid ELSE ${wikidata}::uuid END, id, evidence
       FROM unnest(
         ${cities.map((c) => id(c.id))}::uuid[],
@@ -99,15 +102,16 @@ export async function importCities(
       ) AS c (id, since, evidence)
     `.execute(tx);
     await saveNames(tx, cities, id);
-    await locate(tx, batch);
+    await affect(tx);
+    await locateCities(tx);
     await correct(tx, batch, corrections, id);
-    await sql`ANALYZE entity, entity_name, city, entity_relation, citation`.execute(tx);
+    await sql`ANALYZE entity, entity_name, city_version, entity_relation, citation`.execute(tx);
     await saveCapitals(tx, batch, wikidata, capitals, id);
 
     const { rows } = await sql<{ message: string }>`
       SELECT slug || ' is never inside a state' AS message FROM entity e
       WHERE kind = 'city' AND NOT EXISTS (
-        SELECT FROM entity_relation WHERE subject_id = e.id AND type = 'located_in'
+        SELECT FROM map_relation WHERE subject_id = e.id AND type = 'located_in'
       ) ORDER BY slug
     `.execute(tx);
     return { cities: cities.length, warnings: rows.map(({ message }) => message) };
@@ -160,75 +164,6 @@ async function saveNames(
   `.execute(tx);
 }
 
-/** The coasts of the main source are smoothed, and leave out many ports by more than its borders. */
-export const MAX_DISTANCE_METRES = 20_000;
-
-/**
- * A city belongs to the state whose borders surround it. If there is none, to the nearest one
- * that is not too far.
- */
-async function locate(tx: Transaction<Schema>, batch: string): Promise<void> {
-  // Whole empires have too many vertices to look for one point in them.
-  await sql`
-    CREATE TEMP TABLE piece ON COMMIT DROP AS
-    SELECT entity_id, valid, ST_Subdivide(geom, 128) AS geom
-    FROM map_territory WHERE NOT composed
-  `.execute(tx);
-  await sql`CREATE INDEX ON piece USING gist (geom)`.execute(tx);
-  await sql`ANALYZE piece`.execute(tx);
-  await sql`
-    CREATE TEMP TABLE located ON COMMIT DROP AS
-    SELECT DISTINCT city.entity_id AS city_id, p.entity_id AS state_id,
-      datemultirange(p.valid * city.valid) AS valid
-    FROM city JOIN piece p ON p.valid && city.valid AND ST_Intersects(p.geom, location)
-  `.execute(tx);
-  await sql`CREATE INDEX ON located (city_id)`.execute(tx);
-  await sql`ANALYZE located`.execute(tx);
-  await sql`
-    CREATE TEMP TABLE alone ON COMMIT DROP AS
-    SELECT city.entity_id AS city_id, location, datemultirange(city.valid) - coalesce((
-      SELECT range_agg(period) FROM located, LATERAL unnest(located.valid) AS period
-      WHERE city_id = city.entity_id
-    ), '{}') AS valid
-    FROM city
-  `.execute(tx);
-  // Without it the database looks at every piece for every city.
-  await sql`ANALYZE alone`.execute(tx);
-  await sql`
-    WITH near AS (
-      SELECT city_id, p.entity_id AS state_id, alone.valid * datemultirange(p.valid) AS valid,
-        min(ST_Distance(p.geom::geography, location::geography)) AS distance
-      FROM alone JOIN piece p ON p.valid && alone.valid
-        -- A box in degrees that holds the circle, to use the index.
-        AND p.geom && ST_Expand(location, ${MAX_DISTANCE_METRES} / 111000.0 / greatest(cos(radians(ST_Y(location))), 0.1))
-      GROUP BY 1, 2, 3
-    )
-    INSERT INTO located
-    SELECT city_id, state_id, valid - coalesce(range_agg(valid) OVER (
-      PARTITION BY city_id ORDER BY distance GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
-    ), '{}')
-    FROM near WHERE distance <= ${MAX_DISTANCE_METRES}
-  `.execute(tx);
-  await sql`
-    WITH relation AS (
-      SELECT gen_random_uuid() AS id, city_id, state_id, unnest(range_agg(period)) AS valid
-      FROM located, LATERAL unnest(valid) AS period
-      GROUP BY city_id, state_id
-    ), saved AS (
-      INSERT INTO entity_relation (id, subject_id, object_id, type, valid, attributes, import_batch_id)
-      SELECT id, city_id, state_id, 'located_in', valid, '{"derived": true}', ${batch} FROM relation
-      RETURNING id
-    )
-    -- The source of the borders is the one of the relation.
-    INSERT INTO citation (source_id, entity_relation_id, locator)
-    SELECT DISTINCT c.source_id, r.id, 'Borders of ' || e.slug
-    FROM saved JOIN relation r USING (id)
-    JOIN entity e ON e.id = r.state_id
-    JOIN territory_version t ON t.entity_id = r.state_id AND t.valid && r.valid
-    JOIN citation c ON c.territory_version_id = t.id
-  `.execute(tx);
-}
-
 async function correct(
   tx: Transaction<Schema>,
   batch: string,
@@ -238,44 +173,34 @@ async function correct(
   for (const { city, state, from, to, source, locator } of corrections) {
     const valid = toPostgresRange(from, to);
     const sourceId = await saveSource(tx, source);
-    // What is left of each relation before and after those years keeps its source.
+    if (state !== null) {
+      await tx
+        .selectFrom('entity')
+        .select('id')
+        .where('slug', '=', state)
+        .executeTakeFirstOrThrow(
+          () => new Error(`There is no state "${state}" to correct ${city}`),
+        );
+    }
+    // With no state, it says that the city was in none of the ones that its borders give.
     await sql`
-      WITH removed AS (
-        DELETE FROM entity_relation
-        WHERE subject_id = ${id(city)} AND type = 'located_in' AND valid && ${valid}::daterange
-        RETURNING *
-      ), cited AS (
-        SELECT DISTINCT entity_relation_id, source_id, locator FROM citation
-        WHERE entity_relation_id IN (SELECT id FROM removed)
-      ), rest AS (
-        SELECT gen_random_uuid() AS id, removed.id AS old_id, subject_id, object_id, attributes,
-          unnest(datemultirange(valid) - ${valid}::daterange::datemultirange) AS valid
-        FROM removed
+      WITH relation AS (
+        SELECT gen_random_uuid() AS id, e.id AS state_id, ${valid}::daterange AS valid
+        FROM entity e WHERE slug = ${state}
+        UNION ALL
+        SELECT gen_random_uuid(), object_id, valid * ${valid}::daterange FROM entity_relation
+        WHERE ${state}::text IS NULL AND subject_id = ${id(city)} AND type = 'located_in'
+          AND attributes ? 'derived' AND valid && ${valid}::daterange
       ), saved AS (
-        INSERT INTO entity_relation (id, subject_id, object_id, type, valid, attributes, import_batch_id)
-        SELECT id, subject_id, object_id, 'located_in', valid, attributes, ${batch} FROM rest
+        INSERT INTO entity_relation
+          (id, subject_id, object_id, type, valid, shown, holds, import_batch_id)
+        SELECT id, ${id(city)}, state_id, 'located_in', valid, '{}', ${state !== null}, ${batch}
+        FROM relation
       )
       INSERT INTO citation (source_id, entity_relation_id, locator)
-      SELECT source_id, rest.id, locator FROM rest JOIN cited ON entity_relation_id = old_id
+      SELECT ${sourceId}, id, ${locator} FROM relation
     `.execute(tx);
-    if (state === null) continue;
-    const { id: stateId } = await tx
-      .selectFrom('entity')
-      .select('id')
-      .where('slug', '=', state)
-      .executeTakeFirstOrThrow(() => new Error(`There is no state "${state}" to correct ${city}`));
-    const { id: relation } = await tx
-      .insertInto('entity_relation')
-      .values({
-        ...{ subject_id: id(city), object_id: stateId, type: 'located_in', valid },
-        import_batch_id: batch,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    await tx
-      .insertInto('citation')
-      .values({ source_id: sourceId, entity_relation_id: relation, locator })
-      .execute();
+    await stackRelations(tx, sql`r.subject_id = ${id(city)}`);
   }
 }
 
@@ -297,14 +222,14 @@ async function saveCapitals(
       JOIN entity e ON e.wikidata_id = c.state AND e.kind = 'polity'
     ), inside AS (
       SELECT claim.city_id, claim.state_id, claim.state, claim.valid * r.valid AS valid
-      FROM claim JOIN entity_relation r
+      FROM claim JOIN map_relation r
         ON r.subject_id = claim.city_id AND r.type = 'located_in' AND r.valid && claim.valid
       WHERE r.object_id = claim.state_id
       UNION ALL
       SELECT claim.city_id, claim.state_id, claim.state, claim.valid * r.valid * m.valid
-      FROM claim JOIN entity_relation r
+      FROM claim JOIN map_relation r
         ON r.subject_id = claim.city_id AND r.type = 'located_in' AND r.valid && claim.valid
-      JOIN entity_relation m ON m.subject_id = r.object_id AND m.type = 'part_of'
+      JOIN map_relation m ON m.subject_id = r.object_id AND m.type = 'part_of'
         AND m.object_id = claim.state_id AND m.valid && (claim.valid * r.valid)
     ), relation AS (
       SELECT gen_random_uuid() AS id, city_id, state_id, state, unnest(range_agg(valid)) AS valid

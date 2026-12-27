@@ -40,7 +40,7 @@ admin: .env ## Add an administrator of the panel, with email= and name=
 migrate: .env ## Apply the pending database migrations
 	@$(COMPOSE) run --rm --build migrate
 
-seed: .env ## Load the historical data and publish the map
+seed: .env ## Load the historical data, only once, and publish the map
 	@$(COMPOSE) run --rm --build seed
 
 relief: .env ## Publish the relief up to zoom=6, or another one up to 8

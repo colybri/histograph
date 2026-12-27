@@ -8,7 +8,7 @@ make seed
 make relief
 ```
 
-La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio esté listo. `make seed` carga los datos históricos y publica el mapa: tarda uno o dos minutos y basta con repetirlo cuando cambien los datos. `make relief` añade las montañas y solo hace falta una vez. Después, el mapa está en `http://localhost:4321`. `make` a secas muestra las órdenes disponibles.
+La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio esté listo. `make seed` carga los datos históricos y publica el mapa: tarda uno o dos minutos y solo importa la primera vez. `make relief` añade las montañas y solo hace falta una vez. Después, el mapa está en `http://localhost:4321`. `make` a secas muestra las órdenes disponibles.
 
 | Orden | Qué hace |
 | --- | --- |
@@ -21,14 +21,14 @@ La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio 
 | `make psql` | Abre una consola de la base de datos |
 | `make admin email=tu@correo name=Nombre` | Añade a un administrador del panel y muestra el enlace para elegir su contraseña. Si ya existe, le da un enlace nuevo |
 | `make migrate` | Aplica las migraciones pendientes. `make up` ya lo hace |
-| `make seed` | Importa los datos históricos, comprueba su calidad y publica las teselas del mapa. Se puede repetir |
+| `make seed` | Llena una base vacía con los datos históricos, comprueba su calidad y publica las teselas del mapa. Si ya está llena, solo vuelve a publicarlas |
 | `make relief` | Descarga el relieve y lo publica hasta el zoom 6. Con `zoom=8` llega hasta el máximo del mapa |
 | `make backup` | Copia la base de datos al almacén `backups` |
 | `make restore to=nombre` | Restaura la última copia en una base de datos nueva. Con `copy=fichero.dump` se elige otra |
 | `make test` | Comprueba PostGIS, las fechas a. C., la restricción de solapes, los almacenes de ficheros, que las aplicaciones se comunican y que una copia de seguridad se restaura entera |
 | `make reset` | Borra los datos locales, después de preguntar |
 
-`make seed` descarga unos 70 MB la primera vez y los guarda. Cada fichero tiene su huella en `data/`: si el original cambia, la importación se detiene en lugar de cargar otra cosa. Los avisos que muestra señalan cambios bruscos o huecos que conviene revisar, y no impiden publicar. Los cambios publicados en el panel se conservan y se vuelven a aplicar.
+`make seed` descarga unos 70 MB la primera vez y los guarda. Cada fichero tiene su huella en `data/`: si el original cambia, la importación se detiene en lugar de cargar otra cosa. Los avisos que muestra señalan cambios bruscos o huecos que conviene revisar, y no impiden publicar. Si la importación falla a medias, se puede repetir. Una vez completa, los datos ya no se importan más: para empezar de cero, `make reset`, que borra también lo editado en el panel.
 
 `make relief` descarga 278 MB y tarda unos minutos. Hasta el zoom 8 son 3,2 GB y mucho más tiempo, así que en local basta con el 6: más cerca, el mapa amplía el último nivel que tiene. Sin relieve el mapa también funciona.
 

@@ -4,7 +4,7 @@ import type { RowError } from './batch-file.ts';
 import { type Batch, batchStepsOf, findBatch, listBatches, stepBatch } from './batches.ts';
 import { bordersOf } from './borders.ts';
 import { createBuilder } from './builder.ts';
-import { type ChangeEvent, historyOf, stepChange, stepsOf } from './change-steps.ts';
+import { type ChangeEvent, countLater, historyOf, stepChange, stepsOf } from './change-steps.ts';
 import {
   bordersOfChange,
   type Change,
@@ -415,6 +415,12 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       // One query for each change.
       complexity: 50,
       resolve: ({ id }, _args, { database }) => historyOf(database, id),
+    }),
+    laterChanges: t.int({
+      description:
+        'How many later published changes say something else about the same. Undoing this one leaves them as they are.',
+      complexity: 50,
+      resolve: (change, _args, { database }) => countLater(database, change),
     }),
     batchId: t.exposeID('batchId', { nullable: true, description: 'The file that it came in.' }),
     batchRow: t.exposeInt('batchRow', { nullable: true }),

@@ -35,7 +35,7 @@ export async function buildCities(database: Database): Promise<CityIndex> {
       ARRAY(
         SELECT unnest(ARRAY[${first(sql`period`)}, ${last(sql`period`)}])
         FROM (
-          SELECT unnest(range_agg(valid)) AS period FROM entity_relation
+          SELECT unnest(range_agg(valid)) AS period FROM map_relation
           WHERE subject_id = e.id AND type = 'capital_of'
         ) AS periods ORDER BY 1
       ) AS capital

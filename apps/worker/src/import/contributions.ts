@@ -183,7 +183,8 @@ async function setAside(tx: Transaction<Schema>, slug: string, years: string): P
   if (!rows.length) throw new Error(`${slug} has nothing to replace in ${years}`);
   for (const { id, valid } of rows) {
     await sql`
-      UPDATE territory_version SET hypothesis = ${REPLACED}, valid = valid * ${years}::daterange
+      UPDATE territory_version SET hypothesis = ${REPLACED},
+        valid = valid * ${years}::daterange, shown = datemultirange(valid * ${years}::daterange)
       WHERE id = ${id}
     `.execute(tx);
     // Before and after those years, it is still on the map.

@@ -1,4 +1,7 @@
-/** Imports the historical sources and publishes the map. `make seed` runs it. */
+/**
+ * Fills an empty database with the historical sources, and publishes the map. `make seed` runs it.
+ * With a database that is already full, it only publishes the map again.
+ */
 import { createDatabase } from '@histograph/db';
 import citiesFile from '../../../data/cities.json' with { type: 'json' };
 import cliopatria from '../../../data/cliopatria.json' with { type: 'json' };
@@ -8,8 +11,7 @@ import spanishNames from '../../../data/names-es.json' with { type: 'json' };
 import naturalEarth from '../../../data/natural-earth.json' with { type: 'json' };
 import referenceCases from '../../../data/reference-cases.json' with { type: 'json' };
 import { applyChanges } from './changes/apply.ts';
-import { revertChanges } from './changes/replace.ts';
-import { mapUpdated, withMapLock } from './changes/update-map.ts';
+import { importOnce, mapUpdated, withMapLock } from './changes/update-map.ts';
 import { required } from './environment.ts';
 import { importCities } from './import/cities.ts';
 import { type ContributionsFile, importContributions } from './import/contributions.ts';
@@ -27,13 +29,10 @@ const storage = storageFromEnvironment();
 
 try {
   await withMapLock(database, async () => {
-    // The changes of the members go on top of what is imported now.
-    await database.transaction().execute(revertChanges);
-    try {
-      await importSources();
-    } finally {
-      await applyChanges(database);
+    if (!(await importOnce(database, importSources))) {
+      console.log('The sources were already imported, and the data is not touched');
     }
+    await applyChanges(database);
     if (process.env.TILES_PUBLIC_READ === 'true') await storage.allowPublicRead();
     const published = await publishTiles(database, storage, naturalEarth.files);
     console.log(
