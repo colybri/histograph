@@ -1,6 +1,6 @@
 # 0006. PostgreSQL con PostGIS, y Neo4j para las genealogías
 
-- **Estado:** aceptado
+- **Estado:** aceptado. El [0015](0015-graph-in-step.md) cambia el papel de Neo4j
 - **Fecha:** 2026-12-27
 
 ## Contexto

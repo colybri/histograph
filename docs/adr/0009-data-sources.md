@@ -1,6 +1,6 @@
 # 0009. Cliopatria como fuente principal de territorios
 
-- **Estado:** aceptado
+- **Estado:** aceptado. Desde el [0014](0014-own-data-model.md), se importa una sola vez
 - **Fecha:** 2026-12-27
 
 ## Contexto

@@ -18,4 +18,6 @@ Un ADR pasa de **propuesto** a **aceptado** cuando Mario confirma la decisión, 
 | [0010](0010-cloud-platform.md) | OVHcloud y Cloudflare como plataforma | Aceptado |
 | [0011](0011-quality-process.md) | Integración continua sobre una rama principal | Aceptado |
 | [0012](0012-local-environment.md) | Entorno local en Docker con Makefile | Aceptado |
-| [0013](0013-changes-as-proposals.md) | Los cambios se guardan como propuestas | Aceptado |
+| [0013](0013-changes-as-proposals.md) | Los cambios se guardan como propuestas | Sustituido por el 0014 |
+| [0014](0014-own-data-model.md) | Modelo de datos propio, con una sola importación | Aceptado |
+| [0015](0015-graph-in-step.md) | PostgreSQL manda, y Neo4j se actualiza a la vez | Aceptado |

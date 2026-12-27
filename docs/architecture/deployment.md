@@ -26,7 +26,7 @@ flowchart TB
         ssr["Wiki rendering<br/>from phase 3"]
         worker["Worker<br/>generates tiles"]
         db[("PostgreSQL and PostGIS")]
-        neo[("Neo4j, genealogies<br/>proposed for phase 5")]
+        neo[("Neo4j, genealogies<br/>from phase 5")]
     end
 
     subgraph gh["GitHub"]
@@ -59,7 +59,7 @@ flowchart TB
 
 The tile Worker is needed because Cloudflare does not cache files over 512 MB outside its Enterprise plan, and the relief file is larger.
 
-Neo4j is drawn as a copy derived from PostgreSQL, which can be rebuilt and so needs no backup. That role is proposed, not confirmed.
+Neo4j is drawn as a copy derived from PostgreSQL, which can be rebuilt and so needs no backup. [ADR 0015](../adr/0015-graph-in-step.md) explains that role.
 
 ## What each component needs
 
@@ -74,7 +74,7 @@ Estimates from the architecture. [Measured memory](../trials/server-memory.md) s
 | API | One container | About 200 MB of RAM |
 | Worker | One container, used in bursts | About 250 MB of RAM |
 | Database | PostgreSQL 18 with PostGIS 3.7, amd64 image | Under 2 GB at first, up to 10 GB |
-| Genealogy graph | Neo4j Community, proposed for phase 5 | At least 2 GB of RAM, 2 vCPU and 10 GB of disk |
+| Genealogy graph | Neo4j Community, from phase 5 | At least 2 GB of RAM, 2 vCPU and 10 GB of disk |
 
 ## Releasing a change
 

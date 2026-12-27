@@ -45,7 +45,7 @@ flowchart LR
 | API | Lectura pública, escritura y permisos | Node.js 26, Fastify 5, Mercurius, Pothos | [0007](../adr/0007-api.md) |
 | Worker | Importaciones y generación de teselas | Node.js 26, pg-boss, tippecanoe | [0004](../adr/0004-tiles-by-epoch.md) |
 | Base de datos | Fuente de verdad de todos los datos | PostgreSQL 18, PostGIS 3.7 | [0006](../adr/0006-databases-and-time.md) |
-| Grafo | Copia de personas y casas para recorrer genealogías, desde la fase 5 | Neo4j Community | [0006](../adr/0006-databases-and-time.md) |
+| Grafo | Copia de entidades y relaciones para recorrer el grafo, desde la fase 5 | Neo4j Community | [0015](../adr/0015-graph-in-step.md) |
 | Teselas | Territorios, mapa base y relieve | PMTiles en almacenamiento S3 | [0004](../adr/0004-tiles-by-epoch.md), [0005](../adr/0005-relief-and-zoom.md) |
 
 En producción, el backend se ejecuta en un servidor de OVHcloud, y Cloudflare sirve la web, las teselas y los medios. El motivo está en el [ADR 0010](../adr/0010-cloud-platform.md) y el reparto, en el [diagrama de despliegue](deployment.md). En local, todo se levanta con el [entorno en Docker](../development/local-environment.md).
@@ -186,5 +186,5 @@ Son objetivos que la fase 0 debe confirmar en un móvil de gama media con conexi
 ## Límites conocidos
 
 - Si el backend cae, el mapa sigue funcionando desde la CDN, pero no la búsqueda ni la edición. De las fichas, solo se ven las que la CDN tenga guardadas.
-- El árbol genealógico puede ir unos instantes por detrás de la ficha, porque Neo4j se actualiza después de publicar.
+- Desde la fase 5, si Neo4j está parado no se puede publicar, aunque sí guardar borradores y revisar. El motivo está en el [ADR 0015](../adr/0015-graph-in-step.md).
 - Las costas son las actuales en todas las épocas. Es incorrecto en zonas como la antigua Mesopotamia, y se avisa al usuario.
