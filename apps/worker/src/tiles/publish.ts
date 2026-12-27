@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Database } from '@histograph/db';
 import { type BaseFiles, buildBase } from './base.ts';
 import { buildCities } from './cities.ts';
+import { buildDisputes } from './disputes.ts';
 import type { Storage } from './storage.ts';
 import { buildEpoch, prepareTerritories } from './territories.ts';
 import { heaviestTile } from './tile-size.ts';
@@ -10,6 +11,7 @@ import { heaviestTile } from './tile-size.ts';
 export interface Manifest {
   base: string;
   cities: string;
+  disputes: string;
   /** In order, and without gaps. Without files, there is no data for those years. */
   epochs: { from: number; to: number; files: { tiles: string; index: string } | null }[];
   sources: { title: string; url: string; license: string; attribution: string }[];
@@ -56,6 +58,7 @@ export async function publishTiles(
 
   const base = await putTiles('base', await buildBase(baseFiles));
   const cities = await put('cities', 'json', JSON.stringify(await buildCities(database)));
+  const disputes = await put('disputes', 'json', JSON.stringify(await buildDisputes(database)));
 
   // One connection, because the prepared territories live in a temporary table. Tippecanoe
   // already uses every processor, so building several epochs at once would not be faster.
@@ -77,7 +80,7 @@ export async function publishTiles(
     .select(['title', 'url', 'license', 'attribution'])
     .orderBy('code')
     .execute();
-  const manifest: Manifest = { base, cities, epochs, sources };
+  const manifest: Manifest = { base, cities, disputes, epochs, sources };
   await storage.put('manifest.json', JSON.stringify(manifest), {
     type: 'application/json',
     immutable: false,

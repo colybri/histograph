@@ -2,16 +2,17 @@
 import { createDatabase } from '@histograph/db';
 import citiesFile from '../../../data/cities.json' with { type: 'json' };
 import cliopatria from '../../../data/cliopatria.json' with { type: 'json' };
+import disputesFile from '../../../data/disputes.json' with { type: 'json' };
 import spanishNames from '../../../data/names-es.json' with { type: 'json' };
 import naturalEarth from '../../../data/natural-earth.json' with { type: 'json' };
 import referenceCases from '../../../data/reference-cases.json' with { type: 'json' };
 import { required } from './environment.ts';
 import { importCities } from './import/cities.ts';
+import { type Dispute, importDisputes } from './import/disputes.ts';
 import { download, unzipSingle } from './import/download.ts';
 import { importCliopatria } from './import/import-cliopatria.ts';
 import { importSpanishNames } from './import/names.ts';
 import type { ReferenceCase } from './import/quality.ts';
-import { saveSource } from './import/source.ts';
 import { publishTiles } from './tiles/publish.ts';
 import { storageFromEnvironment } from './tiles/storage.ts';
 
@@ -28,14 +29,19 @@ try {
     file,
   );
   const untranslated = await importSpanishNames(database, spanishNames);
-  await saveSource(database, naturalEarth.source);
+  const disputes = await importDisputes(
+    database,
+    naturalEarth.source,
+    await download(disputesFile.file),
+    disputesFile.disputes as Dispute[],
+  );
   const { cities, warnings: cityWarnings } = await importCities(database, citiesFile);
   warnings.push(...cityWarnings);
   for (const name of untranslated) warnings.push(`${name} has no Spanish name`);
   for (const warning of warnings) console.log(`Warning: ${warning}`);
   console.log(
     `Imported ${imported.entities} entities, ${imported.territories} territories, ` +
-      `${imported.relations} relations and ${cities} cities, with ${warnings.length} warnings`,
+      `${imported.relations} relations, ${cities} cities and ${disputes} disputes, with ${warnings.length} warnings`,
   );
 
   if (process.env.TILES_PUBLIC_READ === 'true') await storage.allowPublicRead();

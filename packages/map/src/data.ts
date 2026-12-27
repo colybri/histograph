@@ -9,6 +9,7 @@ export interface Epoch {
 export interface Manifest {
   base: string;
   cities: string;
+  disputes: string;
   epochs: Epoch[];
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
@@ -79,6 +80,36 @@ export interface City {
   capital: [from: number, to: number][];
 }
 
+/** Land that several parties claim. The map shows it over the borders, without taking sides. */
+export interface Dispute {
+  slug: string;
+  name: string;
+  from: number;
+  to: number;
+  /** Where its dates and its parties are explained. */
+  reference: string;
+  parties: Party[];
+}
+
+export interface Party {
+  role: 'controls' | 'claims';
+  name: string;
+  /** Its address on the map, or null if it is not a state there. */
+  state: string | null;
+  from: number;
+  to: number;
+}
+
+export interface Disputes {
+  type: 'FeatureCollection';
+  features: {
+    type: 'Feature';
+    id: number;
+    geometry: { type: 'MultiPolygon'; coordinates: [number, number][][][] };
+    properties: Dispute;
+  }[];
+}
+
 export const readCities = (index: CityIndex): City[] =>
   index.map(([slug, name, longitude, latitude, from, to, prominence, years], id) => ({
     ...{ id, slug, name, point: [longitude, latitude], from, to, prominence },
@@ -106,8 +137,8 @@ export function readIndex({ entities, territories }: EpochIndex): Territory[] {
   );
 }
 
-export const inYear = (territories: readonly Territory[], year: number): Territory[] =>
-  territories.filter((t) => t.from <= year && t.to >= year);
+export const inYear = <T extends { from: number; to: number }>(all: readonly T[], year: number) =>
+  all.filter(({ from, to }) => from <= year && to >= year);
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
@@ -121,6 +152,9 @@ export const fetchRelief = (tilesUrl: string) => fetchJson<Relief>(`${tilesUrl}/
 
 export const fetchTerritories = async (tilesUrl: string, epoch: Epoch): Promise<Territory[]> =>
   epoch.files ? readIndex(await fetchJson<EpochIndex>(`${tilesUrl}/${epoch.files.index}`)) : [];
+
+export const fetchDisputes = (tilesUrl: string, { disputes }: Manifest) =>
+  fetchJson<Disputes>(`${tilesUrl}/${disputes}`);
 
 export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
   readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));

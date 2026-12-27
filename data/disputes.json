@@ -1,0 +1,1015 @@
+{
+  "file": {
+    "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_disputed_areas.geojson",
+    "sha256": "9cafef8b7dfb6b164dc58f218f981f4ace9f716f6c03795d4c62d1ac9f3d50f5"
+  },
+  "disputes": [
+    {
+      "slug": "abkhazia",
+      "es": "Abjasia",
+      "en": "Abkhazia",
+      "areas": ["B35"],
+      "from": 1992,
+      "reference": "https://en.wikipedia.org/wiki/Abkhazia",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Abjasia"
+        },
+        {
+          "role": "claims",
+          "name": "Georgia",
+          "state": "georgia"
+        }
+      ]
+    },
+    {
+      "slug": "abu-musa",
+      "es": "Abu Musa",
+      "en": "Abu Musa",
+      "areas": ["B73"],
+      "from": 1971,
+      "reference": "https://en.wikipedia.org/wiki/Abu_Musa",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Irán",
+          "state": "islamic-republic-of-iran"
+        },
+        {
+          "role": "claims",
+          "name": "Emiratos Árabes Unidos",
+          "state": "united-arab-emirates"
+        }
+      ]
+    },
+    {
+      "slug": "abyei",
+      "es": "Abyei",
+      "en": "Abyei",
+      "areas": ["B13"],
+      "from": 2011,
+      "reference": "https://en.wikipedia.org/wiki/Abyei",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Sudán",
+          "state": "republic-of-sudan"
+        },
+        {
+          "role": "claims",
+          "name": "Sudán del Sur",
+          "state": "south-sudan"
+        }
+      ]
+    },
+    {
+      "slug": "aksai-chin",
+      "es": "Aksai Chin",
+      "en": "Aksai Chin",
+      "areas": ["B07"],
+      "from": 1962,
+      "reference": "https://en.wikipedia.org/wiki/Aksai_Chin",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        },
+        {
+          "role": "claims",
+          "name": "India",
+          "state": "republic-of-india"
+        }
+      ]
+    },
+    {
+      "slug": "arunachal-pradesh",
+      "es": "Arunachal Pradesh",
+      "en": "Arunachal Pradesh",
+      "areas": ["B00"],
+      "from": 1962,
+      "reference": "https://en.wikipedia.org/wiki/Arunachal_Pradesh",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "India",
+          "state": "republic-of-india"
+        },
+        {
+          "role": "claims",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        }
+      ]
+    },
+    {
+      "slug": "azad-kashmir",
+      "es": "Azad Cachemira",
+      "en": "Azad Kashmir",
+      "areas": ["B09"],
+      "from": 1947,
+      "reference": "https://en.wikipedia.org/wiki/Kashmir_conflict",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Pakistán",
+          "state": "islamic-republic-of-pakistan"
+        },
+        {
+          "role": "claims",
+          "name": "India",
+          "state": "republic-of-india"
+        }
+      ]
+    },
+    {
+      "slug": "belize-guatemala",
+      "es": "Sur de Belice",
+      "en": "Southern Belize",
+      "areas": ["B51"],
+      "from": 1981,
+      "reference": "https://en.wikipedia.org/wiki/Belizean%E2%80%93Guatemalan_territorial_dispute",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Belice",
+          "state": "belize"
+        },
+        {
+          "role": "claims",
+          "name": "Guatemala",
+          "state": "guatemala"
+        }
+      ]
+    },
+    {
+      "slug": "bhutan-china",
+      "es": "Valles del oeste de Bután",
+      "en": "Western valleys of Bhutan",
+      "areas": ["B75", "B76"],
+      "from": 1959,
+      "reference": "https://en.wikipedia.org/wiki/Bhutan%E2%80%93China_border",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Bután",
+          "state": "kingdom-of-bhutan"
+        },
+        {
+          "role": "claims",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        }
+      ]
+    },
+    {
+      "slug": "ceuta",
+      "es": "Ceuta",
+      "en": "Ceuta",
+      "areas": ["B60"],
+      "from": 1956,
+      "reference": "https://en.wikipedia.org/wiki/Morocco%E2%80%93Spain_border",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "España",
+          "state": "kingdom-of-spain"
+        },
+        {
+          "role": "claims",
+          "name": "Marruecos",
+          "state": "morocco"
+        }
+      ]
+    },
+    {
+      "slug": "chagos",
+      "es": "Archipiélago de Chagos",
+      "en": "Chagos Archipelago",
+      "areas": ["B69", "B44"],
+      "from": 1980,
+      "reference": "https://en.wikipedia.org/wiki/Chagos_Archipelago_sovereignty_dispute",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Reino Unido",
+          "state": "united-kingdom"
+        },
+        {
+          "role": "claims",
+          "name": "Mauricio",
+          "state": "mauritius"
+        }
+      ]
+    },
+    {
+      "slug": "crimea",
+      "es": "Crimea",
+      "en": "Crimea",
+      "areas": ["B89"],
+      "from": 2014,
+      "reference": "https://en.wikipedia.org/wiki/Russian-occupied_territories_of_Ukraine",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Rusia",
+          "state": "russian-federation-proper"
+        },
+        {
+          "role": "claims",
+          "name": "Ucrania",
+          "state": "ukraine"
+        }
+      ]
+    },
+    {
+      "slug": "demchok",
+      "es": "Demchok",
+      "en": "Demchok",
+      "areas": ["B03"],
+      "from": 1962,
+      "reference": "https://en.wikipedia.org/wiki/Demchok_sector",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "India",
+          "state": "republic-of-india"
+        },
+        {
+          "role": "claims",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        }
+      ]
+    },
+    {
+      "slug": "donetsk",
+      "es": "Donetsk",
+      "en": "Donetsk",
+      "areas": ["C02"],
+      "from": 2014,
+      "reference": "https://en.wikipedia.org/wiki/Russian-occupied_territories_of_Ukraine",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "República Popular de Donetsk",
+          "to": 2021
+        },
+        {
+          "role": "controls",
+          "name": "Rusia",
+          "state": "russian-federation-proper",
+          "from": 2022
+        },
+        {
+          "role": "claims",
+          "name": "Ucrania",
+          "state": "ukraine"
+        }
+      ]
+    },
+    {
+      "slug": "east-jerusalem",
+      "es": "Jerusalén Este",
+      "en": "East Jerusalem",
+      "areas": ["B98", "B78", "B79", "B99"],
+      "from": 1967,
+      "reference": "https://en.wikipedia.org/wiki/Israeli-occupied_territories",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Israel",
+          "state": "state-of-israel"
+        },
+        {
+          "role": "claims",
+          "name": "Palestina",
+          "from": 1988
+        }
+      ]
+    },
+    {
+      "slug": "essequibo",
+      "es": "Guayana Esequiba",
+      "en": "Essequibo",
+      "areas": ["B56"],
+      "from": 1962,
+      "reference": "https://en.wikipedia.org/wiki/Guyana%E2%80%93Venezuela_territorial_dispute",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Reino Unido",
+          "state": "united-kingdom",
+          "to": 1965
+        },
+        {
+          "role": "controls",
+          "name": "Guyana",
+          "state": "guyana",
+          "from": 1966
+        },
+        {
+          "role": "claims",
+          "name": "Venezuela",
+          "state": "venezuela"
+        }
+      ]
+    },
+    {
+      "slug": "falkland-islands",
+      "es": "Islas Malvinas",
+      "en": "Falkland Islands",
+      "areas": ["B12"],
+      "from": 1833,
+      "reference": "https://en.wikipedia.org/wiki/Falkland_Islands_sovereignty_dispute",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Reino Unido",
+          "state": "united-kingdom"
+        },
+        {
+          "role": "claims",
+          "name": "Argentina",
+          "state": "argentine-republic"
+        }
+      ]
+    },
+    {
+      "slug": "gaza",
+      "es": "Franja de Gaza",
+      "en": "Gaza Strip",
+      "areas": ["B53"],
+      "from": 1967,
+      "to": 2005,
+      "reference": "https://en.wikipedia.org/wiki/Israeli-occupied_territories",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Israel",
+          "state": "state-of-israel"
+        },
+        {
+          "role": "claims",
+          "name": "Palestina",
+          "from": 1988
+        }
+      ]
+    },
+    {
+      "slug": "gibraltar",
+      "es": "Gibraltar",
+      "en": "Gibraltar",
+      "areas": ["B55"],
+      "from": 1713,
+      "reference": "https://en.wikipedia.org/wiki/Status_of_Gibraltar",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Reino Unido",
+          "state": "united-kingdom"
+        },
+        {
+          "role": "claims",
+          "name": "España",
+          "state": "kingdom-of-spain"
+        }
+      ]
+    },
+    {
+      "slug": "gilgit-baltistan",
+      "es": "Gilgit-Baltistán",
+      "en": "Gilgit-Baltistan",
+      "areas": ["B08"],
+      "from": 1947,
+      "reference": "https://en.wikipedia.org/wiki/Kashmir_conflict",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Pakistán",
+          "state": "islamic-republic-of-pakistan"
+        },
+        {
+          "role": "claims",
+          "name": "India",
+          "state": "republic-of-india"
+        }
+      ]
+    },
+    {
+      "slug": "golan-heights",
+      "es": "Altos del Golán",
+      "en": "Golan Heights",
+      "areas": ["B16"],
+      "from": 1967,
+      "reference": "https://en.wikipedia.org/wiki/Israeli-occupied_territories",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Israel",
+          "state": "state-of-israel"
+        },
+        {
+          "role": "claims",
+          "name": "Siria",
+          "state": "syrian-arab-republic"
+        }
+      ]
+    },
+    {
+      "slug": "halaib",
+      "es": "Triángulo de Halaib",
+      "en": "Halaib Triangle",
+      "areas": ["B93"],
+      "from": 1956,
+      "reference": "https://en.wikipedia.org/wiki/Halaib_Triangle",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Egipto",
+          "state": "arab-republic-of-egypt",
+          "from": 1994
+        },
+        {
+          "role": "claims",
+          "name": "Egipto",
+          "state": "arab-republic-of-egypt",
+          "to": 1993
+        },
+        {
+          "role": "claims",
+          "name": "Sudán",
+          "state": "republic-of-sudan"
+        }
+      ]
+    },
+    {
+      "slug": "ilemi",
+      "es": "Triángulo de Ilemi",
+      "en": "Ilemi Triangle",
+      "areas": ["B17", "B74"],
+      "from": 1963,
+      "reference": "https://en.wikipedia.org/wiki/Ilemi_Triangle",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Kenia",
+          "state": "republic-of-kenya"
+        },
+        {
+          "role": "claims",
+          "name": "Sudán",
+          "state": "republic-of-sudan",
+          "to": 2010
+        },
+        {
+          "role": "claims",
+          "name": "Sudán del Sur",
+          "state": "south-sudan",
+          "from": 2011
+        }
+      ]
+    },
+    {
+      "slug": "jammu-and-kashmir",
+      "es": "Cachemira",
+      "en": "Kashmir",
+      "areas": ["B05"],
+      "from": 1947,
+      "reference": "https://en.wikipedia.org/wiki/Kashmir_conflict",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "India",
+          "state": "republic-of-india"
+        },
+        {
+          "role": "claims",
+          "name": "Pakistán",
+          "state": "islamic-republic-of-pakistan"
+        }
+      ]
+    },
+    {
+      "slug": "kosovo",
+      "es": "Kosovo",
+      "en": "Kosovo",
+      "areas": ["B57"],
+      "from": 2008,
+      "reference": "https://en.wikipedia.org/wiki/Kosovo",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Kosovo",
+          "state": "kosovo"
+        },
+        {
+          "role": "claims",
+          "name": "Serbia",
+          "state": "republic-of-serbia"
+        }
+      ]
+    },
+    {
+      "slug": "kuril-islands",
+      "es": "Sur de las islas Kuriles",
+      "en": "Southern Kuril Islands",
+      "areas": ["B29"],
+      "from": 1956,
+      "reference": "https://en.wikipedia.org/wiki/Kuril_Islands_dispute",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Unión Soviética",
+          "to": 1991
+        },
+        {
+          "role": "controls",
+          "name": "Rusia",
+          "state": "russian-federation-proper",
+          "from": 1992
+        },
+        {
+          "role": "claims",
+          "name": "Japón",
+          "state": "japan"
+        }
+      ]
+    },
+    {
+      "slug": "lawa-headwaters",
+      "es": "Cabeceras del Lawa",
+      "en": "Lawa headwaters",
+      "areas": ["B14"],
+      "from": 1915,
+      "reference": "https://en.wikipedia.org/wiki/Borders_of_Suriname",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Francia",
+          "state": "french-fifth-republic"
+        },
+        {
+          "role": "claims",
+          "name": "Países Bajos",
+          "to": 1974
+        },
+        {
+          "role": "claims",
+          "name": "Surinam",
+          "state": "republic-of-suriname",
+          "from": 1975
+        }
+      ]
+    },
+    {
+      "slug": "luhansk",
+      "es": "Lugansk",
+      "en": "Luhansk",
+      "areas": ["C03"],
+      "from": 2014,
+      "reference": "https://en.wikipedia.org/wiki/Russian-occupied_territories_of_Ukraine",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "República Popular de Lugansk",
+          "to": 2021
+        },
+        {
+          "role": "controls",
+          "name": "Rusia",
+          "state": "russian-federation-proper",
+          "from": 2022
+        },
+        {
+          "role": "claims",
+          "name": "Ucrania",
+          "state": "ukraine"
+        }
+      ]
+    },
+    {
+      "slug": "mayotte",
+      "es": "Mayotte",
+      "en": "Mayotte",
+      "areas": ["B22"],
+      "from": 1975,
+      "reference": "https://en.wikipedia.org/wiki/Comoros",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Francia",
+          "state": "french-fifth-republic"
+        },
+        {
+          "role": "claims",
+          "name": "Comoras"
+        }
+      ]
+    },
+    {
+      "slug": "melilla",
+      "es": "Melilla",
+      "en": "Melilla",
+      "areas": ["B61"],
+      "from": 1956,
+      "reference": "https://en.wikipedia.org/wiki/Morocco%E2%80%93Spain_border",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "España",
+          "state": "kingdom-of-spain"
+        },
+        {
+          "role": "claims",
+          "name": "Marruecos",
+          "state": "morocco"
+        }
+      ]
+    },
+    {
+      "slug": "nagorno-karabakh",
+      "es": "Alto Karabaj",
+      "en": "Nagorno-Karabakh",
+      "areas": ["B38"],
+      "from": 1992,
+      "to": 2023,
+      "reference": "https://en.wikipedia.org/wiki/Republic_of_Artsakh",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "República de Artsaj"
+        },
+        {
+          "role": "claims",
+          "name": "Azerbaiyán",
+          "state": "republic-of-azerbaijan"
+        }
+      ]
+    },
+    {
+      "slug": "northern-cyprus",
+      "es": "Norte de Chipre",
+      "en": "Northern Cyprus",
+      "areas": ["B20"],
+      "from": 1974,
+      "reference": "https://en.wikipedia.org/wiki/Northern_Cyprus",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Turquía",
+          "to": 1982
+        },
+        {
+          "role": "controls",
+          "name": "Chipre del Norte",
+          "state": "turkish-republic-of-northern-cyprus",
+          "from": 1983
+        },
+        {
+          "role": "claims",
+          "name": "Chipre",
+          "state": "republic-of-cyprus"
+        }
+      ]
+    },
+    {
+      "slug": "olivenza",
+      "es": "Olivenza",
+      "en": "Olivenza",
+      "areas": ["B67"],
+      "from": 1815,
+      "reference": "https://en.wikipedia.org/wiki/Olivenza",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "España",
+          "state": "kingdom-of-spain"
+        },
+        {
+          "role": "claims",
+          "name": "Portugal",
+          "state": "portugal"
+        }
+      ]
+    },
+    {
+      "slug": "paracel-islands",
+      "es": "Islas Paracelso",
+      "en": "Paracel Islands",
+      "areas": ["B47"],
+      "from": 1974,
+      "reference": "https://en.wikipedia.org/wiki/Paracel_Islands",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        },
+        {
+          "role": "claims",
+          "name": "Vietnam",
+          "state": "socialist-republic-of-vietnam"
+        },
+        {
+          "role": "claims",
+          "name": "Taiwán",
+          "state": "republic-of-china"
+        }
+      ]
+    },
+    {
+      "slug": "patagonian-ice-field",
+      "es": "Campo de Hielo Patagónico Sur",
+      "en": "Southern Patagonian Ice Field",
+      "areas": ["B97"],
+      "from": 1998,
+      "reference": "https://en.wikipedia.org/wiki/Southern_Patagonian_Ice_Field_dispute",
+      "parties": [
+        {
+          "role": "claims",
+          "name": "Argentina",
+          "state": "argentine-republic"
+        },
+        {
+          "role": "claims",
+          "name": "Chile",
+          "state": "republic-of-chile"
+        }
+      ]
+    },
+    {
+      "slug": "senkaku-islands",
+      "es": "Islas Senkaku",
+      "en": "Senkaku Islands",
+      "areas": ["B18"],
+      "from": 1971,
+      "reference": "https://en.wikipedia.org/wiki/Senkaku_Islands_dispute",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Estados Unidos",
+          "to": 1971
+        },
+        {
+          "role": "controls",
+          "name": "Japón",
+          "state": "japan",
+          "from": 1972
+        },
+        {
+          "role": "claims",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        },
+        {
+          "role": "claims",
+          "name": "Taiwán",
+          "state": "republic-of-china"
+        }
+      ]
+    },
+    {
+      "slug": "shaksgam",
+      "es": "Valle de Shaksgam",
+      "en": "Shaksgam Valley",
+      "areas": ["B06"],
+      "from": 1963,
+      "reference": "https://en.wikipedia.org/wiki/Sino-Indian_border_dispute",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        },
+        {
+          "role": "claims",
+          "name": "India",
+          "state": "republic-of-india"
+        }
+      ]
+    },
+    {
+      "slug": "siachen",
+      "es": "Glaciar de Siachen",
+      "en": "Siachen Glacier",
+      "areas": ["B45"],
+      "from": 1984,
+      "reference": "https://en.wikipedia.org/wiki/Siachen_conflict",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "India",
+          "state": "republic-of-india"
+        },
+        {
+          "role": "claims",
+          "name": "Pakistán",
+          "state": "islamic-republic-of-pakistan"
+        }
+      ]
+    },
+    {
+      "slug": "somaliland",
+      "es": "Somalilandia",
+      "en": "Somaliland",
+      "areas": ["B30"],
+      "from": 1991,
+      "reference": "https://en.wikipedia.org/wiki/Somaliland",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Somalilandia"
+        },
+        {
+          "role": "claims",
+          "name": "Somalia",
+          "state": "federal-republic-of-somalia"
+        }
+      ]
+    },
+    {
+      "slug": "south-georgia",
+      "es": "Georgia del Sur",
+      "en": "South Georgia",
+      "areas": ["B32"],
+      "from": 1927,
+      "reference": "https://en.wikipedia.org/wiki/South_Georgia_and_the_South_Sandwich_Islands",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Reino Unido",
+          "state": "united-kingdom"
+        },
+        {
+          "role": "claims",
+          "name": "Argentina",
+          "state": "argentine-republic"
+        }
+      ]
+    },
+    {
+      "slug": "south-ossetia",
+      "es": "Osetia del Sur",
+      "en": "South Ossetia",
+      "areas": ["B37"],
+      "from": 1991,
+      "reference": "https://en.wikipedia.org/wiki/South_Ossetia",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Osetia del Sur"
+        },
+        {
+          "role": "claims",
+          "name": "Georgia",
+          "state": "georgia"
+        }
+      ]
+    },
+    {
+      "slug": "south-sandwich-islands",
+      "es": "Islas Sandwich del Sur",
+      "en": "South Sandwich Islands",
+      "areas": ["B33"],
+      "from": 1938,
+      "reference": "https://en.wikipedia.org/wiki/South_Georgia_and_the_South_Sandwich_Islands",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Reino Unido",
+          "state": "united-kingdom"
+        },
+        {
+          "role": "claims",
+          "name": "Argentina",
+          "state": "argentine-republic"
+        }
+      ]
+    },
+    {
+      "slug": "taiwan",
+      "es": "Taiwán",
+      "en": "Taiwan",
+      "areas": ["B77"],
+      "from": 1949,
+      "reference": "https://en.wikipedia.org/wiki/Political_status_of_Taiwan",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Taiwán",
+          "state": "republic-of-china"
+        },
+        {
+          "role": "claims",
+          "name": "China",
+          "state": "peoples-republic-of-china"
+        }
+      ]
+    },
+    {
+      "slug": "tigri",
+      "es": "Región de Tigri",
+      "en": "Tigri Area",
+      "areas": ["B15"],
+      "from": 1969,
+      "reference": "https://en.wikipedia.org/wiki/Tigri_Area",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Guyana",
+          "state": "guyana"
+        },
+        {
+          "role": "claims",
+          "name": "Países Bajos",
+          "to": 1974
+        },
+        {
+          "role": "claims",
+          "name": "Surinam",
+          "state": "republic-of-suriname",
+          "from": 1975
+        }
+      ]
+    },
+    {
+      "slug": "transnistria",
+      "es": "Transnistria",
+      "en": "Transnistria",
+      "areas": ["B36"],
+      "from": 1991,
+      "reference": "https://en.wikipedia.org/wiki/Transnistria",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Transnistria"
+        },
+        {
+          "role": "claims",
+          "name": "Moldavia",
+          "state": "republic-of-moldova"
+        }
+      ]
+    },
+    {
+      "slug": "west-bank",
+      "es": "Cisjordania",
+      "en": "West Bank",
+      "areas": ["B54"],
+      "from": 1967,
+      "reference": "https://en.wikipedia.org/wiki/Israeli-occupied_territories",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Israel",
+          "state": "state-of-israel"
+        },
+        {
+          "role": "claims",
+          "name": "Palestina",
+          "from": 1988
+        }
+      ]
+    },
+    {
+      "slug": "western-sahara",
+      "es": "Sahara Occidental, al oeste del muro",
+      "en": "Western Sahara, west of the berm",
+      "areas": ["B19"],
+      "from": 1976,
+      "reference": "https://en.wikipedia.org/wiki/Political_status_of_Western_Sahara",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "Marruecos",
+          "state": "morocco"
+        },
+        {
+          "role": "claims",
+          "name": "República Árabe Saharaui Democrática"
+        }
+      ]
+    },
+    {
+      "slug": "western-sahara-east",
+      "es": "Sahara Occidental, al este del muro",
+      "en": "Western Sahara, east of the berm",
+      "areas": ["B28"],
+      "from": 1976,
+      "reference": "https://en.wikipedia.org/wiki/Political_status_of_Western_Sahara",
+      "parties": [
+        {
+          "role": "controls",
+          "name": "República Árabe Saharaui Democrática"
+        },
+        {
+          "role": "claims",
+          "name": "Marruecos",
+          "state": "morocco"
+        }
+      ]
+    }
+  ]
+}

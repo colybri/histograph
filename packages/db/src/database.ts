@@ -64,6 +64,23 @@ export interface Schema {
     prominence: number;
     import_batch_id: string | null;
   };
+  dispute: {
+    id: string;
+    slug: string;
+    name_es: string;
+    name_en: string;
+    valid: string;
+    geom: string;
+    reference_url: string;
+  };
+  dispute_party: {
+    dispute_id: string;
+    role: 'controls' | 'claims';
+    position: number;
+    name: string;
+    entity_id: string | null;
+    valid: string;
+  };
   relation_type: { code: string; subject_kind: string; object_kind: string };
   entity_relation: {
     id: Generated<string>;
@@ -79,6 +96,7 @@ export interface Schema {
     territory_version_id: string | null;
     entity_relation_id: string | null;
     city_id: string | null;
+    dispute_id: string | null;
     locator: string;
   };
 }
