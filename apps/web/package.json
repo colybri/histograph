@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@astrojs/react": "7.1.11",
+    "@fontsource/alegreya-sans": "6.0.0",
     "@histograph/map": "workspace:*",
     "astro": "7.5.3",
     "react": "catalog:",

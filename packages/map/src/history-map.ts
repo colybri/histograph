@@ -8,14 +8,24 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
-import { type Epoch, fetchTerritories, inYear, type Manifest, type Territory } from './data.ts';
+import {
+  type Epoch,
+  fetchRelief,
+  fetchTerritories,
+  inYear,
+  type Manifest,
+  type Relief,
+  type Territory,
+} from './data.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
-import { FONT, INK, LAND, SEA, territoryColour, WATER, whenOn } from './style.ts';
+import { FONT, INK, LAND, RELIEF, SEA, territoryColour, WATER, whenOn } from './style.ts';
 import { t } from './text.ts';
 import type { Timeline } from './timeline.ts';
 
 setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
+
+const TERRITORIES_END = 'territories-end';
 
 /** From ADR 0005: the borders are not exact enough to go any closer. */
 const MAX_ZOOM = 8;
@@ -33,6 +43,8 @@ export interface HistoryMapOptions {
   timeline: Timeline;
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
+  /** The relief has arrived, and its source has to be named. */
+  onRelief: (relief: Relief) => void;
 }
 
 /** The map of one year. Moving inside an epoch, or to the next one, does not use the network. */
@@ -41,12 +53,15 @@ export class HistoryMap {
   readonly #options: HistoryMapOptions;
   readonly #epochs = new Map<number, Promise<LoadedEpoch>>();
   #current = -1;
+  #removed = false;
+  #reliefAsked = false;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
 
   private constructor(map: MapLibre, options: HistoryMapOptions) {
     this.#map = map;
     this.#options = options;
+    map.on('idle', () => this.#setBusy(false));
     map.on('click', ({ point }) => {
       // Only this epoch: the ids mean other territories in the ones that wait next to it.
       const layers = [`${sourceOf(this.#current)}-fill`].filter((id) => map.getLayer(id));
@@ -92,7 +107,9 @@ export class HistoryMap {
         },
         layers: [
           { id: 'land', type: 'background', paint: { 'background-color': LAND } },
-          // The territories go here. The water covers them, because their coasts are not exact.
+          // The territories go before this one, which draws nothing, and the relief after it.
+          { id: TERRITORIES_END, type: 'background', layout: { visibility: 'none' } },
+          // The water covers the territories, because their coasts are not exact.
           {
             id: 'rivers',
             type: 'line',
@@ -163,6 +180,25 @@ export class HistoryMap {
     return new HistoryMap(map, options);
   }
 
+  /** The shadows are on top of the territories, so that they show through their colours. */
+  async #addRelief(): Promise<void> {
+    const { tilesUrl, onRelief } = this.#options;
+    const relief = await fetchRelief(tilesUrl);
+    if (this.#removed) return;
+    this.#setBusy(true);
+    this.#map.addSource('relief', {
+      type: 'raster-dem',
+      url: `pmtiles://${tilesUrl}/${relief.tiles}`,
+      encoding: 'terrarium',
+      tileSize: 512,
+    });
+    this.#map.addLayer(
+      { id: 'relief', type: 'hillshade', source: 'relief', paint: RELIEF },
+      'rivers',
+    );
+    onRelief(relief);
+  }
+
   /** Shows a year and returns its territories, or nothing if another was asked for meanwhile. */
   async show(year: number): Promise<Territory[] | undefined> {
     const turn = ++this.#turn;
@@ -178,8 +214,13 @@ export class HistoryMap {
       // The neighbours wait until the map has what it needs to draw this year.
       this.#map.once('idle', () => {
         if (this.#current === index) this.#keepAround(index);
+        if (this.#reliefAsked) return;
+        this.#reliefAsked = true;
+        // Without relief the map is still useful.
+        this.#addRelief().catch((error) => console.warn(error));
       });
     }
+    this.#setBusy(true);
     const territories = inYear(epoch.territories, year);
     this.#turnOn(index, epoch, territories);
     this.#map.getSource<GeoJSONSource>('labels')?.setData({
@@ -198,7 +239,13 @@ export class HistoryMap {
 
   remove(): void {
     this.#turn++;
+    this.#removed = true;
     this.#map.remove();
+  }
+
+  /** Until everything asked for is drawn. */
+  #setBusy(busy: boolean): void {
+    this.#options.container.setAttribute('aria-busy', String(busy));
   }
 
   #load(index: number): Promise<LoadedEpoch> {
@@ -233,7 +280,7 @@ export class HistoryMap {
             'fill-opacity': whenOn(0.8),
           },
         },
-        'rivers',
+        TERRITORIES_END,
       );
       for (const [layer, width, opacity] of [
         ['territories', 0.7, 0.55],
@@ -252,7 +299,7 @@ export class HistoryMap {
               'line-opacity': whenOn(opacity),
             },
           },
-          'rivers',
+          TERRITORIES_END,
         );
       }
     }

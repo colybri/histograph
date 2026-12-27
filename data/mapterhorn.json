@@ -1,0 +1,14 @@
+{
+  "source": {
+    "code": "mapterhorn",
+    "title": "Mapterhorn",
+    "version": "2026-10-22",
+    "url": "https://mapterhorn.com/attribution",
+    "license": "Open data from several agencies",
+    "attribution": "Mapterhorn"
+  },
+  "file": {
+    "url": "https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/mapterhorn/mapterhorn/planet.pmtiles",
+    "etag": "0840d4abff433ea311835b8f03815ee3-5299"
+  }
+}

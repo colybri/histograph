@@ -98,6 +98,8 @@ jobs:
       - run: make up
       # Runs the checks on the historical data, and on the size of the tiles.
       - run: make seed
+      # The first zooms only: they weigh 24 MB, and 3.2 GB up to the last one.
+      - run: make relief zoom=4
       - run: make test
       - *pnpm
       - *node

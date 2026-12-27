@@ -16,6 +16,17 @@ test('the site says when the map does not load, and lets try again', async ({ pa
   await expect.poll(() => attempts).toBe(2);
 });
 
+test('the site names its sources with the notices that they ask for', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4321/fuentes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fuentes y licencias');
+  for (const notice of ['CC BY 4.0', 'produced using Copernicus WorldDEM-30', 'R 8JHs 131']) {
+    await expect(page.getByRole('main')).toContainText(notice, { ignoreCase: true });
+  }
+  await expectAccessible(page);
+  await page.getByRole('link', { name: 'Volver al mapa' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Histograph');
+});
+
 test('the panel reaches the API and is accessible', async ({ page }) => {
   await page.goto('http://127.0.0.1:5173');
   await expect(page.getByRole('status')).toHaveText('API conectada. Versión: e2e');

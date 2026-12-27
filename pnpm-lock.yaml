@@ -328,6 +328,9 @@ importers:
       '@astrojs/react':
         specifier: 7.1.11
         version: 7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@fontsource/alegreya-sans':
+        specifier: 6.0.0
+        version: 6.0.0
       '@histograph/map':
         specifier: workspace:*
         version: link:../../packages/map
@@ -377,6 +380,9 @@ importers:
       pmtiles:
         specifier: 4.5.0
         version: 4.5.0
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.12)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -9694,7 +9700,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
       '@types/node': 26.6.12
-    optional: true
 
   shebang-command@2.0.0:
     dependencies:

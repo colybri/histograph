@@ -86,7 +86,9 @@ for (const [name, address] of [
   test(`draws ${name}`, async ({ page }) => {
     await open(page, address);
     await expect(states(page)).toBeVisible();
-    await page.waitForLoadState('networkidle');
+    // The relief comes last, and its source is named when it starts to arrive.
+    await expect(page.getByRole('link', { name: 'Mapterhorn' })).toBeVisible();
+    await expect(page.locator('.atlas-map')).toHaveAttribute('aria-busy', 'false');
     await expect(page).toHaveScreenshot(`${name}.png`);
   });
 }

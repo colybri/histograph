@@ -3,25 +3,16 @@ import { createDatabase } from '@histograph/db';
 import cliopatria from '../../../data/cliopatria.json' with { type: 'json' };
 import naturalEarth from '../../../data/natural-earth.json' with { type: 'json' };
 import referenceCases from '../../../data/reference-cases.json' with { type: 'json' };
+import { required } from './environment.ts';
 import { download, unzipSingle } from './import/download.ts';
 import { importCliopatria } from './import/import-cliopatria.ts';
 import type { ReferenceCase } from './import/quality.ts';
 import { saveSource } from './import/source.ts';
 import { publishTiles } from './tiles/publish.ts';
-import { S3Storage } from './tiles/storage.ts';
-
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is required`);
-  return value;
-}
+import { storageFromEnvironment } from './tiles/storage.ts';
 
 const database = createDatabase(required('DATABASE_URL'));
-const storage = new S3Storage({
-  bucketUrl: required('TILES_BUCKET_URL'),
-  accessKeyId: required('S3_ACCESS_KEY'),
-  secretAccessKey: required('S3_SECRET_KEY'),
-});
+const storage = storageFromEnvironment();
 
 try {
   const file = unzipSingle(await download(cliopatria.file));

@@ -12,6 +12,13 @@ export interface Manifest {
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
 
+/** Published apart, and it can be missing: the map also works without it. */
+export interface Relief {
+  tiles: string;
+  maxZoom: number;
+  source: { title: string; url: string; license: string; attribution: string };
+}
+
 interface EpochIndex {
   entities: [slug: string, name: string][];
   territories: [
@@ -75,6 +82,8 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 export const fetchManifest = (tilesUrl: string) => fetchJson<Manifest>(`${tilesUrl}/manifest.json`);
+
+export const fetchRelief = (tilesUrl: string) => fetchJson<Relief>(`${tilesUrl}/relief.json`);
 
 export const fetchTerritories = async (tilesUrl: string, epoch: Epoch): Promise<Territory[]> =>
   epoch.files ? readIndex(await fetchJson<EpochIndex>(`${tilesUrl}/${epoch.files.index}`)) : [];
