@@ -53,7 +53,8 @@ test('plays and stops', async ({ page }) => {
 });
 
 test('says what is in a place, on the map and in the list', async ({ page }) => {
-  await open(page, '/?year=117#5/42.5/12.5');
+  // Far from any city, which would open instead.
+  await open(page, '/?year=117#6/38.75/-2.5');
   await expect(states(page)).toBeVisible();
   const map = page.getByRole('region', { name: 'Mapa de estados e imperios' });
   const panel = page.getByRole('heading', { name: 'Imperio romano' });
