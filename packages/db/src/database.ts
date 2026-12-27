@@ -111,17 +111,36 @@ export interface Schema {
     since: GeneratedAlways<'founded' | 'recorded' | 'occupied' | 'person' | 'capital'>;
     prominence: GeneratedAlways<number>;
   };
-  dispute: {
+  dispute_version: {
     id: string;
+    dispute_id: string;
     slug: string;
     name_es: string;
     name_en: string;
     valid: string;
     geom: string;
-    reference_url: string;
+    /** Where the dates and the parties of an imported one are explained. */
+    reference_url: string | null;
+    change_id: Generated<string | null>;
+    layer: Generated<string>;
+    /** The one that counts: each dispute has one. */
+    current: Generated<boolean>;
+    /** False when it says that there was no dispute. */
+    holds: Generated<boolean>;
+  };
+  /** A view: the current version of each dispute. */
+  dispute: {
+    id: GeneratedAlways<string>;
+    version_id: GeneratedAlways<string>;
+    slug: GeneratedAlways<string>;
+    name_es: GeneratedAlways<string>;
+    name_en: GeneratedAlways<string>;
+    valid: GeneratedAlways<string>;
+    geom: GeneratedAlways<string>;
+    reference_url: GeneratedAlways<string | null>;
   };
   dispute_party: {
-    dispute_id: string;
+    version_id: string;
     role: 'controls' | 'claims';
     position: number;
     name: string;
@@ -165,7 +184,7 @@ export interface Schema {
     territory_version_id: string | null;
     entity_relation_id: string | null;
     city_version_id: string | null;
-    dispute_id: string | null;
+    dispute_version_id: string | null;
     locator: string;
   };
   member: {
@@ -263,6 +282,23 @@ export interface Schema {
     valid: string;
     name_es: string | null;
     name_en: string | null;
+  };
+  change_dispute: {
+    change_id: string;
+    name_es: string;
+    name_en: string;
+    valid: string;
+    geom: string;
+    holds: boolean;
+  };
+  change_dispute_party: {
+    change_id: string;
+    position: number;
+    role: 'controls' | 'claims';
+    name: string;
+    entity_id: string | null;
+    /** Null for all the years of the dispute. */
+    valid: string | null;
   };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };
   /** Better Auth writes this table and the next one. */

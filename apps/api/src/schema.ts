@@ -12,6 +12,7 @@ import {
   type ColourChange,
   canDelete,
   canEdit,
+  type DisputeChange,
   deleteChange,
   findChange,
   listChanges,
@@ -20,10 +21,21 @@ import {
   type StateChange,
   saveCityChange,
   saveColourChange,
+  saveDisputeChange,
   saveNameChange,
   saveRelationChange,
   saveStateChange,
 } from './changes.ts';
+import {
+  bordersOfDispute,
+  bordersOfDisputeChange,
+  type Dispute,
+  type DisputeParty,
+  findDispute,
+  listDisputes,
+  partiesOfDispute,
+  partiesOfDisputeChange,
+} from './disputes.ts';
 import {
   type Citation,
   type City,
@@ -405,7 +417,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
   resolveType: ({ kind }) =>
     ({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
-      ...{ name: 'NameChange', colour: 'ColourChange' },
+      ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -533,6 +545,64 @@ builder.objectRef<ColourChange>('ColourChange').implement({
   }),
 });
 
+const DisputeRole = builder.enumType('DisputeRole', {
+  values: { CONTROLS: { value: 'controls' }, CLAIMS: { value: 'claims' } },
+} as const);
+const DisputePartyType = builder.objectRef<DisputeParty>('DisputeParty').implement({
+  description: `Who held the land or claimed it, in some of its years. ${YEAR}`,
+  fields: (t) => ({
+    role: t.field({ type: DisputeRole, resolve: ({ role }) => role }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    slug: t.exposeString('slug', {
+      nullable: true,
+      description: 'Its state on the map. Nothing if it is not one.',
+    }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+  }),
+});
+const DisputeType = builder.objectRef<Dispute>('Dispute').implement({
+  description: `Land that several parties claim. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    englishName: t.exposeString('englishName'),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+    borders: t.field({
+      type: MultiPolygonType,
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => bordersOfDispute(database, id),
+    }),
+    parties: t.field({
+      type: [DisputePartyType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => partiesOfDispute(database, id),
+    }),
+  }),
+});
+builder.objectRef<DisputeChange>('DisputeChange').implement({
+  description: 'The land was in dispute in those years. It replaces all that the map has of it.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    disputeName: t.exposeString('disputeName', { description: 'In Spanish.' }),
+    disputeEnglishName: t.exposeString('disputeEnglishName'),
+    holds: t.exposeBoolean('disputeHolds', {
+      description: 'False to take the dispute from the map.',
+    }),
+    borders: t.field({
+      type: MultiPolygonType,
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => bordersOfDisputeChange(database, id),
+    }),
+    parties: t.field({
+      type: [DisputePartyType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => partiesOfDisputeChange(database, id),
+    }),
+  }),
+});
+
 const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement({
   description: 'What a relation can go from and to.',
   fields: (t) => ({
@@ -641,6 +711,31 @@ const ColourChangeInput = builder.inputType('ColourChangeInput', {
     slug: t.string({ required: true }),
     hue: t.int({ required: true, description: 'From 0 to 11.' }),
     shade: t.int({ required: true, description: 'From 0 to 2.' }),
+    note: t.string(),
+  }),
+});
+
+const DisputePartyInput = builder.inputType('DisputePartyInput', {
+  fields: (t) => ({
+    role: t.field({ type: DisputeRole, required: true }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    slug: t.string({ description: 'Its state on the map, if it is one.' }),
+    from: t.int({ description: 'Nothing for the first year of the dispute.' }),
+    to: t.int({ description: 'Nothing for the last one.' }),
+  }),
+});
+const DisputeChangeInput = builder.inputType('DisputeChangeInput', {
+  description: `All that the map will have of the dispute. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string({ description: 'Nothing for a new one.' }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string({ required: true }),
+    holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    borders: t.field({ type: MultiPolygonType, required: true }),
+    parties: t.field({ type: [DisputePartyInput], required: true }),
+    source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),
 });
@@ -828,6 +923,18 @@ builder.queryType({
         return (await listChanges(database, page(first ?? 50, MAX_PAGE))).filter(isStateChange);
       },
     }),
+    disputes: t.field({
+      type: [DisputeType],
+      description: 'Of all the years, by name.',
+      complexity: { field: 1, multiplier: 50 },
+      resolve: (_root, _args, { database }) => listDisputes(database),
+    }),
+    dispute: t.field({
+      type: DisputeType,
+      nullable: true,
+      args: { slug: t.arg.string({ required: true }) },
+      resolve: (_root, { slug }, { database }) => findDispute(database, slug),
+    }),
     relationTypes: t.field({
       type: [RelationKinds],
       resolve: (_root, _args, { database }) => listRelationTypes(database),
@@ -981,6 +1088,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: ColourChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveColourChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveDisputeChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: DisputeChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveDisputeChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     stepChange: t.field({
       type: ChangeType,

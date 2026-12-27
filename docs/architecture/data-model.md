@@ -141,9 +141,9 @@ Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes
 
 ## Disputas
 
-Una zona en disputa no es de nadie en el modelo: `dispute` guarda su forma y sus años, y `dispute_party`, quién la controla (`controls`) y quién la reclama (`claims`), cada uno con sus años. Una parte puede no ser un estado del mapa, como Palestina, y entonces solo tiene nombre.
+Una zona en disputa no es de nadie en el modelo: `dispute_version` guarda su forma y sus años, y `dispute_party`, quién la controla (`controls`) y quién la reclama (`claims`), cada uno con sus años. Una parte puede no ser un estado del mapa, como Palestina, y entonces solo tiene nombre.
 
-El mapa raya la zona sobre el color que dé la fuente de las fronteras y no elige una versión. Las disputas se publican en un único fichero para todos los años, como las ciudades. La API todavía no las da.
+El mapa raya la zona sobre el color que dé la fuente de las fronteras y no elige una versión. Las disputas se publican en un único fichero para todos los años, como las ciudades. La API las da en `disputes` y `dispute`.
 
 ## Ciudades
 
@@ -181,6 +181,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_city`: el punto de una ciudad y qué se sabe de su primer año.
 - `change_relation`: que una entidad tuvo una relación con otra o, con `holds` a falso, que no la tuvo.
 - `change_name`: cómo se llamó un estado o una ciudad, en español, en inglés o en los dos.
+- `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
 - `change_colour`: el color de un estado y su tono dentro de un imperio. No cita ninguna fuente, porque es una decisión de quien edita el mapa.
 
 El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0014](../adr/0014-own-data-model.md).
@@ -203,16 +204,16 @@ El worker aplica los cambios en el orden en que se publicaron:
 
 - Las filas que crea un cambio llevan su `change_id`. Un estado o una ciudad nuevos toman el identificador del cambio que los añade.
 - Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
-- De una ciudad solo cuenta la última versión entera, la que tiene `current`.
+- De una ciudad o de una zona en disputa solo cuenta la última versión entera, la que tiene `current`.
 - Un nombre que llega a un extremo de la vida de lo que nombra no tiene límite por ese lado. Así sigue siendo el último, y vale también para los años que se añadan después. El `slug` no cambia con el nombre, para que las direcciones sigan funcionando.
 - Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación.
 - Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.
 - Un `located_in` tapa cualquier otro de esa ciudad en esos años, porque solo puede estar en un estado. Lo que dice una persona tapa siempre lo deducido de las fronteras.
 - El estado deducido de una ciudad no tiene versiones: se calcula otra vez cuando cambian las fronteras de su alrededor. Si un cambio mete la ciudad en un estado donde no estaba, sale de los demás.
-- Las fronteras se recortan con el mar, que está en `sea`, y sus años con el final del mapa.
+- Las fronteras se recortan con el mar, que está en `sea`, y sus años con el final del mapa. En una zona en disputa solo se recorta el terreno que no estaba antes, porque ese mar no tiene las islas más pequeñas.
 - Si un cambio no se puede aplicar, `problem` dice por qué y los demás siguen adelante. Si le faltaba una entidad, se intenta de nuevo cuando otro cambio la añade.
 
-Lo que lee el mapa y la API sale de cuatro vistas: `map_territory`, `map_relation`, `city` y `entity_name`.
+Lo que lee el mapa y la API sale de cinco vistas: `map_territory`, `map_relation`, `city`, `entity_name` y `dispute`.
 
 Unas fronteras nuevas solo cambian su estado. El vecino conserva las suyas, así que ceder terreno de uno a otro son dos cambios.
 

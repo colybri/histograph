@@ -1,5 +1,5 @@
 import { type BorderPrecision, operations } from '@histograph/contracts/panel';
-import { BorderMap, readShape, type Shape, type Tool } from '@histograph/map/editor';
+import { BorderMap, type Shape, type Tool } from '@histograph/map/editor';
 import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import {
@@ -12,8 +12,9 @@ import {
   YearsFields,
 } from './change-form.tsx';
 import type { Entity } from './entity-picker.tsx';
-import { ErrorMessage, useAction } from './form.tsx';
+import { useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { ShapeFields } from './shape-fields.tsx';
 import { formatYear } from './years.ts';
 
 const PRECISIONS: BorderPrecision[] = ['APPROXIMATE', 'MODERATE', 'LEGAL'];
@@ -94,27 +95,7 @@ export function StateEditor({ change }: { change: ChangeOf<'StateChange'> | null
               {t.copyBorders} {pressed.name} {t.inYear} {formatYear(from)}
             </button>
           )}
-          <div className="actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={shapes.length < 2}
-              onClick={() => setShapes((all) => all.slice(0, -1))}
-            >
-              {t.undo}
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={!shape}
-              onClick={() => draw(null)}
-            >
-              {t.clear}
-            </button>
-          </div>
-          <p role="status">{shape ? t.drawn : t.notDrawn}</p>
-          <ErrorMessage>{mapError || copying.error}</ErrorMessage>
-          <PasteShape onPaste={draw} />
+          <ShapeFields shapes={shapes} onShapes={setShapes} error={mapError || copying.error} />
           <label className="field">
             {t.precision}
             <select name="precision" defaultValue={change?.borderPrecision ?? 'APPROXIMATE'}>
@@ -144,39 +125,5 @@ export function StateEditor({ change }: { change: ChangeOf<'StateChange'> | null
         />
       </section>
     </div>
-  );
-}
-
-/** For whoever has the borders in a file, or cannot draw with a pointer. */
-function PasteShape({ onPaste }: { onPaste: (shape: Shape) => void }) {
-  const [text, setText] = useState('');
-  const [wrong, setWrong] = useState(false);
-  return (
-    <details>
-      <summary>{t.pasteTitle}</summary>
-      <label className="field">
-        {t.geojson}
-        <textarea
-          rows={4}
-          spellCheck={false}
-          value={text}
-          onChange={({ target }) => setText(target.value)}
-        />
-      </label>
-      <ErrorMessage>{wrong ? t.wrongGeojson : ''}</ErrorMessage>
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => {
-          const shape = readShape(text);
-          setWrong(!shape);
-          if (!shape) return;
-          onPaste(shape);
-          setText('');
-        }}
-      >
-        {t.paste}
-      </button>
-    </details>
   );
 }

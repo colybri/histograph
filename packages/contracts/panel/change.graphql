@@ -28,6 +28,19 @@ query Change($id: ID!) {
       newName
       newEnglishName
     }
+    ... on DisputeChange {
+      disputeName
+      disputeEnglishName
+      holds
+      borders
+      parties {
+        role
+        name
+        slug
+        from
+        to
+      }
+    }
     ... on ColourChange {
       colour {
         hue

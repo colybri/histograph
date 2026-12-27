@@ -18,6 +18,7 @@ function describe(change: Change): string {
     return `${t.newChanges.nombre}: ${names}`;
   }
   if (change.__typename === 'ColourChange') return t.newChanges.color;
+  if (change.__typename === 'DisputeChange' && !change.holds) return t.disputeGoes;
   const [kind = '', fresh = ''] = t.changeKinds[change.__typename];
   return change.slug ? kind : fresh;
 }

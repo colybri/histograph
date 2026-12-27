@@ -3,7 +3,14 @@ import { type RawBuilder, sql, type Transaction } from 'kysely';
 import { toSlug } from '../import/cliopatria.ts';
 import { colour } from '../import/contributions.ts';
 import { affect, findAffected, locateCities } from './city-states.ts';
-import { stackCity, stackColours, stackNames, stackRelations, stackTerritories } from './layers.ts';
+import {
+  stackCity,
+  stackColours,
+  stackDispute,
+  stackNames,
+  stackRelations,
+  stackTerritories,
+} from './layers.ts';
 
 /** Why a published change cannot reach the map. The panel explains it. */
 type Reason = 'no_land' | 'no_entity' | 'no_years';
@@ -18,7 +25,7 @@ class CannotApply extends Error {
 
 interface Published {
   id: string;
-  kind: 'state' | 'city' | 'relation' | 'name' | 'colour';
+  kind: 'state' | 'city' | 'relation' | 'name' | 'colour' | 'dispute';
   entityId: string | null;
   nameEs: string | null;
   nameEn: string | null;
@@ -79,8 +86,9 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
       CASE WHEN t.change_id IS NOT NULL THEN 'state'
         WHEN y.change_id IS NOT NULL THEN 'city'
         WHEN n.change_id IS NOT NULL THEN 'name'
-        WHEN h.change_id IS NOT NULL THEN 'colour' ELSE 'relation' END AS kind,
-      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid) * daterange(NULL, (
+        WHEN h.change_id IS NOT NULL THEN 'colour'
+        WHEN d.change_id IS NOT NULL THEN 'dispute' ELSE 'relation' END AS kind,
+      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid) * daterange(NULL, (
         SELECT max(upper(valid)) FROM territory_version WHERE change_id IS NULL
       )))::text, '') AS valid
     FROM change c
@@ -89,6 +97,7 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
     LEFT JOIN change_relation r ON r.change_id = c.id
     LEFT JOIN change_name n ON n.change_id = c.id
     LEFT JOIN change_colour h ON h.change_id = c.id
+    LEFT JOIN change_dispute d ON d.change_id = c.id
     WHERE ${which}
   `.execute(tx);
   return rows;
@@ -96,8 +105,10 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
 
 async function apply(tx: Transaction<Schema>, change: Published): Promise<void> {
   if (change.valid === 'empty') throw new CannotApply('no_years');
-  const entity = change.entityId ?? (await addEntity(tx, change));
-  await requireEntity(tx, entity);
+  const { kind, id } = change;
+  // A dispute is not an entity: its versions are all that there is of it.
+  const entity = change.entityId ?? (kind === 'dispute' ? id : await addEntity(tx, change));
+  if (kind !== 'dispute') await requireEntity(tx, entity);
   await tx
     .insertInto('source')
     .values({
@@ -112,7 +123,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
   const layer = rows[0]?.layer ?? '';
   const how = {
     ...{ state: applyBorders, city: applyCity, relation: applyRelation },
-    ...{ name: applyName, colour: applyColour },
+    ...{ name: applyName, colour: applyColour, dispute: applyDispute },
   };
   await how[change.kind](tx, change, entity, layer);
   await redraw(tx, change, entity);
@@ -121,6 +132,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
 /** Everything that a change can have added to the map. The entities go last. */
 const TABLES = [
   ...(['territory_version', 'entity_relation', 'city_version'] as const),
+  'dispute_version' as const,
   ...(['name_version', 'colour_version', 'entity'] as const),
 ] as const;
 
@@ -144,6 +156,8 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackNames(tx, entity);
   } else if (kind === 'colour') {
     await stackColours(tx, entity);
+  } else if (kind === 'dispute') {
+    await stackDispute(tx, entity);
   } else {
     await settleRelation(tx, change, entity);
   }
@@ -202,14 +216,18 @@ async function addEntity(tx: Transaction<Schema>, change: Published): Promise<st
       { entity_id: id, lang: 'en', name: nameEn },
     ])
     .execute();
-  // The ones that could not be applied because it was missing.
+  await wakeUp(tx, id);
+  return id;
+}
+
+/** The ones that could not be applied because what this change adds was missing. */
+async function wakeUp(tx: Transaction<Schema>, id: string): Promise<void> {
   await sql`
     UPDATE change SET problem = NULL
     WHERE problem = 'no_entity' AND (entity_id = ${id} OR id IN (
       SELECT change_id FROM change_relation WHERE object_id = ${id}
     ))
   `.execute(tx);
-  return id;
 }
 
 async function applyBorders(
@@ -296,6 +314,63 @@ async function applyName(
     WHERE change_id = ${id} AND name IS NOT NULL
   `.execute(tx);
   await stackNames(tx, entity);
+}
+
+/** Its last version replaces the others whole, with the parties. */
+async function applyDispute(
+  tx: Transaction<Schema>,
+  { id, nameEn, valid, locator }: Published,
+  dispute: string,
+  layer: string,
+): Promise<void> {
+  const before = await tx
+    .selectFrom('dispute_version')
+    .select('slug')
+    .where('dispute_id', '=', dispute)
+    .where('current', '=', true)
+    .executeTakeFirst();
+  if (!before && dispute !== id) throw new CannotApply('no_entity');
+  const base = toSlug(nameEn ?? '') || id.slice(0, 8);
+  const taken = await tx
+    .selectFrom('dispute_version')
+    .select('id')
+    .where('slug', '=', base)
+    .execute();
+  const slug = before?.slug ?? (taken.length ? `${base}-${id.slice(0, 8)}` : base);
+  // The sea is too coarse for some islands in dispute, so it only takes from the land that is new.
+  const { rows } = await sql`
+    WITH before AS (
+      SELECT coalesce((
+        SELECT geom FROM dispute_version WHERE dispute_id = ${dispute} AND current
+      ), 'SRID=4326;POLYGON EMPTY'::geometry) AS geom
+    ), land AS (
+      SELECT c.*, ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Union(
+        ST_Intersection(c.geom, before.geom),
+        ST_Difference(ST_Difference(c.geom, before.geom), coalesce(
+          (SELECT ST_Union(s.geom) FROM sea s WHERE ST_Intersects(s.geom, c.geom)),
+          'SRID=4326;POLYGON EMPTY'::geometry
+        ))
+      )), 3)) AS shape
+      FROM change_dispute c, before WHERE change_id = ${id}
+    )
+    INSERT INTO dispute_version
+      (id, dispute_id, slug, name_es, name_en, valid, geom, holds, change_id, layer, current)
+    SELECT ${id}, ${dispute}, ${slug}, name_es, name_en, ${valid}::daterange, shape, holds,
+      ${id}, ${layer}, false
+    FROM land WHERE NOT ST_IsEmpty(shape)
+    RETURNING id
+  `.execute(tx);
+  if (!rows.length) throw new CannotApply('no_land');
+  await sql`
+    INSERT INTO dispute_party (version_id, role, position, name, entity_id, valid)
+    SELECT change_id, role, position, name, (SELECT id FROM entity WHERE id = p.entity_id),
+      coalesce(valid, ${valid}::daterange) * ${valid}::daterange
+    FROM change_dispute_party p
+    WHERE change_id = ${id} AND NOT isempty(coalesce(valid, ${valid}::daterange) * ${valid}::daterange)
+  `.execute(tx);
+  await cite(tx, id, sql`dispute_version_id`, id, locator);
+  await stackDispute(tx, dispute);
+  if (dispute === id) await wakeUp(tx, id);
 }
 
 async function applyColour(

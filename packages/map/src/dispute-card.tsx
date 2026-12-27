@@ -17,7 +17,7 @@ export function DisputeCard({
   states: readonly { slug: string }[];
   onGo: (slug: string, year: number) => void;
 }) {
-  const { name, from, to, reference } = dispute;
+  const { name, from, to, reference, source } = dispute;
   const period = to >= lastYear ? `${t.since} ${formatYear(from)}` : formatPeriod(from, to);
   return (
     <>
@@ -48,7 +48,8 @@ export function DisputeCard({
       </dl>
       <p>{t.disputeNeutral}</p>
       <p>
-        {t.disputeSource} <a href={reference}>Wikipedia</a>.
+        {source ? t.disputeEditedSource : t.disputeSource}{' '}
+        {reference ? <a href={reference}>{source ?? 'Wikipedia'}</a> : source}.
       </p>
     </>
   );

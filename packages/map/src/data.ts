@@ -86,8 +86,10 @@ export interface Dispute {
   name: string;
   from: number;
   to: number;
-  /** Where its dates and its parties are explained. */
-  reference: string;
+  /** Where its dates and its parties are explained, or the address of `source`. */
+  reference: string | null;
+  /** The title of the source of all of it, once someone has edited it. */
+  source?: string | null;
   parties: Party[];
 }
 
