@@ -1,3 +1,4 @@
+import persistedQueries from '@histograph/contracts/persisted-queries.json' with { type: 'json' };
 import { createDatabase } from '@histograph/db';
 import { buildApp } from './app.ts';
 
@@ -10,7 +11,7 @@ const {
 if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
 
 const database = createDatabase(DATABASE_URL);
-const app = await buildApp({ database, version: APP_VERSION, logger: true });
+const app = await buildApp({ database, version: APP_VERSION, persistedQueries, logger: true });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
