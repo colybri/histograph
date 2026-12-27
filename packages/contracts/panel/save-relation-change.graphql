@@ -1,0 +1,5 @@
+mutation SaveRelationChange($id: ID, $change: RelationChangeInput!) {
+  saveRelationChange(id: $id, change: $change) {
+    id
+  }
+}

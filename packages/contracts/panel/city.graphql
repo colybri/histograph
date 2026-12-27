@@ -1,0 +1,11 @@
+query City($slug: String!) {
+  entity(slug: $slug) {
+    firstYear
+    lastYear
+    city {
+      longitude
+      latitude
+      since
+    }
+  }
+}

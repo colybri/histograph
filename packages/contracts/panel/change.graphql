@@ -1,18 +1,34 @@
 query Change($id: ID!) {
-  change(id: $id) {
+  proposedChange(id: $id) {
+    __typename
     id
     editable
     slug
     name
-    englishName
-    wikidataId
     from
     to
-    borderPrecision
-    borders
     sourceTitle
     sourceUrl
     locator
     note
+    ... on StateChange {
+      englishName
+      wikidataId
+      borderPrecision
+      borders
+    }
+    ... on CityChange {
+      englishName
+      wikidataId
+      longitude
+      latitude
+      since
+    }
+    ... on RelationChange {
+      type
+      holds
+      objectSlug
+      objectName
+    }
   }
 }

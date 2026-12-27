@@ -1,26 +1,29 @@
-import { type FindStatesQuery, operations } from '@histograph/contracts/panel';
+import { type FindEntitiesQuery, operations } from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
 import { ask } from './api.ts';
 import { errorText } from './form.tsx';
 import t from './i18n/es.json';
 import { formatYear } from './years.ts';
 
-export interface State {
+/** A state or a city of the map. */
+export interface Entity {
   slug: string;
   name: string;
 }
-type Found = FindStatesQuery['search'];
+type Found = FindEntitiesQuery['search'];
+export type EntityKind = Found[number]['kind'];
 
 /** What someone types before stopping for a moment is not worth a request. */
 const PAUSE_MS = 250;
 
-export function StatePicker({
-  state,
-  onChoose,
-}: {
-  state: State | null;
-  onChoose: (state: State) => void;
-}) {
+interface Props {
+  kind: EntityKind;
+  label: string;
+  hint?: string;
+  entity: Entity | null;
+  onChoose: (entity: Entity) => void;
+}
+export function EntityPicker({ kind, label, hint, entity, onChoose }: Props) {
   const [text, setText] = useState('');
   const [found, setFound] = useState<Found>();
   const [error, setError] = useState('');
@@ -31,8 +34,8 @@ export function StatePicker({
     if (query.length < 2) return setFound(undefined);
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      ask(operations.FindStates, { text: query }, controller.signal).then(
-        ({ search }) => setFound(search.filter(({ kind }) => kind === 'POLITY')),
+      ask(operations.FindEntities, { text: query }, controller.signal).then(
+        ({ search }) => setFound(search.filter((one) => one.kind === kind)),
         (problem) => {
           if (!controller.signal.aborted) setError(errorText(problem));
         },
@@ -42,12 +45,12 @@ export function StatePicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, kind]);
 
   return (
     <div className="field">
       <label>
-        {t.findState}
+        {label}
         <input
           type="search"
           autoComplete="off"
@@ -56,12 +59,12 @@ export function StatePicker({
           onChange={({ target }) => setText(target.value)}
         />
       </label>
-      <small>{t.orPress}</small>
+      {hint && <small>{hint}</small>}
       <p role="status">
-        {error || (found?.length === 0 && t.noStates)}
-        {state && (
+        {error || (found?.length === 0 && t.nothingFound)}
+        {entity && (
           <>
-            {t.chosen} <strong>{state.name}</strong>.
+            {t.chosen} <strong>{entity.name}</strong>.
           </>
         )}
       </p>

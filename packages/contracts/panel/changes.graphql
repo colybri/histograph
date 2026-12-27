@@ -1,5 +1,6 @@
 query Changes {
-  changes(first: 100) {
+  proposedChanges(first: 100) {
+    __typename
     id
     status
     author
@@ -9,5 +10,10 @@ query Changes {
     slug
     from
     to
+    ... on RelationChange {
+      type
+      holds
+      objectName
+    }
   }
 }

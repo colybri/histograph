@@ -1,71 +1,114 @@
 import type { Database } from '@histograph/db';
 import { FIRST_YEAR, hasRole, toPostgresRange } from '@histograph/domain';
-import { sql } from 'kysely';
+import { type RawBuilder, sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type MultiPolygon, readMultiPolygon } from './borders.ts';
-import { type Period, toPeriod, years } from './entities.ts';
+import { type City, type Period, toPeriod, years } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
 
-/** In those years, a state had these borders. */
-export interface StateChange extends Period {
+type Transaction = Parameters<Parameters<ReturnType<Database['transaction']>['execute']>[0]>[0];
+type Text = string | null | undefined;
+
+interface Common extends Period {
   id: string;
   status: 'draft' | 'review' | 'published' | 'rejected';
   authorId: string;
   authorName: string;
   updatedAt: Date;
-  /** Nothing for a state that is not on the map yet. */
+  /** Nothing for what is not on the map yet. */
   slug: string | null;
   name: string;
+  /** Only for what is not on the map yet, like the next one. */
   englishName: string | null;
   wikidataId: string | null;
-  borderPrecision: 'approximate' | 'moderate' | 'legal';
-  areaKm2: number;
   sourceTitle: string;
   sourceUrl: string | null;
   locator: string;
   note: string;
 }
+/** In those years, a state had these borders. */
+export interface StateChange extends Common {
+  kind: 'state';
+  borderPrecision: 'approximate' | 'moderate' | 'legal';
+  areaKm2: number;
+}
+/** The city was there in those years. */
+export interface CityChange extends Common, City {
+  kind: 'city';
+}
+/** In those years, the entity had, or did not have, this relation with another. */
+export interface RelationChange extends Common {
+  kind: 'relation';
+  type: string;
+  holds: boolean;
+  objectSlug: string | null;
+  objectName: string;
+}
+export type Change = StateChange | CityChange | RelationChange;
 
-export interface StateChangeInput extends Period {
-  slug?: string | null | undefined;
-  newState?:
-    | { name: string; englishName: string; wikidataId?: string | null | undefined }
-    | null
-    | undefined;
+interface CommonInput extends Period {
+  source: { title: string; url?: Text; locator: string };
+  note?: Text;
+}
+type NewEntity = { name: string; englishName: string; wikidataId?: Text } | null | undefined;
+export interface StateChangeInput extends CommonInput {
+  slug?: Text;
+  newState?: NewEntity;
   borderPrecision: StateChange['borderPrecision'];
   borders?: unknown;
-  source: { title: string; url?: string | null | undefined; locator: string };
-  note?: string | null | undefined;
 }
+export interface CityChangeInput extends CommonInput {
+  slug?: Text;
+  newCity?: NewEntity;
+  longitude: number;
+  latitude: number;
+  since: City['since'];
+}
+export interface RelationChangeInput extends CommonInput {
+  subject: string;
+  type: string;
+  object: string;
+  holds: boolean;
+}
+
+const nameOf = (entity: RawBuilder<unknown>) => sql`(
+  SELECT name FROM entity_name n WHERE n.entity_id = ${entity} AND lang IN ('es', 'en')
+  ORDER BY lang DESC, valid DESC LIMIT 1
+)`;
 
 const select = sql`
   SELECT c.id, c.status, c.author_id AS "authorId", m.name AS "authorName",
     c.updated_at AS "updatedAt", e.slug,
-    coalesce(c.new_name_es, (
-      SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang IN ('es', 'en')
-      ORDER BY lang DESC, valid DESC LIMIT 1
-    ), e.slug, '') AS name,
+    coalesce(c.new_name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2", ${years(sql`t.valid`)},
-    c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note
+    ${years(sql`coalesce(t.valid, y.valid, r.valid)`)},
+    c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
+    CASE WHEN t.change_id IS NOT NULL THEN 'state'
+      WHEN y.change_id IS NOT NULL THEN 'city' ELSE 'relation' END AS kind,
+    t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
+    ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
+    r.type, r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
-  JOIN change_territory t ON t.change_id = c.id
   JOIN member m ON m.id = c.author_id
+  LEFT JOIN change_territory t ON t.change_id = c.id
+  LEFT JOIN change_city y ON y.change_id = c.id
+  LEFT JOIN change_relation r ON r.change_id = c.id
   LEFT JOIN entity e ON e.id = c.entity_id
+  LEFT JOIN entity o ON o.id = r.object_id
 `;
 
 /** The last ones that someone touched go first. */
-export async function listChanges(database: Database, first: number): Promise<StateChange[]> {
-  const { rows } = await sql<StateChange>`
+export async function listChanges(database: Database, first: number): Promise<Change[]> {
+  const { rows } = await sql<Change>`
     ${select} ORDER BY c.updated_at DESC, c.id LIMIT ${first}
   `.execute(database);
   return rows.map(toPeriod);
 }
 
-export async function findChange(database: Database, id: string): Promise<StateChange | null> {
+export async function findChange(database: Database, id: string): Promise<Change | null> {
   if (!isId(id)) return null;
-  const { rows } = await sql<StateChange>`${select} WHERE c.id = ${id}`.execute(database);
+  const { rows } = await sql<Change>`${select} WHERE c.id = ${id}`.execute(database);
   return rows[0] ? toPeriod(rows[0]) : null;
 }
 
@@ -77,27 +120,122 @@ export async function bordersOfChange(database: Database, id: string): Promise<M
 }
 
 /** Editors keep to their own drafts, and administrators can also touch the ones of others. */
-export const canEdit = (viewer: Viewer | null, change: StateChange): boolean =>
+export const canEdit = (viewer: Viewer | null, change: Change): boolean =>
   viewer !== null &&
   change.status === 'draft' &&
   hasRole(viewer.role, viewer.id === change.authorId ? 'editor' : 'admin');
 
-async function requireDraft(database: Database, viewer: Viewer, id: string): Promise<void> {
+async function requireDraft(database: Database, viewer: Viewer, id: string): Promise<Change> {
   const change = await findChange(database, id);
   if (!change) throw badInput('There is no such change');
   if (!canEdit(viewer, change)) throw fail(FORBIDDEN, 'This change is not yours, or not a draft');
+  return change;
 }
 
-/** Creates a draft, or replaces the content of one. */
-export async function saveChange(
+export async function saveStateChange(
   database: Database,
   viewer: Viewer,
   id: string | null,
   input: StateChangeInput,
 ): Promise<StateChange> {
-  if (id) await requireDraft(database, viewer, id);
+  const borders = JSON.stringify(readMultiPolygon(input.borders));
+  const entity = await readEntity(database, input.slug, input.newState, 'polity');
+  return save(
+    database,
+    viewer,
+    id,
+    'state',
+    input,
+    entity,
+    async (transaction, changeId, valid) => {
+      const { numAffectedRows } = await sql`
+      INSERT INTO change_territory (change_id, valid, geom, border_precision)
+      SELECT ${changeId}, ${valid}::daterange, geom, ${input.borderPrecision}
+      FROM (
+        SELECT ST_Multi(ST_CollectionExtract(
+          ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${borders}), 4326)), 3
+        )) AS geom
+      ) AS repaired
+      WHERE NOT ST_IsEmpty(geom)
+      ON CONFLICT (change_id) DO UPDATE SET
+        valid = excluded.valid, geom = excluded.geom, border_precision = excluded.border_precision
+    `.execute(transaction);
+      if (!numAffectedRows) throw badInput('The borders do not surround any land');
+    },
+  );
+}
+
+export async function saveCityChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: CityChangeInput,
+): Promise<CityChange> {
+  const { longitude, latitude, since } = input;
+  if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90) {
+    throw badInput('The city is out of the world');
+  }
+  const entity = await readEntity(database, input.slug, input.newCity, 'city');
+  return save(database, viewer, id, 'city', input, entity, async (transaction, changeId, valid) => {
+    const row = { valid, since, location: `SRID=4326;POINT(${longitude} ${latitude})` };
+    await transaction
+      .insertInto('change_city')
+      .values({ change_id: changeId, ...row })
+      .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+      .execute();
+  });
+}
+
+export async function saveRelationChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: RelationChangeInput,
+): Promise<RelationChange> {
+  const { type, holds } = input;
+  const kinds = await database
+    .selectFrom('relation_type')
+    .selectAll()
+    .where('code', '=', type)
+    .executeTakeFirst();
+  if (!kinds) throw badInput(`There is no relation "${type}"`);
+  const subject = await findId(database, input.subject, kinds.subject_kind);
+  const object = await findId(database, input.object, kinds.object_kind);
+  if (subject === object) throw badInput('A relation needs two different entities');
+  const entity = { ...NOT_NEW, entity_id: subject };
+  return save(
+    database,
+    viewer,
+    id,
+    'relation',
+    input,
+    entity,
+    async (transaction, changeId, valid) => {
+      const row = { type, object_id: object, valid, holds };
+      await transaction
+        .insertInto('change_relation')
+        .values({ change_id: changeId, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+    },
+  );
+}
+
+/** Creates a draft, or replaces the content of one. `write` saves what is particular of its kind. */
+async function save<Kind extends Change['kind']>(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  kind: Kind,
+  input: CommonInput,
+  entity: Awaited<ReturnType<typeof readEntity>>,
+  write: (transaction: Transaction, changeId: string, valid: string) => Promise<void>,
+): Promise<Extract<Change, { kind: Kind }>> {
+  if (id && (await requireDraft(database, viewer, id)).kind !== kind) {
+    throw badInput('A change cannot become one of another kind');
+  }
   const values = {
-    ...(await readState(database, input)),
+    ...entity,
     source_title: text('source.title', input.source.title, 1, 300),
     source_url: readUrl(input.source.url),
     locator: text('source.locator', input.source.locator, 0, 300),
@@ -108,7 +246,6 @@ export async function saveChange(
   if (from < FIRST_YEAR || to > lastYear || to < from) {
     throw badInput(`The years go from ${FIRST_YEAR} to ${lastYear}, in order`);
   }
-  const borders = JSON.stringify(readMultiPolygon(input.borders));
 
   const saved = await database.transaction().execute(async (transaction) => {
     // The status is checked again, because someone could have sent it to review meanwhile.
@@ -126,24 +263,12 @@ export async function saveChange(
           .returning('id')
           .executeTakeFirst();
     if (!row) throw fail(FORBIDDEN, 'This change is no longer a draft');
-    const { numAffectedRows } = await sql`
-      INSERT INTO change_territory (change_id, valid, geom, border_precision)
-      SELECT ${row.id}, ${toPostgresRange(from, to)}::daterange, geom, ${input.borderPrecision}
-      FROM (
-        SELECT ST_Multi(ST_CollectionExtract(
-          ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${borders}), 4326)), 3
-        )) AS geom
-      ) AS repaired
-      WHERE NOT ST_IsEmpty(geom)
-      ON CONFLICT (change_id) DO UPDATE SET
-        valid = excluded.valid, geom = excluded.geom, border_precision = excluded.border_precision
-    `.execute(transaction);
-    if (!numAffectedRows) throw badInput('The borders do not surround any land');
+    await write(transaction, row.id, toPostgresRange(from, to));
     return row.id;
   });
   const change = await findChange(database, saved);
-  if (!change) throw new Error(`The change ${saved} has disappeared`);
-  return change;
+  if (change?.kind !== kind) throw new Error(`The change ${saved} has disappeared`);
+  return change as Extract<Change, { kind: Kind }>;
 }
 
 export async function deleteChange(
@@ -156,31 +281,39 @@ export async function deleteChange(
   return id;
 }
 
-async function readState(database: Database, { slug, newState }: StateChangeInput) {
-  if (Boolean(slug) === Boolean(newState)) {
-    throw badInput('A change needs either "slug" or "newState"');
+const NOT_NEW = { new_name_es: null, new_name_en: null, new_wikidata_id: null };
+
+async function readEntity(
+  database: Database,
+  slug: Text,
+  newEntity: NewEntity,
+  kind: 'polity' | 'city',
+) {
+  if (Boolean(slug) === Boolean(newEntity)) {
+    throw badInput('A change needs either what is on the map or something new');
   }
-  if (newState) {
-    const wikidataId = newState.wikidataId?.trim() || null;
-    if (wikidataId && !/^Q[1-9]\d*$/.test(wikidataId)) {
-      throw badInput('"wikidataId" looks like Q2277');
-    }
-    return {
-      entity_id: null,
-      new_name_es: text('newState.name', newState.name, 1, 200),
-      new_name_en: text('newState.englishName', newState.englishName, 1, 200),
-      new_wikidata_id: wikidataId,
-    };
+  if (!newEntity) return { ...NOT_NEW, entity_id: await findId(database, slug ?? '', kind) };
+  const wikidataId = newEntity.wikidataId?.trim() || null;
+  if (wikidataId && !/^Q[1-9]\d*$/.test(wikidataId)) {
+    throw badInput('"wikidataId" looks like Q2277');
   }
-  const state = await database
+  return {
+    entity_id: null,
+    new_name_es: text('name', newEntity.name, 1, 200),
+    new_name_en: text('englishName', newEntity.englishName, 1, 200),
+    new_wikidata_id: wikidataId,
+  };
+}
+
+async function findId(database: Database, slug: string, kind: string): Promise<string> {
+  const entity = await database
     .selectFrom('entity')
-    .select('id')
-    .where('slug', '=', slug ?? '')
-    .where('kind', '=', 'polity')
+    .select(['id', 'kind'])
+    .where('slug', '=', slug)
     .where('status', '=', 'published')
     .executeTakeFirst();
-  if (!state) throw badInput(`There is no state "${slug}"`);
-  return { entity_id: state.id, new_name_es: null, new_name_en: null, new_wikidata_id: null };
+  if (entity?.kind !== kind) throw badInput(`There is no ${kind} "${slug}"`);
+  return entity.id;
 }
 
 function text(name: string, value: string, min: number, max: number): string {

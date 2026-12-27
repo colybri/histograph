@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados."
+      "can": "Prepara cambios en los estados, las ciudades y sus relaciones."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -64,15 +64,14 @@
     "BAD_INPUT": "Revisa los datos: alguno no es válido.",
     "ALREADY_EXISTS": "Ya hay una persona con ese correo.",
     "LAST_ADMIN": "Tiene que quedar al menos un administrador.",
-    "NO_STATE": "Elige un estado.",
     "NO_BORDERS": "Dibuja o copia las fronteras.",
-    "WRONG_YEARS": "El último año no puede ser anterior al primero."
+    "WRONG_YEARS": "El último año no puede ser anterior al primero.",
+    "NOT_CHOSEN": "Elige a qué afecta el cambio.",
+    "NOT_BOTH": "Elige los dos extremos de la relación."
   },
   "changes": "Cambios",
   "changesHint": "Un borrador no se ve en el mapa público. Todavía no se puede publicar.",
   "noChanges": "Todavía no hay ningún cambio.",
-  "newChange": "Nuevo cambio",
-  "state": "Estado",
   "years": "Años",
   "author": "Autor",
   "updated": "Modificado",
@@ -83,18 +82,11 @@
     "PUBLISHED": "Publicado",
     "REJECTED": "Rechazado"
   },
-  "newOne": "nuevo",
   "edit": "Editar",
   "see": "Ver",
   "delete": "Borrar",
   "reallyDelete": "¿Borrar del todo?",
-  "which": "Qué estado",
-  "existing": "Uno que ya está en el mapa",
-  "newState": "Uno nuevo",
-  "findState": "Buscar un estado",
-  "orPress": "O púlsalo en el mapa.",
   "chosen": "Has elegido",
-  "noStates": "No hay ningún estado con ese nombre.",
   "spanishName": "Nombre en español",
   "englishName": "Nombre en inglés",
   "wikidataId": "Identificador de Wikidata (opcional)",
@@ -111,11 +103,6 @@
   "inYear": "en",
   "noBorders": "Ese estado no tiene fronteras en ese año.",
   "tool": "Al pulsar en el mapa",
-  "tools": {
-    "choose": "Elegir un estado",
-    "add": "Añadir terreno",
-    "remove": "Quitar terreno"
-  },
   "undo": "Deshacer",
   "clear": "Vaciar",
   "pasteTitle": "Pegar un GeoJSON",
@@ -141,5 +128,78 @@
   "notEditable": "Solo puedes ver este cambio.",
   "notFound": "Este cambio ya no existe.",
   "mapFailed": "No se ha podido cargar el mapa, o ha fallado un trazo. Vuelve a intentarlo.",
-  "back": "Volver a los cambios"
+  "back": "Volver a los cambios",
+  "what": "Qué cambia",
+  "newChange": "Nuevo cambio",
+  "change": "Cambio",
+  "newChanges": {
+    "estado": "Cambiar un estado",
+    "ciudad": "Cambiar una ciudad",
+    "relacion": "Cambiar una relación"
+  },
+  "changeKinds": {
+    "StateChange": ["Estado", "Estado nuevo"],
+    "CityChange": ["Ciudad", "Ciudad nueva"]
+  },
+  "kinds": {
+    "POLITY": {
+      "name": "Estado",
+      "which": "Qué estado",
+      "existing": "Uno que ya está en el mapa",
+      "new": "Uno nuevo",
+      "find": "Buscar un estado",
+      "orPress": "O púlsalo en el mapa."
+    },
+    "CITY": {
+      "name": "Ciudad",
+      "which": "Qué ciudad",
+      "existing": "Una que ya está en el mapa",
+      "new": "Una nueva",
+      "find": "Buscar una ciudad",
+      "orPress": "O púlsala en el mapa."
+    },
+    "GROUP": {
+      "name": "Grupo",
+      "find": "Buscar un grupo"
+    }
+  },
+  "nothingFound": "No hay nada con ese nombre.",
+  "borderTools": {
+    "choose": "Elegir un estado",
+    "add": "Añadir terreno",
+    "remove": "Quitar terreno"
+  },
+  "placeTools": {
+    "choose": "Elegir una ciudad",
+    "place": "Situar la ciudad"
+  },
+  "place": "Situación",
+  "placeHint": "Pulsa en el mapa o escribe las coordenadas, en grados.",
+  "latitude": "Latitud",
+  "longitude": "Longitud",
+  "since": "Qué se sabe de su primer año",
+  "sinces": {
+    "FOUNDED": "Se fundó",
+    "RECORDED": "Es el texto más antiguo que la nombra",
+    "OCCUPIED": "Empieza un periodo con restos hallados allí",
+    "PERSON": "Alguien nació o murió allí",
+    "CAPITAL": "Ya era capital de un estado"
+  },
+  "stateOfCity": "El estado al que pertenece sale de las fronteras de cada año. Si no es el correcto, prepara también un cambio en su relación «Pertenece a».",
+  "relation": "Relación",
+  "relationType": "Tipo de relación",
+  "relationTypes": {
+    "PART_OF": "Parte de",
+    "BELONGS_TO_GROUP": "Dentro del grupo",
+    "VASSAL_OF": "Vasallo de",
+    "NOMINAL_VASSAL_OF": "Vasallo nominal de",
+    "ALLIED_WITH": "Aliado de",
+    "PERSONAL_UNION_WITH": "Unión personal con",
+    "LOCATED_IN": "Pertenece a",
+    "CAPITAL_OF": "Capital de"
+  },
+  "oneState": "Una ciudad está en un solo estado cada año: este ocupará el lugar del que tenga en el mapa.",
+  "holds": "Existió en esos años",
+  "doesNotHold": "No existió en esos años",
+  "notHeld": "No existió"
 }

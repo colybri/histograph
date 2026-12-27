@@ -1,0 +1,108 @@
+import {
+  operations,
+  type RelationType,
+  type RelationTypesQuery,
+} from '@histograph/contracts/panel';
+import { useEffect, useState } from 'react';
+import { ApiError, ask } from './api.ts';
+import { ChangeForm, type ChangeOf, YearsFields } from './change-form.tsx';
+import { type Entity, EntityPicker } from './entity-picker.tsx';
+import { ErrorMessage, useAction } from './form.tsx';
+import t from './i18n/es.json';
+
+type Kinds = RelationTypesQuery['relationTypes'][number];
+
+export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> | null }) {
+  const [types, setTypes] = useState<Kinds[]>([]);
+  const [type, setType] = useState<RelationType>(change?.type ?? 'PART_OF');
+  const [holds, setHolds] = useState(change?.holds ?? true);
+  const [subject, setSubject] = useState<Entity | null>(
+    change?.slug ? { slug: change.slug, name: change.name } : null,
+  );
+  const [object, setObject] = useState<Entity | null>(
+    change?.objectSlug ? { slug: change.objectSlug, name: change.objectName } : null,
+  );
+  const [from, setFrom] = useState(change?.from ?? 1);
+  const [to, setTo] = useState(change?.to ?? 100);
+  const { error, run } = useAction();
+  // Only when the page opens.
+  useEffect(() => {
+    run(async () => setTypes((await ask(operations.RelationTypes, {})).relationTypes));
+  }, []);
+  const kinds = types.find((one) => one.type === type);
+
+  const changeType = (next: RelationType) => {
+    const after = types.find((one) => one.type === next);
+    // A city cannot stay where a state goes.
+    if (after?.subject !== kinds?.subject) setSubject(null);
+    if (after?.object !== kinds?.object) setObject(null);
+    setType(next);
+  };
+
+  return (
+    <ChangeForm
+      change={change}
+      label={t.newChanges.relacion}
+      from={from}
+      to={to}
+      drawn={`${subject?.slug} ${object?.slug}`}
+      onSave={async (id, common) => {
+        if (!subject || !object) throw new ApiError('NOT_BOTH', 'One is missing');
+        const ends = { subject: subject.slug, object: object.slug };
+        const input = { ...common, ...ends, type, holds };
+        const { saveRelationChange } = await ask(operations.SaveRelationChange, {
+          id,
+          change: input,
+        });
+        return saveRelationChange.id;
+      }}
+    >
+      <ErrorMessage>{error}</ErrorMessage>
+      {kinds && (
+        <fieldset>
+          <legend>{t.relation}</legend>
+          <EntityPicker
+            key={`subject ${kinds.subject}`}
+            kind={kinds.subject}
+            label={t.kinds[kinds.subject].find}
+            entity={subject}
+            onChoose={setSubject}
+          />
+          <label className="field">
+            {t.relationType}
+            <select
+              value={type}
+              onChange={({ target }) => changeType(target.value as RelationType)}
+            >
+              {types.map((one) => (
+                <option key={one.type} value={one.type}>
+                  {t.relationTypes[one.type]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {type === 'LOCATED_IN' && <small>{t.oneState}</small>}
+          <EntityPicker
+            key={`object ${kinds.object}`}
+            kind={kinds.object}
+            label={`${t.relationTypes[type]} (${t.kinds[kinds.object].name.toLowerCase()})`}
+            entity={object}
+            onChoose={setObject}
+          />
+          {[true, false].map((value) => (
+            <label key={String(value)} className="choice">
+              <input
+                type="radio"
+                name="holds"
+                checked={holds === value}
+                onChange={() => setHolds(value)}
+              />
+              {value ? t.holds : t.doesNotHold}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
+    </ChangeForm>
+  );
+}

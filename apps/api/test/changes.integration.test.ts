@@ -32,6 +32,7 @@ beforeAll(async () => {
     .values([
       { id: ROME, kind: 'polity', slug: 'rome', status: 'published' },
       { id: ROME.replace(/1$/, '2'), kind: 'city', slug: 'rome-city', status: 'published' },
+      { id: ROME.replace(/1$/, '3'), kind: 'polity', slug: 'greece', status: 'published' },
     ])
     .execute();
   await database
@@ -62,7 +63,8 @@ const draft = {
 };
 const SAVE = `mutation ($id: ID, $change: StateChangeInput!) {
   saveStateChange(id: $id, change: $change) {
-    id status author editable slug name from to borderPrecision areaKm2 borders sourceTitle sourceUrl
+    id status author editable slug name from to sourceTitle sourceUrl
+    ... on StateChange { borderPrecision areaKm2 borders }
   }
 }`;
 const save = (who: keyof typeof people, change: object, id?: string) =>
@@ -104,15 +106,15 @@ it('leaves each draft to its author and to administrators', async () => {
   expect(code(await save('hugo', draft, id))).toBe('FORBIDDEN');
   expect(code(await remove('hugo', id))).toBe('FORBIDDEN');
 
-  const LIST = '{ changes { id editable } }';
+  const LIST = '{ proposedChanges { id editable } }';
   expect(code(await panel.ask(LIST))).toBe('FORBIDDEN');
-  const seen = (await panel.ask(LIST, people.reader.cookie)).data.changes;
+  const seen = (await panel.ask(LIST, people.reader.cookie)).data.proposedChanges;
   expect(seen).toContainEqual({ id, editable: false });
 
   expect((await save('admin', draft, id)).data.saveStateChange.author).toBe('emma');
   expect((await remove('admin', id)).data.deleteChange).toBe(id);
-  const gone = await panel.ask(`{ change(id: "${id}") { id } }`, people.emma.cookie);
-  expect(gone.data.change).toBeNull();
+  const gone = await panel.ask(`{ proposedChange(id: "${id}") { id } }`, people.emma.cookie);
+  expect(gone.data.proposedChange).toBeNull();
 });
 
 it('does not touch what is no longer a draft', async () => {
@@ -168,4 +170,96 @@ it.each([
   ['too many points', { borders: ring(...Array(50_001).fill([0, 0])) }],
 ])('rejects %s', async (_, wrong) => {
   expect(code(await save('emma', { ...draft, ...wrong }))).toBe('BAD_INPUT');
+});
+
+const city = {
+  slug: 'rome-city',
+  ...{ from: -752, to: 2000, longitude: 12.5, latitude: 41.9, since: 'FOUNDED' },
+  source: { title: 'An atlas', locator: '' },
+};
+const relation = {
+  ...{ subject: 'rome-city', type: 'CAPITAL_OF', object: 'rome', holds: true, from: -26, to: 100 },
+  source: { title: 'An atlas', locator: '' },
+};
+const saveAs = (type: 'City' | 'Relation', change: object, id?: string) =>
+  panel.ask(
+    `mutation ($id: ID, $change: ${type}ChangeInput!) {
+      save${type}Change(id: $id, change: $change) { id }
+    }`,
+    people.emma.cookie,
+    {},
+    { id, change },
+  );
+const read = async (id: string) =>
+  (
+    await panel.ask(
+      `{ proposedChange(id: "${id}") {
+        __typename slug name from to editable
+        ... on CityChange { englishName longitude latitude since }
+        ... on RelationChange { type holds objectSlug objectName }
+      } }`,
+      people.emma.cookie,
+    )
+  ).data.proposedChange;
+
+it('keeps the place and the years of a city', async () => {
+  const { id } = (await saveAs('City', city)).data.saveCityChange;
+  expect(await read(id)).toMatchObject({
+    ...{ __typename: 'CityChange', slug: 'rome-city', from: -752, to: 2000, editable: true },
+    ...{ longitude: 12.5, latitude: 41.9, since: 'FOUNDED' },
+  });
+  const newCity = { name: 'Gadir', englishName: 'Gades' };
+  await saveAs('City', { ...city, slug: null, newCity, latitude: 36.5 }, id);
+  expect(await read(id)).toMatchObject({ slug: null, name: 'Gadir', latitude: 36.5 });
+});
+
+it('keeps a relation, and that one did not exist', async () => {
+  const { id } = (await saveAs('Relation', relation)).data.saveRelationChange;
+  expect(await read(id)).toMatchObject({
+    ...{ __typename: 'RelationChange', slug: 'rome-city', type: 'CAPITAL_OF', holds: true },
+    ...{ objectSlug: 'rome', objectName: 'Roma', from: -26, to: 100 },
+  });
+  await saveAs('Relation', { ...relation, object: 'greece', holds: false }, id);
+  expect(await read(id)).toMatchObject({ objectSlug: 'greece', holds: false });
+});
+
+it('says what each relation can go from and to', async () => {
+  const { data } = await panel.ask('{ relationTypes { type subject object } }');
+  expect(data.relationTypes).toContainEqual({
+    type: 'LOCATED_IN',
+    subject: 'CITY',
+    object: 'POLITY',
+  });
+});
+
+it.each([
+  ['a city out of the world', 'City', { ...city, latitude: 91 }],
+  ['a state as a city', 'City', { ...city, slug: 'rome' }],
+  ['a relation from a state that only cities have', 'Relation', { ...relation, subject: 'greece' }],
+  [
+    'a state related to itself',
+    'Relation',
+    { ...relation, type: 'PART_OF', subject: 'rome', object: 'rome' },
+  ],
+  ['a relation with nobody', 'Relation', { ...relation, object: 'nowhere' }],
+  ['a relation without a source', 'Relation', { ...relation, source: { title: '', locator: '' } }],
+] as const)('rejects %s', async (_, type, change) => {
+  expect(code(await saveAs(type, change))).toBe('BAD_INPUT');
+});
+
+it('does not turn a change into one of another kind', async () => {
+  const { id } = (await saveAs('City', city)).data.saveCityChange;
+  expect(code(await saveAs('Relation', relation, id))).toBe('BAD_INPUT');
+});
+
+it('still gives the changes of states with the fields from before', async () => {
+  const state = (await save('emma', draft)).data.saveStateChange.id;
+  const other = (await saveAs('City', city)).data.saveCityChange.id;
+  const { data } = await panel.ask(
+    `{ changes { id } state: change(id: "${state}") { id } city: change(id: "${other}") { id } }`,
+    people.emma.cookie,
+  );
+  expect(data.changes).toContainEqual({ id: state });
+  expect(data.changes).not.toContainEqual({ id: other });
+  expect(data).toMatchObject({ state: { id: state }, city: null });
 });
