@@ -65,7 +65,7 @@ beforeEach(() => importBorders());
 const relations = async (type: string) => {
   const { rows } = await sql<{ row: string }>`
     SELECT concat_ws(' ', c.slug, s.slug, extract(year FROM lower(valid)), extract(year FROM upper(valid) - 1)) AS row
-    FROM entity_relation r JOIN entity c ON c.id = subject_id JOIN entity s ON s.id = object_id
+    FROM map_relation r JOIN entity c ON c.id = subject_id JOIN entity s ON s.id = object_id
     WHERE type = ${type} ORDER BY c.slug, valid
   `.execute(database);
   return rows.map(({ row }) => row);
@@ -121,6 +121,7 @@ it('corrects the state in some years, and cites why', async () => {
     .where('r.type', '=', 'located_in')
     .orderBy('s.code')
     .execute();
+  // The whole relations stay under the correction.
   expect(cited).toHaveLength(4);
   expect(cited[0]).toEqual({ code: 'atlas', locator: 'p. 7' });
 

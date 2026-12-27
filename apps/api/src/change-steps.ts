@@ -94,7 +94,7 @@ export async function historyOf(database: Database, id: string): Promise<ChangeE
     .execute();
 }
 
-/** An import can have removed them since the draft was saved. */
+/** Undoing the change that added them can have removed them since the draft was saved. */
 async function requireEntities(database: Database, id: string): Promise<void> {
   const { rows } = await sql`
     SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id
@@ -106,6 +106,34 @@ async function requireEntities(database: Database, id: string): Promise<void> {
 }
 
 /** A state that a change adds takes its id. Others can change it afterwards. */
+/** How many later ones, already published, say something else about the same. They stay on top. */
+export async function countLater(database: Database, change: Change): Promise<number> {
+  if (change.status !== 'published') return 0;
+  const { rows } = await sql<{ total: number }>`
+    WITH published AS (
+      SELECT c.id, published_at, coalesce(entity_id, c.id) AS entity, type, object_id, both_ways,
+        t.valid AS drawn, y.change_id IS NOT NULL AS is_city, r.valid AS related
+      FROM change c
+      LEFT JOIN change_territory t ON t.change_id = c.id
+      LEFT JOIN change_city y ON y.change_id = c.id
+      LEFT JOIN change_relation r ON r.change_id = c.id
+      LEFT JOIN relation_type ON code = r.type
+      WHERE c.status = 'published'
+    )
+    SELECT count(*)::int AS total FROM published own JOIN published later
+      ON (later.published_at, later.id) > (own.published_at, own.id)
+    WHERE own.id = ${change.id} AND CASE
+      WHEN own.is_city THEN later.is_city AND later.entity = own.entity
+      WHEN own.drawn IS NOT NULL THEN later.entity = own.entity AND later.drawn && own.drawn
+      ELSE later.type = own.type AND later.related && own.related AND (
+        (later.entity = own.entity AND (own.type = 'located_in' OR later.object_id = own.object_id))
+        OR (own.both_ways AND later.entity = own.object_id AND later.object_id = own.entity)
+      )
+    END
+  `.execute(database);
+  return rows[0]?.total ?? 0;
+}
+
 async function requireUnused(database: Database, id: string): Promise<void> {
   const { rows } = await sql`
     SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id

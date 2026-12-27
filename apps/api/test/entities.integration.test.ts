@@ -102,15 +102,15 @@ beforeAll(async () => {
       ])
       .execute();
     await database
-      .insertInto('city')
+      .insertInto('city_version')
       .values({
-        ...{ entity_id: id(n), location: sql`ST_SetSRID(ST_MakePoint(1, 41), 4326)` },
+        ...{ id: id(n), entity_id: id(n), location: sql`ST_SetSRID(ST_MakePoint(1, 41), 4326)` },
         ...{ valid: toPostgresRange(-217, 2024), since: 'founded', prominence },
       })
       .execute();
     await database
       .insertInto('citation')
-      .values({ source_id: id(100), city_id: id(n), locator: `city ${n}` })
+      .values({ source_id: id(100), city_version_id: id(n), locator: `city ${n}` })
       .execute();
   }
   const inside = (city: number, state: number, type: string, from: number, to: number) => ({

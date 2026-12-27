@@ -4,6 +4,7 @@ query Review($id: ID!) {
     steps
     updating
     problem
+    laterChanges
     history {
       step
       author

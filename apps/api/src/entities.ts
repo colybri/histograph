@@ -102,6 +102,7 @@ export async function searchEntities(
       SELECT entity_id, rank, max(area_km2) AS area, NULL::int AS prominence
       FROM match JOIN territory_version t USING (entity_id)
       WHERE rank IS NOT NULL AND t.status = 'published' AND t.hypothesis = 'main'
+        AND NOT isempty(t.shown)
       GROUP BY entity_id, rank
       UNION ALL
       SELECT entity_id, rank, NULL, prominence FROM match JOIN city USING (entity_id)
@@ -113,7 +114,7 @@ export async function searchEntities(
       AND (rank < 3 OR NOT EXISTS (SELECT FROM found WHERE rank < 3))
       -- The heart of an empire has the name of the empire, which is already in the list.
       AND NOT EXISTS (
-        SELECT FROM entity_relation r
+        SELECT FROM map_relation r
         JOIN entity_name own ON own.entity_id = r.subject_id
         JOIN entity_name realm ON realm.entity_id = r.object_id
           AND realm.lang = own.lang AND realm.name = own.name
@@ -140,14 +141,14 @@ export async function citiesOf(
     WITH member AS (
       SELECT ${state}::uuid AS id
       UNION
-      SELECT subject_id FROM entity_relation
+      SELECT subject_id FROM map_relation
       WHERE object_id = ${state} AND type = 'part_of' AND valid @> ${day}
     ), inside AS (
-      SELECT DISTINCT subject_id AS id FROM entity_relation
+      SELECT DISTINCT subject_id AS id FROM map_relation
       WHERE object_id IN (SELECT id FROM member) AND type = 'located_in' AND valid @> ${day}
     )
     SELECT ${entityColumns}, count(*) OVER ()::int AS total, EXISTS (
-      SELECT FROM entity_relation
+      SELECT FROM map_relation
       WHERE subject_id = e.id AND object_id = ${state} AND type = 'capital_of' AND valid @> ${day}
     ) AS capital
     FROM inside JOIN entity e USING (id) JOIN city ON city.entity_id = e.id
@@ -179,10 +180,10 @@ export function createLoaders(database: Database) {
     territories: many<Territory>(async (ids) => {
       const { rows } = await sql<Territory & { key: string }>`
         SELECT entity_id AS key, id, area_km2 AS "areaKm2", border_precision AS "borderPrecision",
-          ${years(sql`valid`)}
-        FROM territory_version
+          ${years(sql`period`)}
+        FROM territory_version, LATERAL unnest(shown) AS period
         WHERE entity_id = ANY(${ids}::uuid[]) AND status = 'published' AND hypothesis = 'main'
-        ORDER BY valid
+        ORDER BY period
       `.execute(database);
       return rows.map(toPeriod);
     }),
@@ -209,10 +210,10 @@ export function createLoaders(database: Database) {
           SELECT key, type, inverse, other, unnest(range_agg(valid)) AS period
           FROM (
             SELECT subject_id AS key, type, false AS inverse, object_id AS other, valid
-            FROM entity_relation WHERE subject_id = ANY(${ids}::uuid[])
+            FROM map_relation WHERE subject_id = ANY(${ids}::uuid[])
             UNION ALL
             SELECT object_id, type, true, subject_id, valid
-            FROM entity_relation WHERE object_id = ANY(${ids}::uuid[])
+            FROM map_relation WHERE object_id = ANY(${ids}::uuid[])
               AND type NOT IN ('located_in', 'capital_of')
           ) AS seen
           JOIN entity e ON e.id = other AND e.status = 'published'
@@ -225,10 +226,11 @@ export function createLoaders(database: Database) {
 
     citations: many<Citation>(async (ids) => {
       const { rows } = await sql<Citation & { key: string }>`
-        SELECT coalesce(territory_version_id, city_id) AS key,
+        SELECT coalesce(territory_version_id, city.entity_id) AS key,
           locator, title, url, license, attribution
         FROM citation JOIN source ON source.id = source_id
-        WHERE territory_version_id = ANY(${ids}::uuid[]) OR city_id = ANY(${ids}::uuid[])
+        LEFT JOIN city ON city.version_id = city_version_id
+        WHERE territory_version_id = ANY(${ids}::uuid[]) OR city.entity_id = ANY(${ids}::uuid[])
         ORDER BY source.code, locator
       `.execute(database);
       return rows;

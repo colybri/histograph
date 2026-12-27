@@ -475,6 +475,7 @@ export type ReviewQuery = {
     steps: Array<ChangeStep>;
     updating: boolean;
     problem: ChangeProblem | null;
+    laterChanges: number;
     history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
   } | null;
 };
@@ -624,7 +625,7 @@ export const operations = {
       RelationTypesQueryVariables
     >,
   Review:
-    'query Review($id:ID!){proposedChange(id:$id){status steps updating problem history{step author note at}}}' as Operation<
+    'query Review($id:ID!){proposedChange(id:$id){status steps updating problem laterChanges history{step author note at}}}' as Operation<
       ReviewQuery,
       ReviewQueryVariables
     >,

@@ -50,6 +50,10 @@ export interface Schema {
     status: Status;
     import_batch_id: string | null;
     change_id: Generated<string | null>;
+    /** The order in which the changes were applied. What was imported is under all of them. */
+    layer: Generated<string>;
+    /** The years of `valid` that no later version covers. */
+    shown: Generated<string>;
   };
   /** A view: the published territories, each with the realm it belongs to. */
   map_territory: {
@@ -62,13 +66,27 @@ export interface Schema {
     composed: GeneratedAlways<boolean>;
     border_precision: GeneratedAlways<'approximate' | 'moderate' | 'legal'>;
   };
-  city: {
+  city_version: {
+    id: Generated<string>;
     entity_id: string;
     location: string;
     valid: string;
     since: 'founded' | 'recorded' | 'occupied' | 'person' | 'capital';
     prominence: number;
     import_batch_id: string | null;
+    change_id: Generated<string | null>;
+    layer: Generated<string>;
+    /** The one that counts: each city has one. */
+    current: Generated<boolean>;
+  };
+  /** A view: the current version of each city. */
+  city: {
+    entity_id: GeneratedAlways<string>;
+    version_id: GeneratedAlways<string>;
+    location: GeneratedAlways<string>;
+    valid: GeneratedAlways<string>;
+    since: GeneratedAlways<'founded' | 'recorded' | 'occupied' | 'person' | 'capital'>;
+    prominence: GeneratedAlways<number>;
   };
   dispute: {
     id: string;
@@ -105,12 +123,25 @@ export interface Schema {
     attributes: Generated<unknown>;
     import_batch_id: string | null;
     change_id: Generated<string | null>;
+    layer: Generated<string>;
+    shown: Generated<string>;
+    /** False when it says that the relation did not exist. */
+    holds: Generated<boolean>;
+  };
+  /** A view: the relations that the map shows. The same row can be there in several periods. */
+  map_relation: {
+    id: GeneratedAlways<string>;
+    subject_id: GeneratedAlways<string>;
+    object_id: GeneratedAlways<string>;
+    type: GeneratedAlways<string>;
+    valid: GeneratedAlways<string>;
+    attributes: GeneratedAlways<unknown>;
   };
   citation: {
     source_id: string;
     territory_version_id: string | null;
     entity_relation_id: string | null;
-    city_id: string | null;
+    city_version_id: string | null;
     dispute_id: string | null;
     locator: string;
   };
@@ -177,7 +208,13 @@ export interface Schema {
     created_at: Generated<Date>;
   };
   /** One row: what the files of the map do not have yet. */
-  map_update: { single: Generated<boolean>; pending: boolean; years: string };
+  map_update: {
+    single: Generated<boolean>;
+    pending: boolean;
+    years: string;
+    /** Until the sources have been imported whole, nothing goes on top of them. */
+    imported_at: Date | null;
+  };
   change_territory: {
     change_id: string;
     valid: string;

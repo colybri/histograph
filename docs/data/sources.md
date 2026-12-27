@@ -50,6 +50,10 @@ Entidades presentes en cada año:
 
 Las decisiones sobre grupos y homónimos están en [`data/cliopatria.json`](../../data/cliopatria.json), donde se pueden corregir.
 
+## Cuándo se leen estos ficheros
+
+Los ficheros de `data/` se importan **una sola vez**, con el primer `make seed`. Desde entonces los datos están en nuestra base y se cambian desde el panel, como dice el [ADR 0014](../adr/0014-own-data-model.md). Los nombres, los colores y las zonas en disputa todavía no se pueden editar allí. En local, para que se note un cambio en los ficheros hay que borrar los datos con `make reset` y volver a importar.
+
 ## Nombres en español
 
 Cliopatria trae los nombres en inglés. [`data/names-es.json`](../../data/names-es.json) los traduce en dos bloques:
@@ -57,7 +61,7 @@ Cliopatria trae los nombres en inglés. [`data/names-es.json`](../../data/names-
 - `wikidata`: el nombre en español de Wikidata, cuando el identificador que da Cliopatria designa de verdad a ese estado. Se comprueba comparando el nombre inglés, sus alias y el título de Wikipedia, porque a veces apunta a otra cosa, como una persona o un periodo.
 - `project`: los traducidos por el proyecto, donde Wikidata no tiene nombre o el suyo no sirve para un mapa. Tienen prioridad.
 
-**Para corregir un nombre**, se añade a `project` y se repite `make seed`. Los que falten salen en inglés, y `make seed` los enumera.
+**Para corregir un nombre**, se añade a `project` antes de importar. Los que falten salen en inglés, y `make seed` los enumera.
 
 ## Ciudades
 
@@ -78,7 +82,7 @@ Las fechas prehistóricas de Pleiades no se usan: que hubiera gente en el Paleol
 **El estado de cada año** no viene en ninguna fuente. Se deduce al importar: es el que rodea la ciudad según las fronteras de ese año, o el más cercano a menos de 20 km si ninguno la rodea, porque muchos puertos quedan fuera de las costas simplificadas. Cita la fuente de esas fronteras.
 
 - **Límite:** cerca de una frontera puede fallar, porque estas se desvían unos kilómetros. Se comparó el estado actual de cada ciudad con el país que da Wikidata, y las que no coincidían por esa causa se corrigieron. En otras épocas no hay con qué compararlas todas.
-- **Para corregir una**, se añade a `corrections` con su ciudad, el estado, los años y la fuente, y se repite `make seed`. Con `null` como estado, la ciudad se queda sin ninguno en esos años.
+- **Para corregir una**, se añade a `corrections` con su ciudad, el estado, los años y la fuente, antes de importar. Después se corrige desde el panel, con un cambio de relación. Con `null` como estado, la ciudad se queda sin ninguno en esos años.
 
 **Las capitales** salen de Wikidata, y solo cuentan mientras la ciudad estaba en ese estado. Cuando Wikidata da varias capitales a un estado sin decir de cuándo es cada una, no se elige ninguna.
 
@@ -96,7 +100,7 @@ Las fechas prehistóricas de Pleiades no se usan: que hubiera gente en el Paleol
 - **`over`** retira del mapa lo que dice Cliopatria mientras dura la aportación. Solo lo usa la tercera dinastía de Ur, sobre las ciudades sumerias, Acad y los guti, que Cliopatria alarga hasta 2100 y 2000 a. C. Lo retirado queda en la base de datos como la hipótesis `main-source`.
 - **Se han quedado fuera** Isin, Larsa y Eshnunna, que Cliopatria reúne en las ciudades-Estado sumerias, y Ugarit y Kizzuwatna, casi siempre bajo hititas o egipcios. Tampoco están todavía otras culturas, como Oxus o Longshan.
 
-**Para añadir o corregir un estado**, se cambia el fichero con sus lugares y su artículo y se repite `make seed`.
+**Para añadir o corregir un estado**, se cambia el fichero con sus lugares y su artículo antes de importar. Después se dibuja desde el panel.
 
 ## Zonas en disputa
 
@@ -108,12 +112,12 @@ Las fechas prehistóricas de Pleiades no se usan: que hubiera gente en el Paleol
 - **La forma no cambia con los años.** El Alto Karabaj tiene la de después de 2020, y Donetsk y Lugansk, la de antes de 2022. Zaporiyia y Jersón, que Rusia ocupa en parte desde ese año, no están en esta versión de Natural Earth.
 - **Las disputas históricas** ya cerradas, como Alsacia, no están.
 
-**Para corregir o añadir una**, se cambia el fichero con su enlace y se repite `make seed`.
+**Para corregir o añadir una**, se cambia el fichero con su enlace antes de importar.
 
 ## Reglas para incorporar una fuente
 
 1. Se registra con su versión, fecha de descarga, licencia y texto de atribución.
 2. Solo se importan licencias compatibles con publicar los datos por la API: dominio público, CC0 y CC BY. Las que obligan a compartir igual (GPL, ODbL, CC BY-SA) requieren un ADR.
 3. Cada dato importado conserva la referencia a su fuente y al lote con el que entró.
-4. La importación es repetible: el mismo fichero produce el mismo resultado, y una versión nueva no pisa correcciones manuales.
+4. La importación solo llena una base vacía, y el mismo fichero produce el mismo resultado. Después manda nuestra base, y una versión nueva de la fuente no entra sola.
 5. El mapa muestra siempre las atribuciones. Si el relieve deriva de Copernicus GLO-30, [su licencia](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf) exige un aviso concreto y otro de exención de responsabilidad: están en `/fuentes`, junto al de Japón.
