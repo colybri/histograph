@@ -25,6 +25,7 @@ import type { Timeline } from './timeline.ts';
 setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
 
+const EQUATOR_KM = 40_075;
 const TERRITORIES_END = 'territories-end';
 
 /** From ADR 0005: the borders are not exact enough to go any closer. */
@@ -230,10 +231,12 @@ export class HistoryMap {
     return territories;
   }
 
-  focus({ center, radius }: Territory): void {
-    // The free circle around its centre takes a third of the screen.
+  focus({ center, radius, areaKm2 }: Territory): void {
+    // The free circle around its centre takes a third of the screen, and a square as large as the
+    // state, half of it: a long empire has a small circle.
     const width = this.#map.getContainer().clientWidth;
-    const zoom = Math.log2(width / 3 / (radius * 2 * 512));
+    const side = Math.sqrt(areaKm2) / (EQUATOR_KM * Math.cos((center[1] * Math.PI) / 180));
+    const zoom = Math.log2(width / 512 / Math.max(radius * 2 * 3, side * 2));
     this.#map.easeTo({ center, zoom: Math.min(MAX_ZOOM - 1, Math.max(1, zoom)) });
   }
 

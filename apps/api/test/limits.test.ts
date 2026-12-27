@@ -6,7 +6,7 @@ import ComplexityPlugin from '@pothos/plugin-complexity';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
-import { complexity } from '../src/schema.ts';
+import { complexity } from '../src/builder.ts';
 
 const hash = (document: string) => createHash('sha256').update(document).digest('hex');
 

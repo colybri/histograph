@@ -1,0 +1,11 @@
+query StateSearch($text: String!) {
+  search(text: $text, first: 10) {
+    slug
+    name
+    firstYear
+    lastYear
+    largest {
+      from
+    }
+  }
+}

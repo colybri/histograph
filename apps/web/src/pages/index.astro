@@ -3,6 +3,7 @@ import { Atlas } from '@histograph/map';
 import t from '../i18n/es.json';
 
 const tilesUrl = import.meta.env.PUBLIC_TILES_URL ?? 'http://localhost:8333/tiles';
+const apiUrl = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3000';
 ---
 
 <!doctype html>
@@ -17,7 +18,7 @@ const tilesUrl = import.meta.env.PUBLIC_TILES_URL ?? 'http://localhost:8333/tile
   </head>
   <body>
     <header><h1>{t.title}</h1></header>
-    <main><Atlas client:load tilesUrl={tilesUrl} /></main>
+    <main><Atlas client:load tilesUrl={tilesUrl} apiUrl={apiUrl} /></main>
   </body>
 </html>
 

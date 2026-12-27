@@ -3,7 +3,19 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/queries.ts",
     "./persisted-queries.json": "./persisted-queries.json",
     "./schema.graphql": "./schema.graphql"
+  },
+  "scripts": {
+    "generate": "node generate.ts",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@graphql-codegen/core": "7.0.0",
+    "@graphql-codegen/typescript-operations": "7.0.5",
+    "graphql": "17.1.0",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
   }
 }

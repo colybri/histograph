@@ -1,4 +1,91 @@
+"""How exact the borders are, according to their source."""
+enum BorderPrecision {
+  APPROXIMATE
+  LEGAL
+  MODERATE
+}
+
+"""Where a fact comes from."""
+type Citation {
+  attribution: String!
+  license: String!
+
+  """The place inside the source."""
+  locator: String!
+  title: String!
+  url: String!
+}
+
+"""A state, or a name that groups several."""
+type Entity {
+  englishName: String
+
+  """When its known territory begins. Nothing for a group of states."""
+  firstYear: Int
+
+  """The greatest extent that it had, for the first time."""
+  largest: Territory
+  lastYear: Int
+
+  """In Spanish, or in English if there is none."""
+  name: String!
+
+  """In order of time."""
+  relations(first: Int = 200): [Relation!]!
+
+  """Identifies it in addresses."""
+  slug: String!
+
+  """In order of time."""
+  territories(first: Int = 200): [Territory!]!
+  wikidataId: String
+}
+
 type Query {
+  entity(slug: String!): Entity
+
+  """States by their name, without minding accents or small typos."""
+  search(first: Int = 10, text: String!): [Entity!]!
+
   """Commit that this API was built from, or "development"."""
   version: String!
+}
+
+"""
+A relation with another entity. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type Relation {
+  entity: Entity!
+  from: Int!
+
+  """
+  The relation goes from the other entity to this one: it is part of this one.
+  """
+  inverse: Boolean!
+  to: Int!
+  type: RelationType!
+}
+
+enum RelationType {
+  ALLIED_WITH
+
+  """
+  The group is a name for independent states, such as the Warring States.
+  """
+  BELONGS_TO_GROUP
+  NOMINAL_VASSAL_OF
+  PART_OF
+  PERSONAL_UNION_WITH
+  VASSAL_OF
+}
+
+"""
+The extent of a state while its borders did not change. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type Territory {
+  areaKm2: Float!
+  borderPrecision: BorderPrecision!
+  citations: [Citation!]!
+  from: Int!
+  to: Int!
 }

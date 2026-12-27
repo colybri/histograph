@@ -20,11 +20,35 @@
   "noData": "Todavía no hay datos de este año. No significa que no hubiera nadie.",
   "scarceData": "Hay muy pocos datos de esta época. Un espacio vacío no significa que no hubiera nadie.",
   "nothingHere": "Aquí no hay ningún estado con datos en este año.",
-  "partOf": "Parte de",
   "close": "Cerrar",
   "approximate": "Fronteras aproximadas y costas actuales.",
   "sources": "Fuentes:",
   "licences": "Fuentes y licencias",
   "zoomIn": "Acercar",
-  "zoomOut": "Alejar"
+  "zoomOut": "Alejar",
+  "search": "Buscar un estado",
+  "searching": "Buscando…",
+  "noResults": "No hay ningún estado con ese nombre.",
+  "results": "Resultados",
+  "searchFailed": "La búsqueda no responde. Inténtalo de nuevo en un momento.",
+  "cardLoading": "Cargando la ficha…",
+  "cardFailed": "No se ha podido cargar el resto de la ficha.",
+  "existed": "Existió",
+  "largest": "Mayor extensión",
+  "goToLargest": "Ver en el mapa",
+  "border": "De dónde sale esta frontera",
+  "seeOnWikidata": "Ver en Wikidata",
+  "precision": {
+    "APPROXIMATE": "Frontera aproximada.",
+    "MODERATE": "Frontera bastante precisa.",
+    "LEGAL": "Frontera fijada por un tratado o una ley."
+  },
+  "relations": {
+    "PART_OF": ["Parte de", "Formado por"],
+    "BELONGS_TO_GROUP": ["Dentro del grupo", "Reúne a"],
+    "VASSAL_OF": ["Vasallo de", "Sus vasallos"],
+    "NOMINAL_VASSAL_OF": ["Vasallo nominal de", "Sus vasallos nominales"],
+    "ALLIED_WITH": ["Aliado de", "Aliado de"],
+    "PERSONAL_UNION_WITH": ["Unión personal con", "Unión personal con"]
+  }
 }
