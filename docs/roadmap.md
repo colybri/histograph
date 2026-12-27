@@ -26,7 +26,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
   1. Mover la línea temporal por 1795-1945, el tramo más denso, dentro del [presupuesto de rendimiento](architecture/README.md#presupuestos-de-rendimiento).
   2. Extraer el relieve de z0 a z8, medir lo que ocupa y revisar la licencia de sus fuentes. **Hecha:** [3,2 GB, y las licencias encajan](trials/relief.md), con un permiso por confirmar.
   3. Medir la memoria de la API y del worker al generar las teselas, para dimensionar el servidor. **Hecha:** [bastan 4 GB](trials/server-memory.md).
-  4. Guardar en la CDN una consulta GraphQL fijada, y rechazar otra demasiado costosa.
+  4. Guardar en la CDN una consulta GraphQL fijada, y rechazar otra demasiado costosa. **Hecha en local:** [funcionan las dos](trials/api-cache.md), y falta repetirlo en Cloudflare al desplegar.
 
 **Criterio de salida:** un cambio fusionado en `main` llega a producción sin pasos manuales, y las cuatro pruebas tienen resultado escrito.
 

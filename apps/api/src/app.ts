@@ -1,22 +1,36 @@
 import { checkDatabase, type Database } from '@histograph/db';
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { GraphQLSchema } from 'graphql';
 import mercurius from 'mercurius';
-import { type Context, schema } from './schema.ts';
+import { type PersistedQueries, persistedQueryRoutes } from './persisted-queries.ts';
+import { type Context, schema as publishedSchema } from './schema.ts';
 
 export interface AppOptions {
   database: Database;
   version: string;
+  persistedQueries: PersistedQueries;
+  /** Tests use another schema to check lists, which the published one does not have yet. */
+  schema?: GraphQLSchema;
   logger?: boolean;
 }
 
 export async function buildApp({
   database,
   version,
+  persistedQueries,
+  schema = publishedSchema,
   logger = false,
 }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger });
 
-  await app.register(mercurius, { schema, context: (): Context => ({ version }) });
+  const context = (): Context => ({ version });
+  await app.register(mercurius, {
+    schema,
+    context,
+    // Stops an enormous document while reading it, before the limits in the schema apply.
+    graphql: { parseOptions: { maxTokens: 2000 } },
+  });
+  await app.register(persistedQueryRoutes, { queries: persistedQueries, context });
 
   // Alive: the process answers. Ready: it can also reach the database.
   app.get('/healthz', async () => ({ status: 'ok' }));

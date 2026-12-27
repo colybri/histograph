@@ -108,7 +108,7 @@ Las publicaciones seguidas se agrupan en un solo trabajo. La ficha de la entidad
 
 - GraphQL en `/graphql`, con el esquema publicado en el repositorio.
 - Geometrías en GeoJSON y paginación por cursor.
-- La web y el panel usan consultas fijadas de antemano, que la CDN puede guardar.
+- La web y el panel usan consultas fijadas de antemano, que la CDN puede guardar. Se piden por `GET` en `/graphql/queries/<hash>`.
 - Terceros: lectura sin clave, con límite de profundidad, coste y frecuencia por consulta.
 - Escritura con clave, que tiene permisos concretos y caducidad.
 - Las altas admiten una clave de idempotencia, para que reintentar no duplique datos.
@@ -140,6 +140,6 @@ Son objetivos que la fase 0 debe confirmar en un móvil de gama media con conexi
 
 ## Límites conocidos
 
-- Si el backend cae, el mapa sigue funcionando desde la CDN, pero no las fichas, la búsqueda ni la edición.
+- Si el backend cae, el mapa sigue funcionando desde la CDN, pero no la búsqueda ni la edición. De las fichas, solo se ven las que la CDN tenga guardadas.
 - El árbol genealógico puede ir unos instantes por detrás de la ficha, porque Neo4j se actualiza después de publicar.
 - Las costas son las actuales en todas las épocas. Es incorrecto en zonas como la antigua Mesopotamia, y se avisa al usuario.

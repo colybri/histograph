@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./persisted-queries.json": "./persisted-queries.json",
     "./schema.graphql": "./schema.graphql"
   }
 }
