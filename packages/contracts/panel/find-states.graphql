@@ -1,0 +1,9 @@
+query FindStates($text: String!) {
+  search(text: $text, first: 20) {
+    kind
+    slug
+    name
+    firstYear
+    lastYear
+  }
+}

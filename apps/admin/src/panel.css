@@ -204,7 +204,8 @@ td {
   overflow-wrap: anywhere;
 }
 
-.actions button {
+.actions button,
+.actions .button {
   margin: 0.125rem 0.375rem 0.125rem 0;
 }
 
@@ -245,5 +246,145 @@ dd {
   td {
     padding: 0.25rem 0;
     border: 0;
+  }
+}
+
+.button {
+  display: inline-block;
+  padding: 0.4375rem 0.75rem;
+  border: 1px solid var(--sea);
+  border-radius: 6px;
+  background: var(--sea);
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.button.secondary {
+  background: transparent;
+  color: var(--sea);
+}
+
+main.wide {
+  max-width: none;
+}
+
+main a:not(.button) {
+  color: #8f2c1a;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid #7d7663;
+  border-radius: 6px;
+  background: #fffdf7;
+  color: inherit;
+  font: inherit;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+fieldset {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid #c9bd9e;
+  border-radius: 6px;
+}
+
+legend {
+  padding: 0 0.375rem;
+  font-weight: 700;
+}
+
+fieldset p {
+  margin: 0;
+}
+
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.choice input {
+  min-height: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--accent);
+}
+
+.field input,
+.field select {
+  width: 100%;
+}
+
+.year {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.year input {
+  min-width: 0;
+}
+
+.year select {
+  flex: none;
+  width: 6rem;
+}
+
+.found {
+  max-height: 14rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.found button {
+  width: 100%;
+  margin-bottom: 0.25rem;
+  text-align: left;
+}
+
+.map-column {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.border-map {
+  height: calc(100vh - 11rem);
+  min-height: 24rem;
+  background: var(--sea);
+  font: inherit;
+}
+
+@media (width < 56rem) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-column {
+    position: static;
+    grid-row: 1;
+  }
+
+  .border-map {
+    height: 60vh;
+    min-height: 18rem;
   }
 }

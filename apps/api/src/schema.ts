@@ -1,6 +1,15 @@
 import { FIRST_YEAR } from '@histograph/domain';
-import { GraphQLError } from 'graphql';
-import { BAD_INPUT, createBuilder } from './builder.ts';
+import { bordersOf } from './borders.ts';
+import { createBuilder } from './builder.ts';
+import {
+  bordersOfChange,
+  canEdit,
+  deleteChange,
+  findChange,
+  listChanges,
+  type StateChange,
+  saveChange,
+} from './changes.ts';
 import {
   type Citation,
   type City,
@@ -11,6 +20,7 @@ import {
   searchEntities,
   type Territory,
 } from './entities.ts';
+import { badInput } from './errors.ts';
 
 import {
   addMember,
@@ -25,6 +35,11 @@ const builder = createBuilder();
 
 const YEAR =
   'Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.';
+
+const MultiPolygonType = builder.scalarType('MultiPolygon', {
+  description: 'Borders in GeoJSON: an object with "type" and "coordinates", in degrees.',
+  serialize: (value) => value,
+});
 
 const BorderPrecision = builder.enumType('BorderPrecision', {
   description: 'How exact the borders are, according to their source.',
@@ -159,11 +174,16 @@ const RelationObject = builder.objectRef<Relation>('Relation').implement({
 /** Checked here because the cost of the query grows with it. */
 function page(first: number, max: number): number {
   if (first < 1 || first > max) {
-    throw new GraphQLError(`"first" goes from 1 to ${max}`, { extensions: { code: BAD_INPUT } });
+    throw badInput(`"first" goes from 1 to ${max}`);
   }
   return first;
 }
 const MAX_PAGE = 200;
+
+function checkYear(year: number): number {
+  if (year < FIRST_YEAR || year > 9998) throw badInput('"year" is out of range');
+  return year;
+}
 
 EntityType.implement({
   description: 'A state, a name that groups several, or a city.',
@@ -210,11 +230,18 @@ EntityType.implement({
       complexity: ({ first }) => ({ field: 50, multiplier: first ?? 10 }),
       resolve: ({ id, kind }, { year, first }, { database }) => {
         if (kind === 'city') return null;
-        if (year < FIRST_YEAR || year > 9998) {
-          throw new GraphQLError('"year" is out of range', { extensions: { code: BAD_INPUT } });
-        }
-        return citiesOf(database, id, year, page(first ?? 10, MAX_PAGE));
+        return citiesOf(database, id, checkYear(year), page(first ?? 10, MAX_PAGE));
       },
+    }),
+    borders: t.field({
+      type: MultiPolygonType,
+      nullable: true,
+      description: 'The ones of a state in a year.',
+      args: { year: t.arg.int({ required: true }) },
+      // Up to 150 KB, and one query for each state.
+      complexity: 100,
+      resolve: ({ id, kind }, { year }, { database }) =>
+        kind === 'city' ? null : bordersOf(database, id, checkYear(year)),
     }),
     largest: t.field({
       type: TerritoryType,
@@ -276,6 +303,86 @@ const AccessLink = builder
     }),
   });
 
+const ChangeStatus = builder.enumType('ChangeStatus', {
+  values: {
+    DRAFT: { value: 'draft', description: 'Its author is still working on it.' },
+    REVIEW: { value: 'review' },
+    PUBLISHED: { value: 'published' },
+    REJECTED: { value: 'rejected' },
+  },
+} as const);
+
+const StateChangeType = builder.objectRef<StateChange>('StateChange').implement({
+  description: `A proposal: in those years, the state had these borders. ${YEAR}`,
+  fields: (t) => ({
+    id: t.exposeID('id'),
+    status: t.field({ type: ChangeStatus, resolve: ({ status }) => status }),
+    author: t.exposeString('authorName'),
+    updatedAt: t.string({ resolve: ({ updatedAt }) => updatedAt.toISOString() }),
+    editable: t.boolean({
+      description: 'Whether the one who asks can edit it.',
+      resolve: (change, _args, { viewer }) => canEdit(viewer, change),
+    }),
+    slug: t.exposeString('slug', {
+      nullable: true,
+      description: 'Nothing for a state that is not on the map yet.',
+    }),
+    name: t.exposeString('name'),
+    englishName: t.exposeString('englishName', {
+      nullable: true,
+      description: 'Only for a new state.',
+    }),
+    wikidataId: t.exposeString('wikidataId', {
+      nullable: true,
+      description: 'Only for a new state.',
+    }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+    borderPrecision: t.field({
+      type: BorderPrecision,
+      resolve: ({ borderPrecision }) => borderPrecision,
+    }),
+    areaKm2: t.exposeFloat('areaKm2'),
+    borders: t.field({
+      type: MultiPolygonType,
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => bordersOfChange(database, id),
+    }),
+    sourceTitle: t.exposeString('sourceTitle'),
+    sourceUrl: t.exposeString('sourceUrl', { nullable: true }),
+    locator: t.exposeString('locator', { description: 'The place inside the source.' }),
+    note: t.exposeString('note'),
+  }),
+});
+
+const NewState = builder.inputType('NewState', {
+  fields: (t) => ({
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string({ required: true }),
+    wikidataId: t.string(),
+  }),
+});
+const SourceInput = builder.inputType('SourceInput', {
+  fields: (t) => ({
+    title: t.string({ required: true }),
+    url: t.string({ description: 'Nothing for a book that is not on the web.' }),
+    locator: t.string({ required: true, description: 'The place inside it, such as a page.' }),
+  }),
+});
+const StateChangeInput = builder.inputType('StateChangeInput', {
+  description: `It has either \`slug\` or \`newState\`. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string(),
+    newState: t.field({ type: NewState }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    borderPrecision: t.field({ type: BorderPrecision, required: true }),
+    borders: t.field({ type: MultiPolygonType, required: true }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
 builder.queryType({
   fields: (t) => ({
     viewer: t.field({
@@ -290,6 +397,26 @@ builder.queryType({
       resolve: (_root, _args, { viewer, database }) => {
         requireRole(viewer, 'admin');
         return listMembers(database);
+      },
+    }),
+    changes: t.field({
+      type: [StateChangeType],
+      description: 'Only for members. The last ones that someone touched go first.',
+      args: { first: t.arg.int({ defaultValue: 50 }) },
+      complexity: ({ first }) => ({ field: 1, multiplier: first ?? 50 }),
+      resolve: (_root, { first }, { viewer, database }) => {
+        requireRole(viewer, 'reader');
+        return listChanges(database, page(first ?? 50, MAX_PAGE));
+      },
+    }),
+    change: t.field({
+      type: StateChangeType,
+      nullable: true,
+      description: 'Only for members.',
+      args: { id: t.arg.id({ required: true }) },
+      resolve: (_root, { id }, { viewer, database }) => {
+        requireRole(viewer, 'reader');
+        return findChange(database, id);
       },
     }),
     version: t.string({
@@ -312,7 +439,7 @@ builder.queryType({
       complexity: ({ first }) => ({ field: 1, multiplier: first ?? 10 }),
       resolve: (_root, { text, first }, { database }) => {
         if (text.length > 100) {
-          throw new GraphQLError('"text" is too long', { extensions: { code: BAD_INPUT } });
+          throw badInput('"text" is too long');
         }
         return searchEntities(database, text, page(first ?? 10, 50));
       },
@@ -321,8 +448,22 @@ builder.queryType({
 });
 
 builder.mutationType({
-  description: 'All of these are only for administrators.',
+  description: 'Only for members: editors prepare changes, and administrators manage members.',
   fields: (t) => ({
+    saveStateChange: t.field({
+      type: StateChangeType,
+      description: 'Creates a draft or, with an id, replaces the content of one.',
+      args: { id: t.arg.id(), change: t.arg({ type: StateChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    deleteChange: t.field({
+      type: 'ID',
+      description: 'Only a draft. Returns its id.',
+      args: { id: t.arg.id({ required: true }) },
+      resolve: (_root, { id }, { viewer, database }) =>
+        deleteChange(database, requireRole(viewer, 'editor'), id),
+    }),
     addMember: t.field({
       type: AccessLink,
       args: {
@@ -344,7 +485,7 @@ builder.mutationType({
         requireRole(viewer, 'admin');
         const member = await findMember(database, memberId);
         if (!member.active) {
-          throw new GraphQLError('The member is not active', { extensions: { code: BAD_INPUT } });
+          throw badInput('The member is not active');
         }
         return { member, ...(await auth.createLink(member.id)) };
       },

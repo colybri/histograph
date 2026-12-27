@@ -83,6 +83,7 @@ jobs:
       - run: pnpm build
         env:
           PUBLIC_TILES_URL: https://tiles.${{ vars.DOMAIN }}
+          VITE_TILES_URL: https://tiles.${{ vars.DOMAIN }}
           PUBLIC_API_URL: https://api.${{ vars.DOMAIN }}
 
       - name: Prepare the connection to the server

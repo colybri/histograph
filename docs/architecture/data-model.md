@@ -155,6 +155,12 @@ Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus 
 
 `member` guarda quién puede usar el panel, con su rol. `member_session`, `member_credential` y `member_link` son de Better Auth: las sesiones abiertas, las contraseñas con hash y los enlaces para elegirlas, también con hash.
 
+## Cambios
+
+Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, con su autor, su fuente y su situación. `change_territory` añade las fronteras propuestas y sus años. El estado es uno del mapa o uno nuevo, con sus nombres. El porqué está en el [ADR 0013](../adr/0013-changes-as-proposals.md).
+
+De momento solo hay borradores de estados y fronteras. Todavía no se pueden revisar ni publicar.
+
 ## Procedencia
 
 - Ningún territorio ni relación se publica sin al menos una cita.

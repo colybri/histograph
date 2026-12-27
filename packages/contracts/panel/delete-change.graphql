@@ -1,0 +1,3 @@
+mutation DeleteChange($id: ID!) {
+  deleteChange(id: $id)
+}

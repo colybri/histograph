@@ -40,7 +40,13 @@ async function read(folder: string) {
     schema: parse(await readFile(here('schema.graphql'), 'utf8')),
     schemaAst: schema,
     documents,
-    config: { useTypeImports: true, enumsAsTypes: true, skipTypename: true, avoidOptionals: true },
+    config: {
+      useTypeImports: true,
+      enumsAsTypes: true,
+      skipTypename: true,
+      avoidOptionals: true,
+      scalars: { MultiPolygon: "{ type: 'MultiPolygon'; coordinates: number[][][][] }" },
+    },
     plugins: [{ operations: {} }],
     pluginMap: { operations: typescriptOperations },
   });

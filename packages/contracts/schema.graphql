@@ -12,6 +12,14 @@ enum BorderPrecision {
   MODERATE
 }
 
+enum ChangeStatus {
+  """Its author is still working on it."""
+  DRAFT
+  PUBLISHED
+  REJECTED
+  REVIEW
+}
+
 """Where a fact comes from."""
 type Citation {
   attribution: String!
@@ -52,6 +60,9 @@ enum CitySince {
 
 """A state, a name that groups several, or a city."""
 type Entity {
+  """The ones of a state in a year."""
+  borders(year: Int!): MultiPolygon
+
   """
   The ones that a state has in a year, also in the states that it is made of.
   """
@@ -117,19 +128,45 @@ enum MemberRole {
   READER
 }
 
-"""All of these are only for administrators."""
+"""
+Borders in GeoJSON: an object with "type" and "coordinates", in degrees.
+"""
+scalar MultiPolygon
+
+"""
+Only for members: editors prepare changes, and administrators manage members.
+"""
 type Mutation {
   addMember(email: String!, name: String!, role: MemberRole!): AccessLink!
 
   """For whoever forgets their password. It cancels the earlier links."""
   createAccessLink(memberId: ID!): AccessLink!
 
+  """Only a draft. Returns its id."""
+  deleteChange(id: ID!): ID!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveStateChange(change: StateChangeInput!, id: ID): StateChange!
+
   """Opens or closes their access. Closing it ends their sessions."""
   setMemberActive(active: Boolean!, memberId: ID!): Member!
   setMemberRole(memberId: ID!, role: MemberRole!): Member!
 }
 
+input NewState {
+  englishName: String!
+
+  """In Spanish."""
+  name: String!
+  wikidataId: String
+}
+
 type Query {
+  """Only for members."""
+  change(id: ID!): StateChange
+
+  """Only for members. The last ones that someone touched go first."""
+  changes(first: Int = 50): [StateChange!]!
   entity(slug: String!): Entity
 
   """Only for administrators."""
@@ -177,6 +214,63 @@ enum RelationType {
   PART_OF
   PERSONAL_UNION_WITH
   VASSAL_OF
+}
+
+input SourceInput {
+  """The place inside it, such as a page."""
+  locator: String!
+  title: String!
+
+  """Nothing for a book that is not on the web."""
+  url: String
+}
+
+"""
+A proposal: in those years, the state had these borders. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type StateChange {
+  areaKm2: Float!
+  author: String!
+  borderPrecision: BorderPrecision!
+  borders: MultiPolygon!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+
+  """Only for a new state."""
+  englishName: String
+  from: Int!
+  id: ID!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+
+  """Nothing for a state that is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+  to: Int!
+  updatedAt: String!
+
+  """Only for a new state."""
+  wikidataId: String
+}
+
+"""
+It has either `slug` or `newState`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input StateChangeInput {
+  borderPrecision: BorderPrecision!
+  borders: MultiPolygon!
+  from: Int!
+  newState: NewState
+  note: String
+  slug: String
+  source: SourceInput!
+  to: Int!
 }
 
 type StateCities {

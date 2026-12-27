@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getOperationAST, parse } from 'graphql';
-import { BAD_INPUT, type Context, TOO_EXPENSIVE } from './builder.ts';
+import type { Context } from './builder.ts';
+import { BAD_INPUT, TOO_EXPENSIVE } from './errors.ts';
 
 /** Documents by their SHA-256 hash, so that editing a query changes its address. */
 export type PersistedQueries = Readonly<Record<string, string>>;

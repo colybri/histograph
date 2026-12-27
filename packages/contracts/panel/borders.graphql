@@ -1,0 +1,5 @@
+query Borders($slug: String!, $year: Int!) {
+  entity(slug: $slug) {
+    borders(year: $year)
+  }
+}

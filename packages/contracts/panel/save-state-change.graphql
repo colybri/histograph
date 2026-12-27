@@ -1,0 +1,5 @@
+mutation SaveStateChange($id: ID, $change: StateChangeInput!) {
+  saveStateChange(id: $id, change: $change) {
+    id
+  }
+}

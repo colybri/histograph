@@ -18,3 +18,4 @@ Un ADR pasa de **propuesto** a **aceptado** cuando Mario confirma la decisión, 
 | [0010](0010-cloud-platform.md) | OVHcloud y Cloudflare como plataforma | Aceptado |
 | [0011](0011-quality-process.md) | Integración continua sobre una rama principal | Aceptado |
 | [0012](0012-local-environment.md) | Entorno local en Docker con Makefile | Aceptado |
+| [0013](0013-changes-as-proposals.md) | Los cambios se guardan como propuestas | Propuesto |
