@@ -14,3 +14,4 @@ data/raw/
 ~$*.xlsx
 .lighthouseci/
 .wrangler/
+.cache/

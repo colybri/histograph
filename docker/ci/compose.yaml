@@ -1,0 +1,15 @@
+# Continuous integration only. Takes tippecanoe from a folder that is kept between runs, instead of
+# compiling it in the stage of the Dockerfile with the same name.
+x-app: &app
+  build:
+    additional_contexts:
+      tippecanoe: .cache/tippecanoe
+
+services:
+  migrate: *app
+  api: *app
+  worker: *app
+  seed: *app
+  relief: *app
+  web: *app
+  admin: *app
