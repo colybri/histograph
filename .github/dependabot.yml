@@ -1,13 +1,14 @@
+# Dependabot does not accept YAML aliases, hence the repetition.
 version: 2
 
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule: &schedule
+    schedule:
       interval: weekly
-    cooldown: &cooldown
+    cooldown:
       default-days: 3
-    commit-message: &message
+    commit-message:
       prefix: build
     groups:
       npm:
@@ -15,8 +16,10 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    schedule: *schedule
-    cooldown: *cooldown
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: ci
     groups:
@@ -25,12 +28,18 @@ updates:
 
   - package-ecosystem: docker
     directory: /
-    schedule: *schedule
-    cooldown: *cooldown
-    commit-message: *message
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: build
 
   - package-ecosystem: docker-compose
     directory: /
-    schedule: *schedule
-    cooldown: *cooldown
-    commit-message: *message
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: build
