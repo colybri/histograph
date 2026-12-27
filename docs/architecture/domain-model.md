@@ -18,6 +18,7 @@ flowchart RL
     cargo["Cargo"]
     persona["Persona"]
     casa["Casa"]
+    dinastia["Dinastía"]
   end
   region -->|vinculada a| estado
   region -->|dentro de| region
@@ -32,6 +33,8 @@ flowchart RL
   cargo -->|gobierna| region
   persona -->|ocupa| cargo
   persona -->|miembro de| casa
+  persona -->|miembro de| dinastia
+  dinastia -->|gobierna| estado
 ```
 
 El nombre, las fronteras y los vínculos no son datos fijos. Cada uno vale durante unos años y lleva su fuente y su certeza.
@@ -67,7 +70,7 @@ Estados y regiones comparten la capa principal. Las demás se encienden y se apa
 | Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río, una ruta comercial o una campaña | Uno o varios estados. Una campaña, además, con quien la dirigió y sus batallas |
 | Suceso | Lugar, fecha y participantes con papeles distintos | Los que participan. Puede causar un vínculo, como un tratado que inicia una alianza |
 
-## Personas, casas y cargos
+## Personas, casas, dinastías y cargos
 
 Se ven en otra pantalla, y sus fichas se enlazan con las del mapa.
 
@@ -75,7 +78,7 @@ Se ven en otra pantalla, y sus fichas se enlazan con las del mapa.
 - **Casa:** puede tener ramas o fundar otra casa. Tiene escudos, que pueden cambiar, y afinidad con otras.
 - **Cargo:** es de un estado o de una región, y dice cuántas personas pueden ocuparlo a la vez.
 - **Mandato:** une a una persona con un cargo durante unos años, como titular, regente o pretendiente.
-- **Dinastía:** no se guarda. Son los miembros de una casa que gobernaron un estado, y salen de sus mandatos.
+- **Dinastía:** un grupo de gobernantes que la historiografía reúne bajo un nombre, con sus años y su fuente. Se vincula a uno o varios estados. Sus miembros se eligen uno a uno, porque pueden ser de casas distintas, como los emperadores de la dinastía Antonina.
 
 ## Versiones que se contradicen
 
@@ -96,6 +99,7 @@ Todo lo anterior se resuelve editando entidades y vínculos, sin tocar el códig
 | Añadir un topónimo o un etnónimo | Pone el punto en el mapa, los años y el estado que usaba ese nombre |
 | Trazar una ruta o una campaña | Dibuja los tramos con sus años, y enlaza estados, personas y batallas |
 | Varios titulares o pretendientes | Añade un mandato por persona, con sus años y su condición |
+| Una dinastía de varias casas | Crea la dinastía, la vincula a sus estados y añade a cada gobernante, sea de la casa que sea |
 | Fuentes que se contradicen | Añade otra versión del dato y marca la principal |
 
 Las religiones quedan fuera de este modelo. Se verán más adelante, quizá en otra parte de la aplicación.
