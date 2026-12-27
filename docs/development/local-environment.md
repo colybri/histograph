@@ -7,7 +7,7 @@ make up
 make seed
 ```
 
-La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio esté listo. `make seed` carga los datos históricos y publica el mapa: tarda uno o dos minutos y basta con repetirlo cuando cambien los datos. `make` a secas muestra las órdenes disponibles.
+La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio esté listo. `make seed` carga los datos históricos y publica el mapa: tarda uno o dos minutos y basta con repetirlo cuando cambien los datos. Después, el mapa está en `http://localhost:4321`. `make` a secas muestra las órdenes disponibles.
 
 | Orden | Qué hace |
 | --- | --- |
@@ -59,6 +59,14 @@ pnpm test && pnpm test:integration
 pnpm exec playwright install chromium
 pnpm build && pnpm test:e2e && pnpm lighthouse
 ```
+
+Las pruebas del mapa usan los datos reales, así que necesitan `make up` y `make seed`:
+
+```bash
+pnpm test:map
+```
+
+Comparan además el aspecto del mapa con las capturas de `e2e/map/screenshots`. Si un cambio es intencionado, `pnpm test:map --update-snapshots` las actualiza, y el pull request muestra la diferencia.
 
 `pnpm format` corrige el estilo. Al cambiar la API, `pnpm schema:write` actualiza el esquema publicado, y `pnpm schema:check` avisa si rompe a quien ya lo usa.
 

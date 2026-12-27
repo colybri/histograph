@@ -39,3 +39,18 @@ Medido además en un móvil simulado, con el procesador 4 veces más lento y sin
 - **Vigilar el JavaScript.** Quedan 78 KB para la interfaz, y React aún no está contado.
 - **Cargar el relieve después del primer mapa.**
 - **Repetir la medida en un móvil de gama media** en cuanto haya una primera versión del mapa.
+
+## El mapa de la fase 1
+
+Medido el 27 de diciembre de 2026 con la primera versión del mapa, en el mismo móvil simulado y sin tarjeta gráfica:
+
+| Medida | Resultado | Objetivo |
+| --- | ---: | ---: |
+| Primer mapa, 4G normal (9 Mbps) | 2,2 a 2,4 s | 3 s |
+| JavaScript comprimido, con React | 486 KB | 500 KB |
+| Cambio de año, total | 355 ms de mediana | 100 ms |
+| Cambio de año, trabajo de JavaScript | unos 20 ms | – |
+
+- **El cambio de año tarda más que en el prototipo** en la simulación. Casi todo es dibujar sin tarjeta gráfica, y ahora hay además nombres, ríos y contornos de imperios. Falta medirlo en un móvil real.
+- **Quedan 14 KB de JavaScript.** La ficha y la búsqueda tendrán que cargarse aparte.
+- **El primer mapa con 4G lento** no se ha vuelto a medir.

@@ -42,7 +42,9 @@ La calidad tiene aquí dos caras: que el software funcione y que la historia que
 | Dependencias y secretos | Dependabot, CodeQL y escaneo de secretos de GitHub | Sí, si es grave |
 | Documentación | markdownlint y comprobación de enlaces | Sí |
 
-La calidad de los datos y el tamaño de las teselas se comprueban al ejecutar `make seed`, que forma parte de la integración continua. El aspecto del mapa se añade con el mapa. El resto ya funciona.
+La calidad de los datos y el tamaño de las teselas se comprueban al ejecutar `make seed`, que forma parte de la integración continua. El aspecto del mapa se compara después, sobre esos mismos datos.
+
+Lighthouse mide la página sin las teselas, que no existen en ese control. La velocidad del mapa ya dibujado se mide aparte, porque los servidores de integración no tienen tarjeta gráfica y darían cifras engañosas. La última medida está en la [prueba de la línea temporal](../trials/timeline.md#el-mapa-de-la-fase-1).
 
 Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo antes que quitar pruebas.
 

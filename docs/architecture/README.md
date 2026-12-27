@@ -80,8 +80,8 @@ sequenceDiagram
   N->>C: manifiesto de épocas
   C-->>N: épocas y dirección de cada fichero
   N->>C: teselas visibles de la época actual
-  C-->>N: polígonos con año inicial y final
-  Note over N: Cambiar de año dentro de la época<br/>solo cambia el filtro, sin red
+  C-->>N: polígonos, e índice con sus años
+  Note over N: Cambiar de año dentro de la época<br/>solo se encienden y apagan polígonos, sin red
   N->>C: precarga de la época vecina
 ```
 

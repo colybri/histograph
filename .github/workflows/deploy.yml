@@ -81,6 +81,8 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+        env:
+          PUBLIC_TILES_URL: https://tiles.${{ vars.DOMAIN }}
 
       - name: Prepare the connection to the server
         env:

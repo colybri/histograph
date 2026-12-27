@@ -1,0 +1,80 @@
+/** Mirrors what the worker publishes in apps/worker/src/tiles. Years are astronomical. */
+export interface Epoch {
+  from: number;
+  to: number;
+  /** Null where there is no data for any of its years. */
+  files: { tiles: string; index: string } | null;
+}
+
+export interface Manifest {
+  base: string;
+  epochs: Epoch[];
+  sources: { title: string; url: string; license: string; attribution: string }[];
+}
+
+interface EpochIndex {
+  entities: [slug: string, name: string][];
+  territories: [
+    id: number,
+    from: number,
+    to: number,
+    entity: number,
+    realm: number,
+    composed: 0 | 1,
+    areaKm2: number,
+    longitude: number,
+    latitude: number,
+    radius: number,
+  ][];
+}
+
+export interface Territory {
+  /** The id of its shape in the tiles of its epoch. */
+  id: number;
+  from: number;
+  to: number;
+  slug: string;
+  name: string;
+  /** Name of the empire that it is part of. */
+  realm: string | null;
+  /** It is the sum of others, which the map draws instead. */
+  composed: boolean;
+  areaKm2: number;
+  /** Where its name fits best, and the radius of the free circle there, in world widths. */
+  center: [longitude: number, latitude: number];
+  radius: number;
+}
+
+export function readIndex({ entities, territories }: EpochIndex): Territory[] {
+  return territories.map(
+    ([id, from, to, entity, realm, composed, areaKm2, longitude, latitude, radius]) => {
+      const [slug, name] = entities[entity] ?? ['', ''];
+      return {
+        id,
+        from,
+        to,
+        slug,
+        name,
+        realm: entities[realm]?.[1] ?? null,
+        composed: composed === 1,
+        areaKm2,
+        center: [longitude, latitude],
+        radius,
+      };
+    },
+  );
+}
+
+export const inYear = (territories: readonly Territory[], year: number): Territory[] =>
+  territories.filter((t) => t.from <= year && t.to >= year);
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  return response.json() as Promise<T>;
+}
+
+export const fetchManifest = (tilesUrl: string) => fetchJson<Manifest>(`${tilesUrl}/manifest.json`);
+
+export const fetchTerritories = async (tilesUrl: string, epoch: Epoch): Promise<Territory[]> =>
+  epoch.files ? readIndex(await fetchJson<EpochIndex>(`${tilesUrl}/${epoch.files.index}`)) : [];

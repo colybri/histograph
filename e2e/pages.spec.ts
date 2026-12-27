@@ -1,17 +1,19 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { expectAccessible } from './accessible.ts';
 
-async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(violations).toEqual([]);
-}
-
-test('the site opens and is accessible', async ({ page }) => {
+// The map itself is tested with the real data, in e2e/map.
+test('the site says when the map does not load, and lets try again', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/manifest.json', (route) => {
+    attempts += 1;
+    return route.abort();
+  });
   await page.goto('http://127.0.0.1:4321');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Histograph');
+  await expect(page.getByRole('alert')).toContainText('No se ha podido cargar el mapa');
   await expectAccessible(page);
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect.poll(() => attempts).toBe(2);
 });
 
 test('the panel reaches the API and is accessible', async ({ page }) => {

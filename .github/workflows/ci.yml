@@ -99,6 +99,19 @@ jobs:
       # Runs the checks on the historical data, and on the size of the tiles.
       - run: make seed
       - run: make test
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:map
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: map-reports
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
       - name: Rehearse a deployment, an update and a rollback
         run: deploy/rehearse.sh
       - run: docker compose logs

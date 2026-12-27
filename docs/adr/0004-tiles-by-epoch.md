@@ -20,7 +20,7 @@ Lo medimos con Cliopatria y tippecanoe, de zoom 0 a 6 y sin descartar polígonos
 
 - Los territorios se publican como PMTiles estáticos, un fichero por época.
 - Las épocas tienen duración variable: 500 años en la Antigüedad y desde 10 en el siglo XIX. Cada una contiene como máximo unos 600 registros.
-- Cada polígono lleva su año inicial y final, y el navegador filtra. Mover la línea temporal dentro de una época no usa la red.
+- Junto a las teselas de cada época viaja un índice con el nombre y los años de cada territorio. El navegador enciende y apaga polígonos con él, que es [más rápido que filtrar](../trials/timeline.md). Mover la línea temporal dentro de una época no usa la red.
 - Un manifiesto enumera las épocas y sus ficheros. Los ficheros llevan un hash en el nombre y nunca se modifican.
 - Las campañas y batallas van en capas aparte del mismo mapa, con sus propios datos, así que no obligan a regenerar los territorios.
 - Al publicar un cambio, el worker regenera solo las épocas afectadas.

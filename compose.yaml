@@ -116,6 +116,9 @@ services:
   web:
     <<: *app
     command: ["pnpm", "--filter", "@histograph/web", "dev", "--host", "0.0.0.0"]
+    environment:
+      # The browser asks the storage directly, as it will ask the CDN.
+      PUBLIC_TILES_URL: http://localhost:${S3_PORT:-8333}/tiles
     ports:
       - "127.0.0.1:${WEB_PORT:-4321}:4321"
     healthcheck:
