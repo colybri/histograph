@@ -1,0 +1,46 @@
+# Local development environment. Use it through the Makefile: `make up`.
+# The applications join this file in phase 0, and Neo4j in phase 5.
+name: histograph
+
+services:
+  db:
+    image: postgis/postgis:18-3.7
+    # The official image only exists for amd64. Apple Silicon runs it under emulation.
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?run make up, which creates .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make up, which creates .env}
+      POSTGRES_DB: ${POSTGRES_DB:?run make up, which creates .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      # From PostgreSQL 18 the volume goes in the parent folder, not in data/.
+      - db-data:/var/lib/postgresql
+      - ./docker/db/20-extensions.sql:/docker-entrypoint-initdb.d/20-extensions.sql:ro
+    healthcheck:
+      # Through TCP, because during initialisation the server only listens on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    command: ["mini", "-dir=/data", "-admin.ui=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run make up, which creates .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run make up, which creates .env}
+      S3_BUCKET: ${S3_BUCKETS:-tiles,media}
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  db-data:
+  storage-data:
