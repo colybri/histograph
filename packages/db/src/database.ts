@@ -36,6 +36,7 @@ export interface Schema {
   territory_version: {
     id: Generated<string>;
     entity_id: string;
+    /** The map shows `main`. */
     hypothesis: Generated<string>;
     valid: string;
     date_precision: 'day' | 'month' | 'year' | 'decade' | 'century' | null;

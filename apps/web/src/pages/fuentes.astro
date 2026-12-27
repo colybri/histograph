@@ -3,6 +3,7 @@ import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
 import cities from '../../../../data/cities.json';
 import cliopatria from '../../../../data/cliopatria.json';
+import contributions from '../../../../data/contributions.json';
 import mapterhorn from '../../../../data/mapterhorn.json';
 import names from '../../../../data/names-es.json';
 import naturalEarth from '../../../../data/natural-earth.json';
@@ -15,6 +16,11 @@ const sources = [
     source: cities.sources.pleiades,
     use: t.licences.cities,
     license: cities.sources.pleiades.license,
+  },
+  {
+    source: contributions.sources.texts,
+    use: t.licences.contributions,
+    license: contributions.sources.texts.license,
   },
   { source: naturalEarth.source, use: t.licences.water, license: t.licences.publicDomain },
   { source: mapterhorn.source, use: t.licences.relief, license: t.licences.severalAgencies },
