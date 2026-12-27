@@ -81,12 +81,13 @@ export async function importContributions(
       .returning('id')
       .executeTakeFirstOrThrow();
 
+    await sql`TRUNCATE sea`.execute(tx);
     await sql`
-      CREATE TEMP TABLE sea ON COMMIT DROP AS
+      INSERT INTO sea
       SELECT ST_Subdivide(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(shape), 4326))) AS geom
       FROM unnest(${features.map(({ geometry }) => JSON.stringify(geometry))}::text[]) AS shape
     `.execute(tx);
-    await sql`CREATE INDEX ON sea USING gist (geom)`.execute(tx);
+    await sql`ANALYZE sea`.execute(tx);
 
     for (const state of states) {
       const entity = await saveEntity(tx, state);
@@ -205,7 +206,7 @@ async function setAside(tx: Transaction<Schema>, slug: string, years: string): P
 }
 
 /** One of the 12 hues that no neighbour has. */
-async function colour(tx: Transaction<Schema>, entity: string): Promise<void> {
+export async function colour(tx: Transaction<Schema>, entity: string): Promise<void> {
   await sql`
     UPDATE entity SET hue = (
       SELECT hue FROM generate_series(0, 11) AS hue

@@ -4,6 +4,7 @@ import { ApiError } from './api.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { Field, Form, YearField } from './form.tsx';
 import t from './i18n/es.json';
+import { ReviewSection } from './review.tsx';
 
 export const TILES_URL = import.meta.env.VITE_TILES_URL ?? 'http://localhost:8333/tiles';
 
@@ -33,6 +34,9 @@ export function ChangeForm({ change, label, from, to, drawn, onSave, children }:
   const readOnly = change !== null && !change.editable;
   const [id, setId] = useState(change?.id ?? null);
   const [saved, setSaved] = useState(false);
+  /** What was drawn when it was saved for the last time. */
+  const [savedDrawing, setSavedDrawing] = useState(drawn);
+  const [typed, setTyped] = useState(false);
   useEffect(() => setSaved(false), [drawn]);
 
   const save = async (values: Record<string, string>) => {
@@ -42,14 +46,25 @@ export function ChangeForm({ change, label, from, to, drawn, onSave, children }:
     const source = { title: sourceTitle, url: sourceUrl, locator };
     const savedId = await onSave(id, { from, to, source, note }, values);
     setSaved(true);
+    setTyped(false);
+    setSavedDrawing(drawn);
     // From now on it is this one that is saved, and the one that opens if the page loads again.
     setId(savedId);
     history.replaceState(history.state, '', `#/cambios/${savedId}`);
   };
 
   return (
-    <div onChange={() => setSaved(false)}>
-      <Form label={label} submit={t.saveDraft} disabled={readOnly} onSubmit={save}>
+    <div>
+      <Form
+        label={label}
+        submit={t.saveDraft}
+        disabled={readOnly}
+        onSubmit={save}
+        onEdit={() => {
+          setSaved(false);
+          setTyped(true);
+        }}
+      >
         {readOnly && <p className="message">{t.notEditable}</p>}
         {children}
         <fieldset>
@@ -83,6 +98,7 @@ export function ChangeForm({ change, label, from, to, drawn, onSave, children }:
         </fieldset>
         <p role="status">{saved && t.draftSaved}</p>
       </Form>
+      {id && <ReviewSection id={id} unsaved={typed || drawn !== savedDrawing} />}
     </div>
   );
 }

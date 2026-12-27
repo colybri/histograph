@@ -1,0 +1,272 @@
+import { createDatabase, type Database, migrate } from '@histograph/db';
+import { startPostgis } from '@histograph/db/testing';
+import { toPostgresRange } from '@histograph/domain';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { needsUpdate, updateMap } from '../src/changes/update-map.ts';
+import { type CitiesFile, type City, importCities } from '../src/import/cities.ts';
+import { importCliopatria } from '../src/import/import-cliopatria.ts';
+import { importSpanishNames } from '../src/import/names.ts';
+import { buildCities } from '../src/tiles/cities.ts';
+import type { Storage } from '../src/tiles/storage.ts';
+import { sourceFile } from './source-file.ts';
+
+const source = (code: string) => ({
+  ...{ code, title: code, version: '1', url: 'https://example.com' },
+  ...{ license: 'CC0', attribution: code },
+});
+const city = (id: string, en: string, point: number[], changes: Partial<City> = {}): City => ({
+  ...{ id, en, es: en, point, from: 1, to: 200, since: 'founded', evidence: id, prominence: 1 },
+  ...changes,
+});
+const cities: CitiesFile = {
+  sources: { wikidata: source('wikidata'), pleiades: source('pleiades') },
+  cities: [
+    city('Q10', 'West', [2, 5]),
+    city('Q11', 'Middle', [8, 5]),
+    city('Q12', 'East', [15, 5]),
+    city('Q13', 'Enclave', [5, 5]),
+  ],
+  capitals: [{ city: 'Q11', state: 'Q1' }],
+  // Something like the Vatican: inside the empire, but not of it.
+  corrections: [
+    {
+      ...{ city: 'Q13', state: null, from: 1, to: 200 },
+      ...{ source: source('wikidata'), locator: 'Q13' },
+    },
+  ],
+};
+
+let container: Awaited<ReturnType<typeof startPostgis>>;
+let database: Database;
+let author: string;
+/** A map that nobody has published yet, so there are no tiles to build. */
+const storage: Storage = { put: async () => {}, get: async () => undefined };
+
+beforeAll(async () => {
+  container = await startPostgis();
+  database = createDatabase(container.getConnectionUri());
+  await migrate(database);
+  const { id } = await database
+    .insertInto('member')
+    .values({ name: 'Emma', email: 'emma@example.org', role: 'editor' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  author = id;
+  // All that is south of the equator.
+  await sql`INSERT INTO sea VALUES (ST_MakeEnvelope(-20, -20, 40, 0, 4326))`.execute(database);
+});
+afterAll(async () => {
+  await database?.destroy();
+  await container?.stop();
+});
+
+beforeEach(async () => {
+  await sql`UPDATE change SET status = 'undone'`.execute(database);
+  await updateMap(database, storage);
+  await sql`DELETE FROM change`.execute(database);
+  const states = sourceFile([
+    { name: 'Empire', from: 1, to: 200, box: [0, 0, 10, 10], wikidata: 'Q1' },
+    { name: 'Neighbour', from: 1, to: 200, box: [10, 0, 20, 10], wikidata: 'Q2' },
+  ]);
+  const rules = { groups: [], namesakes: [] };
+  await importCliopatria(database, source('borders'), rules, [], states);
+  const names = { source: source('names'), wikidata: {}, project: {} };
+  await importSpanishNames(database, names);
+  await importCities(database, cities);
+});
+
+let minute = 0;
+async function publish(
+  what: {
+    entity?: string;
+    name?: string;
+    years?: [number, number];
+  } & (
+    | { box: [number, number, number, number] }
+    | { point: [number, number] }
+    | { type: string; object: string; holds?: boolean }
+  ),
+): Promise<string> {
+  const { entity, name = null, years = [1, 200] } = what;
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      author_id: author,
+      entity_id: entity ? await idOf(entity) : null,
+      ...{ new_name_es: name, new_name_en: name, new_wikidata_id: null },
+      ...{ source_title: 'An atlas', source_url: null, locator: 'p. 1' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const valid = toPostgresRange(...years);
+  if ('box' in what) {
+    await sql`
+      INSERT INTO change_territory (change_id, valid, geom, border_precision)
+      SELECT ${id}, ${valid}::daterange, ST_Multi(ST_MakeEnvelope(
+        ${what.box[0]}::float8, ${what.box[1]}::float8, ${what.box[2]}::float8, ${what.box[3]}::float8, 4326
+      )), 'moderate'
+    `.execute(database);
+  } else if ('point' in what) {
+    const location = `SRID=4326;POINT(${what.point.join(' ')})`;
+    await database
+      .insertInto('change_city')
+      .values({ change_id: id, valid, location, since: 'recorded' })
+      .execute();
+  } else {
+    const { type, holds = true } = what;
+    await database
+      .insertInto('change_relation')
+      .values({ change_id: id, type, object_id: await idOf(what.object), valid, holds })
+      .execute();
+  }
+  return id;
+}
+async function idOf(slug: string): Promise<string> {
+  const { id } = await database
+    .selectFrom('entity')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirstOrThrow();
+  return id;
+}
+async function undo(id: string): Promise<void> {
+  await sql`UPDATE change SET status = 'undone' WHERE id = ${id}`.execute(database);
+  await updateMap(database, storage);
+}
+const list = async (query: ReturnType<typeof sql>) =>
+  ((await query.execute(database)).rows as { row: string }[]).map(({ row }) => row);
+const years = sql`concat(extract(year FROM lower(valid)), '-', extract(year FROM upper(valid) - 1))`;
+
+const drawn = (slug: string) =>
+  list(sql`
+    SELECT concat_ws(' ', ${years}, round(ST_XMin(geom)), round(ST_YMin(geom)), round(ST_XMax(geom)), round(ST_YMax(geom))) AS row
+    FROM map_territory t JOIN entity e ON e.id = t.entity_id WHERE slug = ${slug} ORDER BY valid
+  `);
+const relations = (slug: string, type = 'located_in') =>
+  list(sql`
+    SELECT concat_ws(' ', o.slug, ${years}) AS row FROM entity_relation r
+    JOIN entity s ON s.id = subject_id JOIN entity o ON o.id = object_id
+    WHERE s.slug = ${slug} AND type = ${type} ORDER BY valid
+  `);
+/** Everything that a change can touch, with its citations and without the ids of its rows. */
+const everything = () =>
+  list(sql`
+    SELECT concat_ws('|', 'territory', entity_id, hypothesis, valid, ST_AsText(geom), (
+      SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE territory_version_id = t.id
+    )) AS row FROM territory_version t
+    UNION ALL
+    SELECT concat_ws('|', type, subject_id, object_id, valid, attributes, (
+      SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE entity_relation_id = r.id
+    )) FROM entity_relation r
+    UNION ALL
+    SELECT concat_ws('|', 'city', entity_id, valid, since, ST_AsText(location), (
+      SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE city_id = c.entity_id
+    )) FROM city c
+    UNION ALL SELECT concat_ws('|', 'entity', id, slug) FROM entity
+    UNION ALL SELECT concat_ws('|', 'source', id, title) FROM source
+    ORDER BY 1
+  `);
+const problemOf = async (id: string) =>
+  (
+    await database
+      .selectFrom('change')
+      .select(['problem', 'applied_at'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()
+  ).problem;
+
+it('changes the borders of a state only in those years, and the state of the cities', async () => {
+  expect(await relations('middle-city')).toEqual(['empire 1-200']);
+  await publish({ entity: 'neighbour', box: [7, 0, 20, 10], years: [51, 100] });
+  await publish({ entity: 'empire', box: [0, 0, 7, 10], years: [51, 100] });
+  expect(await needsUpdate(database)).toBe(true);
+  await updateMap(database, storage);
+  expect(await needsUpdate(database)).toBe(false);
+
+  expect(await drawn('empire')).toEqual(['1-50 0 0 10 10', '51-100 0 0 7 10', '101-200 0 0 10 10']);
+  expect(await relations('west-city')).toEqual(['empire 1-200']);
+  expect(await relations('middle-city')).toEqual([
+    'empire 1-50',
+    'neighbour 51-100',
+    'empire 101-200',
+  ]);
+  expect(await relations('enclave-city')).toEqual([]);
+  // Every piece has its source.
+  const orphans = await list(sql`
+    SELECT id::text AS row FROM entity_relation r
+    WHERE NOT EXISTS (SELECT FROM citation WHERE entity_relation_id = r.id)
+    UNION ALL SELECT id::text FROM territory_version t
+    WHERE NOT EXISTS (SELECT FROM citation WHERE territory_version_id = t.id)
+  `);
+  expect(orphans).toEqual([]);
+});
+
+it('leaves a city without state when nobody else has its land', async () => {
+  await publish({ entity: 'empire', box: [0, 0, 7, 10], years: [51, 100] });
+  await updateMap(database, storage);
+  expect(await relations('middle-city')).toEqual(['empire 1-50', 'empire 101-200']);
+});
+
+it('undoes any of them, and leaves everything else as it was', async () => {
+  const before = await everything();
+  const first = await publish({ entity: 'empire', box: [0, 0, 7, 10], years: [51, 100] });
+  await publish({ entity: 'empire', box: [0, 0, 5, 10], years: [80, 120] });
+  await publish({ entity: 'middle-city', point: [16, 5], years: [20, 200] });
+  await publish({ entity: 'west-city', type: 'located_in', object: 'neighbour' });
+  await updateMap(database, storage);
+  expect(await drawn('empire')).toHaveLength(4);
+  await undo(first);
+  expect(await drawn('empire')).toEqual(['1-79 0 0 10 10', '80-120 0 0 5 10', '121-200 0 0 10 10']);
+  expect(await relations('west-city')).toEqual(['neighbour 1-200']);
+
+  await sql`UPDATE change SET status = 'undone'`.execute(database);
+  await updateMap(database, storage);
+  expect(await everything()).toEqual(before);
+});
+
+it('adds a state and a city, without the land that is sea', async () => {
+  const state = await publish({ name: 'Nueva Atlántida', box: [30, -5, 35, 5], years: [1, 100] });
+  const town = await publish({ name: 'Puerto', point: [32, 1], years: [50, 200] });
+  await updateMap(database, storage);
+  expect(await drawn('nueva-atlantida')).toEqual(['1-100 30 0 35 5']);
+  expect(await relations('puerto-city')).toEqual(['nueva-atlantida 50-100']);
+  const [port] = (await buildCities(database)).filter(([slug]) => slug === 'puerto-city');
+  expect(port?.slice(0, 6)).toEqual(['puerto-city', 'Puerto', 32, 1, 50, 200]);
+  // The change that adds something gives it its id, so that later ones can refer to it.
+  expect(await idOf('nueva-atlantida')).toBe(state);
+  expect(await idOf('puerto-city')).toBe(town);
+});
+
+it('moves a city, with its years and its state', async () => {
+  await publish({ entity: 'middle-city', point: [16, 5], years: [20, 150] });
+  await updateMap(database, storage);
+  expect(await relations('middle-city')).toEqual(['neighbour 20-150']);
+  expect(await relations('middle-city', 'capital_of')).toEqual(['empire 20-150']);
+});
+
+it('replaces the state of a city, and takes away a relation that did not exist', async () => {
+  await publish({ entity: 'west-city', type: 'located_in', object: 'neighbour', years: [10, 20] });
+  await publish({
+    ...{ entity: 'middle-city', type: 'capital_of', object: 'empire', holds: false },
+    years: [100, 200],
+  });
+  // What a person has said stays when the borders move later.
+  await publish({ entity: 'empire', box: [0, 0, 11, 10] });
+  await updateMap(database, storage);
+  expect(await relations('west-city')).toEqual(['empire 1-9', 'neighbour 10-20', 'empire 21-200']);
+  expect(await relations('middle-city', 'capital_of')).toEqual(['empire 1-99']);
+});
+
+it('says why a change cannot be applied, and applies the rest', async () => {
+  const sea = await publish({ entity: 'empire', box: [0, -9, 10, -1] });
+  const late = await publish({ entity: 'empire', box: [0, 0, 5, 10], years: [500, 600] });
+  const good = await publish({ entity: 'empire', box: [0, 0, 5, 10], years: [150, 600] });
+  await updateMap(database, storage);
+  expect(await problemOf(sea)).toBe('no_land');
+  expect(await problemOf(late)).toBe('no_years');
+  expect(await problemOf(good)).toBeNull();
+  expect(await drawn('empire')).toEqual(['1-149 0 0 10 10', '150-200 0 0 5 10']);
+  expect(await needsUpdate(database)).toBe(false);
+});

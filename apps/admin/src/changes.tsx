@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { ask } from './api.ts';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
-import { formatYear } from './years.ts';
+import { statusNote } from './review.tsx';
+import { formatDate, formatYear } from './years.ts';
 
-const date = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
+/** While the map is on its way to what the list says. */
+const REFRESH_MS = 5000;
 
 type Change = ChangesQuery['proposedChanges'][number];
 
@@ -26,6 +28,13 @@ export function Changes({ canCreate }: { canCreate: boolean }) {
   const load = async () => setChanges((await ask(operations.Changes, {})).proposedChanges);
   // Only when the page opens.
   useEffect(() => void run(load), []);
+  const updating = changes?.some((change) => change.updating);
+  useEffect(() => {
+    if (!updating) return;
+    // The next one will tell if this one fails.
+    const timer = setInterval(() => load().catch(() => {}), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [updating]);
 
   return (
     <>
@@ -56,7 +65,7 @@ export function Changes({ canCreate }: { canCreate: boolean }) {
           </thead>
           <tbody>
             {changes.map((change) => {
-              const { id, name, from, to, author, updatedAt, status, editable } = change;
+              const { id, name, from, to, author, updatedAt, status, editable, deletable } = change;
               return (
                 <tr key={id}>
                   <th scope="row">
@@ -68,9 +77,12 @@ export function Changes({ canCreate }: { canCreate: boolean }) {
                   </td>
                   <td>
                     {author}
-                    <small>{date.format(new Date(updatedAt))}</small>
+                    <small>{formatDate(updatedAt)}</small>
                   </td>
-                  <td>{t.statuses[status]}</td>
+                  <td>
+                    {t.statuses[status]}
+                    <small>{statusNote(change)}</small>
+                  </td>
                   <td className="actions">
                     <a
                       className="button secondary"
@@ -79,7 +91,7 @@ export function Changes({ canCreate }: { canCreate: boolean }) {
                     >
                       {editable ? t.edit : t.see}
                     </a>
-                    {editable && (
+                    {deletable && (
                       <button
                         type="button"
                         className="secondary"

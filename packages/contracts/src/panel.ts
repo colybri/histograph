@@ -7,9 +7,36 @@ export type Incremental<T> =
 /** How exact the borders are, according to their source. */
 export type BorderPrecision = 'APPROXIMATE' | 'LEGAL' | 'MODERATE';
 
+/** Why a published change is not on the map. */
+export type ChangeProblem =
+  | 'FAILED'
+  /** What it changes is no longer on the map. */
+  | 'NO_ENTITY'
+  /** All that it draws is sea. */
+  | 'NO_LAND'
+  /** Its years are after the end of the map. */
+  | 'NO_YEARS';
+
 export type ChangeStatus =
   /** Its author is still working on it. */
-  'DRAFT' | 'PUBLISHED' | 'REJECTED' | 'REVIEW';
+  | 'DRAFT'
+  | 'PUBLISHED'
+  | 'REJECTED'
+  | 'REVIEW'
+  /** It was published, and it no longer is. */
+  | 'UNDONE';
+
+/** What moves a change from one status to another. */
+export type ChangeStep =
+  | 'PUBLISH'
+  /** It needs a note that says why. */
+  | 'REJECT'
+  /** Back to a draft. */
+  | 'REOPEN'
+  /** To review. */
+  | 'SUBMIT'
+  /** Takes it off the map. */
+  | 'UNDO';
 
 /** It has either `slug` or `newCity`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
 export type CityChangeInput = {
@@ -204,6 +231,9 @@ export type ChangesQuery = {
         author: string;
         updatedAt: string;
         editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
         name: string;
         slug: string | null;
         from: number;
@@ -219,6 +249,9 @@ export type ChangesQuery = {
         author: string;
         updatedAt: string;
         editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
         name: string;
         slug: string | null;
         from: number;
@@ -231,6 +264,9 @@ export type ChangesQuery = {
         author: string;
         updatedAt: string;
         editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
         name: string;
         slug: string | null;
         from: number;
@@ -291,6 +327,20 @@ export type RelationTypesQuery = {
   relationTypes: Array<{ type: RelationType; subject: EntityKind; object: EntityKind }>;
 };
 
+export type ReviewQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+export type ReviewQuery = {
+  proposedChange: {
+    status: ChangeStatus;
+    steps: Array<ChangeStep>;
+    updating: boolean;
+    problem: ChangeProblem | null;
+    history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+  } | null;
+};
+
 export type SaveCityChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
   change: CityChangeInput;
@@ -326,6 +376,14 @@ export type SetMemberRoleMutationVariables = Exact<{
 
 export type SetMemberRoleMutation = { setMemberRole: { id: string; role: MemberRole } };
 
+export type StepChangeMutationVariables = Exact<{
+  id: string | number;
+  step: ChangeStep;
+  note: string | null | undefined;
+}>;
+
+export type StepChangeMutation = { stepChange: { id: string } };
+
 export type ViewerQueryVariables = Exact<{ [key: string]: never }>;
 
 export type ViewerQuery = {
@@ -352,7 +410,7 @@ export const operations = {
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes{proposedChanges(first:100){__typename id status author updatedAt editable name slug from to ...on RelationChange{type holds objectName}}}' as Operation<
+    'query Changes{proposedChanges(first:100){__typename id status author updatedAt editable deletable updating problem name slug from to ...on RelationChange{type holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -382,6 +440,11 @@ export const operations = {
     RelationTypesQuery,
     RelationTypesQueryVariables
   >,
+  Review:
+    'query Review($id:ID!){proposedChange(id:$id){status steps updating problem history{step author note at}}}' as Operation<
+      ReviewQuery,
+      ReviewQueryVariables
+    >,
   SaveCityChange:
     'mutation SaveCityChange($id:ID$change:CityChangeInput!){saveCityChange(id:$id change:$change){id}}' as Operation<
       SaveCityChangeMutation,
@@ -406,6 +469,11 @@ export const operations = {
     'mutation SetMemberRole($memberId:ID!$role:MemberRole!){setMemberRole(memberId:$memberId role:$role){id role}}' as Operation<
       SetMemberRoleMutation,
       SetMemberRoleMutationVariables
+    >,
+  StepChange:
+    'mutation StepChange($id:ID!$step:ChangeStep!$note:String){stepChange(id:$id step:$step note:$note){id}}' as Operation<
+      StepChangeMutation,
+      StepChangeMutationVariables
     >,
   Viewer: 'query Viewer{viewer{id name email role}}' as Operation<
     ViewerQuery,

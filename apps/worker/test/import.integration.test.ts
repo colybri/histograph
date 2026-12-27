@@ -4,7 +4,8 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { importCliopatria } from '../src/import/import-cliopatria.ts';
 import { importSpanishNames } from '../src/import/names.ts';
 import type { ReferenceCase } from '../src/import/quality.ts';
-import { prepareTerritories } from '../src/tiles/territories.ts';
+import { planEpochs } from '../src/tiles/epochs.ts';
+import { readPeriods } from '../src/tiles/territories.ts';
 import { sourceFile } from './source-file.ts';
 
 const source = {
@@ -101,7 +102,7 @@ it('rejects a state with two territories at once', async () => {
 });
 
 it('splits the timeline into epochs up to the last year with data', async () => {
-  const epochs = await database.connection().execute((c) => prepareTerritories(c));
+  const epochs = planEpochs(await readPeriods(database));
   expect(epochs[0]?.from).toBe(-3999);
   expect(epochs.at(-1)?.to).toBe(150);
 });

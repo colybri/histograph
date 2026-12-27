@@ -6,6 +6,9 @@ query Changes {
     author
     updatedAt
     editable
+    deletable
+    updating
+    problem
     name
     slug
     from

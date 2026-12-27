@@ -3,6 +3,8 @@ import { required } from '../environment.ts';
 
 export interface Storage {
   put(path: string, data: Buffer | Blob | string, options: PutOptions): Promise<void>;
+  /** Nothing if the file does not exist. */
+  get(path: string): Promise<string | undefined>;
 }
 
 export interface PutOptions {
@@ -31,6 +33,14 @@ export class S3Storage implements Storage {
       'content-type': type,
       'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
     });
+  }
+
+  async get(path: string): Promise<string | undefined> {
+    const url = `${this.#bucket}/${path}`;
+    const response = await this.#client.fetch(url);
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+    return response.text();
   }
 
   /** In production Cloudflare publishes the bucket. The local one has to be opened here. */

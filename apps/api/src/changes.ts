@@ -12,7 +12,14 @@ type Text = string | null | undefined;
 
 interface Common extends Period {
   id: string;
-  status: 'draft' | 'review' | 'published' | 'rejected';
+  status: 'draft' | 'review' | 'published' | 'rejected' | 'undone';
+  /** The tables of the map have it. */
+  applied: boolean;
+  /** The map still has to catch up with its status. */
+  updating: boolean;
+  problem: 'no_land' | 'no_entity' | 'no_years' | 'failed' | null;
+  /** It is part of the history, so it cannot be deleted. */
+  wasPublished: boolean;
   authorId: string;
   authorName: string;
   updatedAt: Date;
@@ -78,7 +85,13 @@ const nameOf = (entity: RawBuilder<unknown>) => sql`(
 )`;
 
 const select = sql`
-  SELECT c.id, c.status, c.author_id AS "authorId", m.name AS "authorName",
+  SELECT c.id, c.status, c.applied_at IS NOT NULL AS applied, c.problem,
+    c.published_at IS NOT NULL AS "wasPublished",
+    c.problem IS NULL AND c.status IN ('published', 'undone') AND (
+      (c.status = 'published') <> (c.applied_at IS NOT NULL)
+      OR (SELECT pending AND (t.valid IS NULL OR t.valid && years) FROM map_update)
+    ) AS updating,
+    c.author_id AS "authorId", m.name AS "authorName",
     c.updated_at AS "updatedAt", e.slug,
     coalesce(c.new_name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
@@ -124,6 +137,9 @@ export const canEdit = (viewer: Viewer | null, change: Change): boolean =>
   viewer !== null &&
   change.status === 'draft' &&
   hasRole(viewer.role, viewer.id === change.authorId ? 'editor' : 'admin');
+
+export const canDelete = (viewer: Viewer | null, change: Change): boolean =>
+  canEdit(viewer, change) && !change.wasPublished;
 
 async function requireDraft(database: Database, viewer: Viewer, id: string): Promise<Change> {
   const change = await findChange(database, id);
@@ -276,7 +292,9 @@ export async function deleteChange(
   viewer: Viewer,
   id: string,
 ): Promise<string> {
-  await requireDraft(database, viewer, id);
+  if (!canDelete(viewer, await requireDraft(database, viewer, id))) {
+    throw fail(FORBIDDEN, 'It has been on the map, so it stays in the history');
+  }
   await database.deleteFrom('change').where('id', '=', id).where('status', '=', 'draft').execute();
   return id;
 }

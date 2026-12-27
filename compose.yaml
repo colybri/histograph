@@ -95,9 +95,14 @@ services:
   worker:
     <<: *app
     command: ["pnpm", "--filter", "@histograph/worker", "dev"]
-    environment: *database
+    environment:
+      <<: *database
+      TILES_BUCKET_URL: http://storage:8333/tiles
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
     depends_on:
       migrate: { condition: service_completed_successfully }
+      storage: { condition: service_healthy }
     develop: *watch
 
   # Only runs on request: `make seed`.

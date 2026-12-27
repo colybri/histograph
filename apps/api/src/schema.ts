@@ -1,10 +1,12 @@
 import { FIRST_YEAR } from '@histograph/domain';
 import { bordersOf } from './borders.ts';
 import { createBuilder } from './builder.ts';
+import { type ChangeEvent, historyOf, stepChange, stepsOf } from './change-steps.ts';
 import {
   bordersOfChange,
   type Change,
   type CityChange,
+  canDelete,
   canEdit,
   deleteChange,
   findChange,
@@ -314,8 +316,39 @@ const ChangeStatus = builder.enumType('ChangeStatus', {
     REVIEW: { value: 'review' },
     PUBLISHED: { value: 'published' },
     REJECTED: { value: 'rejected' },
+    UNDONE: { value: 'undone', description: 'It was published, and it no longer is.' },
   },
 } as const);
+
+const ChangeStep = builder.enumType('ChangeStep', {
+  description: 'What moves a change from one status to another.',
+  values: {
+    SUBMIT: { value: 'submit', description: 'To review.' },
+    REOPEN: { value: 'reopen', description: 'Back to a draft.' },
+    REJECT: { value: 'reject', description: 'It needs a note that says why.' },
+    PUBLISH: { value: 'publish' },
+    UNDO: { value: 'undo', description: 'Takes it off the map.' },
+  },
+} as const);
+
+const ChangeProblem = builder.enumType('ChangeProblem', {
+  description: 'Why a published change is not on the map.',
+  values: {
+    NO_LAND: { value: 'no_land', description: 'All that it draws is sea.' },
+    NO_ENTITY: { value: 'no_entity', description: 'What it changes is no longer on the map.' },
+    NO_YEARS: { value: 'no_years', description: 'Its years are after the end of the map.' },
+    FAILED: { value: 'failed' },
+  },
+} as const);
+
+const ChangeEventType = builder.objectRef<ChangeEvent>('ChangeEvent').implement({
+  fields: (t) => ({
+    step: t.field({ type: ChangeStep, resolve: ({ step }) => step }),
+    author: t.exposeString('author'),
+    note: t.exposeString('note'),
+    at: t.string({ resolve: ({ at }) => at.toISOString() }),
+  }),
+});
 
 const ChangeType = builder.interfaceRef<Change>('Change').implement({
   description: `What a member proposes. ${YEAR}`,
@@ -329,6 +362,26 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
     editable: t.boolean({
       description: 'Whether the one who asks can edit it.',
       resolve: (change, _args, { viewer }) => canEdit(viewer, change),
+    }),
+    deletable: t.boolean({ resolve: (change, _args, { viewer }) => canDelete(viewer, change) }),
+    steps: t.field({
+      type: [ChangeStep],
+      description: 'What the one who asks can do with it now.',
+      resolve: (change, _args, { viewer }) => stepsOf(viewer, change),
+    }),
+    updating: t.exposeBoolean('updating', {
+      description: 'Whether the map does not show yet what the status says.',
+    }),
+    problem: t.field({
+      type: ChangeProblem,
+      nullable: true,
+      resolve: ({ problem }) => problem,
+    }),
+    history: t.field({
+      type: [ChangeEventType],
+      // One query for each change.
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => historyOf(database, id),
     }),
     slug: t.exposeString('slug', {
       nullable: true,
@@ -595,9 +648,20 @@ builder.mutationType({
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveRelationChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
+    stepChange: t.field({
+      type: ChangeType,
+      description: 'Sends a change to review, publishes it, or any other step in its `steps`.',
+      args: {
+        id: t.arg.id({ required: true }),
+        step: t.arg({ type: ChangeStep, required: true }),
+        note: t.arg.string({ description: 'It stays in the history.' }),
+      },
+      resolve: (_root, { id, step, note }, { viewer, database }) =>
+        stepChange(database, requireRole(viewer, 'editor'), id, step, note ?? ''),
+    }),
     deleteChange: t.field({
       type: 'ID',
-      description: 'Only a draft. Returns its id.',
+      description: 'Only a draft that has never been published. Returns its id.',
       args: { id: t.arg.id({ required: true }) },
       resolve: (_root, { id }, { viewer, database }) =>
         deleteChange(database, requireRole(viewer, 'editor'), id),

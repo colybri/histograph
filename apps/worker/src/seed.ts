@@ -7,6 +7,9 @@ import disputesFile from '../../../data/disputes.json' with { type: 'json' };
 import spanishNames from '../../../data/names-es.json' with { type: 'json' };
 import naturalEarth from '../../../data/natural-earth.json' with { type: 'json' };
 import referenceCases from '../../../data/reference-cases.json' with { type: 'json' };
+import { applyChanges } from './changes/apply.ts';
+import { revertChanges } from './changes/replace.ts';
+import { mapUpdated, withMapLock } from './changes/update-map.ts';
 import { required } from './environment.ts';
 import { importCities } from './import/cities.ts';
 import { type ContributionsFile, importContributions } from './import/contributions.ts';
@@ -23,6 +26,27 @@ const database = createDatabase(required('DATABASE_URL'));
 const storage = storageFromEnvironment();
 
 try {
+  await withMapLock(database, async () => {
+    // The changes of the members go on top of what is imported now.
+    await database.transaction().execute(revertChanges);
+    try {
+      await importSources();
+    } finally {
+      await applyChanges(database);
+    }
+    if (process.env.TILES_PUBLIC_READ === 'true') await storage.allowPublicRead();
+    const published = await publishTiles(database, storage, naturalEarth.files);
+    console.log(
+      `Published ${published.epochs} epochs, ${(published.bytes / 1e6).toFixed(1)} MB. ` +
+        `The heaviest tile has ${Math.round(published.heaviestTile / 1000)} KB`,
+    );
+    await mapUpdated(database);
+  });
+} finally {
+  await database.destroy();
+}
+
+async function importSources(): Promise<void> {
   const file = unzipSingle(await download(cliopatria.file));
   const { warnings, ...imported } = await importCliopatria(
     database,
@@ -59,13 +83,4 @@ try {
 
   console.log(`Added ${contributed} states of our own`);
   console.log(`The borders of ${matched} territories match the ones of today`);
-
-  if (process.env.TILES_PUBLIC_READ === 'true') await storage.allowPublicRead();
-  const published = await publishTiles(database, storage, naturalEarth.files);
-  console.log(
-    `Published ${published.epochs} epochs, ${(published.bytes / 1e6).toFixed(1)} MB. ` +
-      `The heaviest tile has ${Math.round(published.heaviestTile / 1000)} KB`,
-  );
-} finally {
-  await database.destroy();
 }

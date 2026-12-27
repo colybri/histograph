@@ -121,7 +121,7 @@ it('does not touch what is no longer a draft', async () => {
   const { id } = (await save('emma', draft)).data.saveStateChange;
   await panel.database
     .updateTable('change')
-    .set({ status: 'published' })
+    .set({ status: 'published', published_at: new Date() })
     .where('id', '=', id)
     .execute();
   expect(code(await save('admin', draft, id))).toBe('FORBIDDEN');
@@ -262,4 +262,71 @@ it('still gives the changes of states with the fields from before', async () => 
   expect(data.changes).toContainEqual({ id: state });
   expect(data.changes).not.toContainEqual({ id: other });
   expect(data).toMatchObject({ state: { id: state }, city: null });
+});
+
+const step = async (who: keyof typeof people, id: string, name: string, note?: string) => {
+  const answer = await panel.ask(
+    `mutation ($id: ID!, $step: ChangeStep!, $note: String) {
+      stepChange(id: $id, step: $step, note: $note) { status steps updating deletable }
+    }`,
+    people[who].cookie,
+    {},
+    { id, step: name, note },
+  );
+  return answer.data?.stepChange ?? code(answer);
+};
+const saved = async (change: object = draft) =>
+  (await save('emma', change)).data.saveStateChange.id as string;
+
+it('goes from a draft to the map and back, and remembers who did it', async () => {
+  const id = await saved();
+  expect(await step('emma', id, 'SUBMIT')).toMatchObject({ status: 'REVIEW', steps: ['REOPEN'] });
+  expect(code(await save('emma', draft, id))).toBe('FORBIDDEN');
+  expect(await step('emma', id, 'PUBLISH')).toBe('FORBIDDEN');
+  expect(await step('hugo', id, 'REOPEN')).toBe('FORBIDDEN');
+  expect(await step('admin', id, 'REJECT', ' ')).toBe('BAD_INPUT');
+  expect(await step('admin', id, 'REJECT', 'Which page?')).toMatchObject({ status: 'REJECTED' });
+  await step('emma', id, 'REOPEN');
+  await step('emma', id, 'SUBMIT', 'Page 12');
+  expect(await step('admin', id, 'PUBLISH')).toEqual({
+    ...{ status: 'PUBLISHED', steps: ['UNDO'], updating: true, deletable: false },
+  });
+
+  // The worker does this.
+  await panel.database.updateTable('change').set({ applied_at: new Date() }).execute();
+  expect(await step('emma', id, 'UNDO')).toBe('FORBIDDEN');
+  // It cannot change until the worker takes it off the map.
+  expect(await step('admin', id, 'UNDO')).toMatchObject({ status: 'UNDONE', steps: [] });
+  await panel.database.updateTable('change').set({ applied_at: null }).execute();
+  expect(await step('emma', id, 'REOPEN')).toMatchObject({ status: 'DRAFT', deletable: false });
+  expect(code(await remove('emma', id))).toBe('FORBIDDEN');
+
+  const { data } = await panel.ask(
+    `{ proposedChange(id: "${id}") { history { step author note } } }`,
+    people.reader.cookie,
+  );
+  const { history } = data.proposedChange;
+  expect(history).toHaveLength(7);
+  expect(history[1]).toEqual({ step: 'REJECT', author: 'grace', note: 'Which page?' });
+});
+
+it('does not undo what later changes need, nor publish what has no state', async () => {
+  const newState = { name: 'Tartessos', englishName: 'Tartessos' };
+  const first = await saved({ ...draft, slug: null, newState });
+  await step('emma', first, 'SUBMIT');
+  await step('admin', first, 'PUBLISH');
+  // The worker gives the state the id of the change that adds it.
+  const entity = { id: first, kind: 'polity', slug: 'tartessos', status: 'published' as const };
+  await panel.database.insertInto('entity').values(entity).execute();
+  const later = await saved({ ...draft, slug: 'tartessos' });
+  await step('emma', later, 'SUBMIT');
+  await step('admin', later, 'PUBLISH');
+  expect(await step('admin', first, 'UNDO')).toBe('IN_USE');
+  await step('admin', later, 'UNDO');
+  expect(await step('admin', first, 'UNDO')).toMatchObject({ status: 'UNDONE' });
+
+  await step('emma', later, 'REOPEN');
+  await step('emma', later, 'SUBMIT');
+  await panel.database.deleteFrom('entity').where('id', '=', first).execute();
+  expect(await step('admin', later, 'PUBLISH')).toBe('NOT_ON_MAP');
 });

@@ -165,7 +165,23 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 
 El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0013](../adr/0013-changes-as-proposals.md).
 
-De momento solo hay borradores: todavía no se pueden revisar ni publicar. Al publicar, un `located_in` sustituirá al que tenga la ciudad en esos años, porque solo puede estar en un estado.
+`change_event` guarda el historial: cada paso, con quién lo dio, cuándo y su comentario.
+
+### Aplicar y deshacer
+
+El worker lleva los cambios publicados a las tablas del mapa, en el orden en que se publicaron:
+
+- Las filas que crea un cambio llevan su `change_id`. Un estado o una ciudad nuevos toman el identificador del cambio que los añade.
+- Lo importado que un cambio sustituye se guarda entero: los territorios con la hipótesis `replaced`, y las relaciones y las ciudades en `replaced_relation` y `replaced_city`.
+- Deshacer uno, o importar de nuevo, es quitar lo que hicieron todos, devolver lo importado a su sitio y volver a aplicar los que quedan.
+- Las fronteras se recortan con el mar, que está en `sea`, y sus años con el final del mapa.
+- Si las fronteras cambian, cambia también el estado de las ciudades que entran o salen de ellas, salvo el que alguien haya corregido.
+- Un `located_in` sustituye al que tenga la ciudad en esos años, porque solo puede estar en un estado.
+- Si un cambio no se puede aplicar, `problem` dice por qué y los demás siguen adelante.
+
+Unas fronteras nuevas solo cambian su estado. El vecino conserva las suyas, así que ceder terreno de uno a otro son dos cambios.
+
+`map_update` guarda los años que ya han cambiado en las tablas y todavía no en los ficheros del mapa. Si la generación falla, se repite.
 
 ## Procedencia
 
