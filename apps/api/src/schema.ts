@@ -1,7 +1,10 @@
+import { FIRST_YEAR } from '@histograph/domain';
 import { GraphQLError } from 'graphql';
 import { BAD_INPUT, createBuilder } from './builder.ts';
 import {
   type Citation,
+  type City,
+  citiesOf,
   type Entity,
   findEntity,
   type Relation,
@@ -34,6 +37,27 @@ const RelationType = builder.enumType('RelationType', {
     NOMINAL_VASSAL_OF: { value: 'nominal_vassal_of' },
     ALLIED_WITH: { value: 'allied_with' },
     PERSONAL_UNION_WITH: { value: 'personal_union_with' },
+    LOCATED_IN: { value: 'located_in', description: 'From a city to the state that has it.' },
+    CAPITAL_OF: { value: 'capital_of' },
+  },
+} as const);
+
+const EntityKind = builder.enumType('EntityKind', {
+  values: {
+    POLITY: { value: 'polity', description: 'A state, or an empire made of several.' },
+    GROUP: { value: 'group', description: 'A name for independent states.' },
+    CITY: { value: 'city' },
+  },
+} as const);
+
+const CitySince = builder.enumType('CitySince', {
+  description: 'What is known of the first year of a city.',
+  values: {
+    FOUNDED: { value: 'founded' },
+    RECORDED: { value: 'recorded', description: 'The oldest text that mentions it.' },
+    OCCUPIED: { value: 'occupied', description: 'The start of a period with remains in it.' },
+    PERSON: { value: 'person', description: 'Someone was born or died there.' },
+    CAPITAL: { value: 'capital', description: 'It was already the capital of a state.' },
   },
 } as const);
 
@@ -67,7 +91,42 @@ const TerritoryType = builder.objectRef<Territory>('Territory').implement({
   }),
 });
 
+const CityType = builder.objectRef<City & { id: string }>('City').implement({
+  description: `What only cities have. ${YEAR}`,
+  fields: (t) => ({
+    longitude: t.exposeFloat('longitude'),
+    latitude: t.exposeFloat('latitude'),
+    since: t.field({ type: CitySince, resolve: ({ since }) => since }),
+    citations: t.field({
+      type: [CitationType],
+      description: 'Where its first year comes from.',
+      complexity: { field: 1, multiplier: 1 },
+      resolve: ({ id }, _args, { loaders }) => loaders.citations.load(id),
+    }),
+  }),
+});
+
 const EntityType = builder.objectRef<Entity>('Entity');
+
+const StateCity = builder.objectRef<Entity & { capital: boolean }>('StateCity').implement({
+  fields: (t) => ({
+    capital: t.exposeBoolean('capital'),
+    entity: t.field({ type: EntityType, resolve: (city) => city }),
+  }),
+});
+
+const StateCities = builder
+  .objectRef<Awaited<ReturnType<typeof citiesOf>>>('StateCities')
+  .implement({
+    fields: (t) => ({
+      total: t.exposeInt('total'),
+      cities: t.field({
+        type: [StateCity],
+        complexity: { field: 0, multiplier: 1 },
+        resolve: ({ cities }) => cities,
+      }),
+    }),
+  });
 
 const RelationObject = builder.objectRef<Relation>('Relation').implement({
   description: `A relation with another entity. ${YEAR}`,
@@ -98,22 +157,55 @@ function page(first: number, max: number): number {
 const MAX_PAGE = 200;
 
 EntityType.implement({
-  description: 'A state, or a name that groups several.',
+  description: 'A state, a name that groups several, or a city.',
   fields: (t) => ({
+    kind: t.field({ type: EntityKind, resolve: ({ kind }) => kind }),
     slug: t.exposeString('slug', { description: 'Identifies it in addresses.' }),
     name: t.exposeString('name', { description: 'In Spanish, or in English if there is none.' }),
     englishName: t.exposeString('englishName', { nullable: true }),
     wikidataId: t.exposeString('wikidataId', { nullable: true }),
     firstYear: t.int({
       nullable: true,
-      description: 'When its known territory begins. Nothing for a group of states.',
-      resolve: async ({ id }, _args, { loaders }) =>
-        (await loaders.territories.load(id)).at(0)?.from ?? null,
+      description:
+        'When its known territory begins, or the first year that is known of a city. Nothing for a group of states.',
+      resolve: async ({ id, kind }, _args, { loaders }) =>
+        kind === 'city'
+          ? ((await loaders.city.load(id))?.from ?? null)
+          : ((await loaders.territories.load(id)).at(0)?.from ?? null),
     }),
     lastYear: t.int({
       nullable: true,
-      resolve: async ({ id }, _args, { loaders }) =>
-        (await loaders.territories.load(id)).at(-1)?.to ?? null,
+      resolve: async ({ id, kind }, _args, { loaders }) =>
+        kind === 'city'
+          ? ((await loaders.city.load(id))?.to ?? null)
+          : ((await loaders.territories.load(id)).at(-1)?.to ?? null),
+    }),
+    city: t.field({
+      type: CityType,
+      nullable: true,
+      description: 'Nothing for a state.',
+      resolve: async ({ id, kind }, _args, { loaders }) => {
+        const city = kind === 'city' ? await loaders.city.load(id) : null;
+        return city && { ...city, id };
+      },
+    }),
+    cities: t.field({
+      type: StateCities,
+      nullable: true,
+      description: 'The ones that a state has in a year, also in the states that it is made of.',
+      args: {
+        year: t.arg.int({ required: true }),
+        first: t.arg.int({ defaultValue: 10 }),
+      },
+      // It is a query of its own for each state, so it weighs more than the fields that are not.
+      complexity: ({ first }) => ({ field: 50, multiplier: first ?? 10 }),
+      resolve: ({ id, kind }, { year, first }, { database }) => {
+        if (kind === 'city') return null;
+        if (year < FIRST_YEAR || year > 9998) {
+          throw new GraphQLError('"year" is out of range', { extensions: { code: BAD_INPUT } });
+        }
+        return citiesOf(database, id, year, page(first ?? 10, MAX_PAGE));
+      },
     }),
     largest: t.field({
       type: TerritoryType,
@@ -135,7 +227,7 @@ EntityType.implement({
     }),
     relations: t.field({
       type: [RelationObject],
-      description: 'In order of time.',
+      description: 'In order of time. The cities of a state are apart, in `cities`.',
       args: { first: t.arg.int({ defaultValue: MAX_PAGE }) },
       complexity: ({ first }) => ({ field: 1, multiplier: first ?? MAX_PAGE }),
       resolve: async ({ id }, { first }, { loaders }) =>
@@ -158,7 +250,7 @@ builder.queryType({
     }),
     search: t.field({
       type: [EntityType],
-      description: 'States by their name, without minding accents or small typos.',
+      description: 'States and cities by their name, without minding accents or small typos.',
       args: {
         text: t.arg.string({ required: true }),
         first: t.arg.int({ defaultValue: 10 }),

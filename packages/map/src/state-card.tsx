@@ -1,7 +1,6 @@
 import { queries, type StateCardQuery } from '@histograph/contracts';
-import { useEffect, useState } from 'react';
-import { ask } from './api.ts';
 import { formatArea, formatPeriod, formatYear, t } from './text.ts';
+import { useCard } from './use-card.ts';
 
 type Card = NonNullable<StateCardQuery['entity']>;
 type Relation = Card['relations'][number];
@@ -12,35 +11,20 @@ export default function StateCard({
   slug,
   year,
   onGo,
+  onGoToCity,
 }: {
   apiUrl: string;
   slug: string;
   year: number;
   /** Goes to another state in this year, or to this one in another year. */
   onGo: (slug: string, year: number) => void;
+  onGoToCity: (slug: string) => void;
 }) {
-  const [card, setCard] = useState<{ slug: string; entity: Card | null }>();
-  const [failed, setFailed] = useState(false);
+  const card = useCard(apiUrl, queries.StateCard, { slug });
+  if (card === 'loading') return <p role="status">{t.cardLoading}</p>;
+  if (card === 'failed' || !card.entity) return <p role="status">{t.cardFailed}</p>;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setFailed(false);
-    ask(apiUrl, queries.StateCard, { slug }, controller.signal).then(
-      ({ entity }) => setCard({ slug, entity }),
-      (error) => {
-        if (controller.signal.aborted) return;
-        console.error(error);
-        setFailed(true);
-      },
-    );
-    return () => controller.abort();
-  }, [apiUrl, slug]);
-
-  if (failed) return <p role="status">{t.cardFailed}</p>;
-  if (card?.slug !== slug) return <p role="status">{t.cardLoading}</p>;
   const { entity } = card;
-  if (!entity) return <p role="status">{t.cardFailed}</p>;
-
   const territory = entity.territories.find(({ from, to }) => from <= year && to >= year);
   const { firstYear, lastYear, largest } = entity;
   return (
@@ -92,6 +76,7 @@ export default function StateCard({
             </dd>
           </div>
         ))}
+        <Cities apiUrl={apiUrl} slug={slug} year={year} onGoToCity={onGoToCity} />
       </dl>
       {territory && (
         <details>
@@ -112,6 +97,42 @@ export default function StateCard({
         </p>
       )}
     </>
+  );
+}
+
+/** Without a message when it fails: the rest of the card is still true. */
+function Cities({
+  apiUrl,
+  slug,
+  year,
+  onGoToCity,
+}: {
+  apiUrl: string;
+  slug: string;
+  year: number;
+  onGoToCity: (slug: string) => void;
+}) {
+  const answer = useCard(apiUrl, queries.StateCities, { slug, year });
+  if (typeof answer === 'string' || !answer.entity?.cities?.total) return null;
+  const { total, cities } = answer.entity.cities;
+  return (
+    <div>
+      <dt>
+        {t.cities} ({total})
+      </dt>
+      <dd>
+        {cities.map(({ capital, entity }, i) => (
+          <span key={entity.slug}>
+            {i > 0 && ', '}
+            <button type="button" className="atlas-link" onClick={() => onGoToCity(entity.slug)}>
+              {entity.name}
+            </button>
+            {capital && ` (${t.capital})`}
+          </span>
+        ))}
+        {total > cities.length && '…'}
+      </dd>
+    </div>
   );
 }
 

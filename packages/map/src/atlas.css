@@ -207,6 +207,15 @@
   text-decoration: underline;
 }
 
+.atlas-selection > p > a {
+  display: inline-block;
+  padding-block: 0.25rem;
+}
+
+.atlas-selection summary {
+  padding-block: 0.25rem;
+}
+
 .atlas .atlas-link {
   padding: 0;
   text-align: left;

@@ -1,9 +1,9 @@
-import { queries, type StateSearchQuery } from '@histograph/contracts';
+import { queries, type SearchQuery } from '@histograph/contracts';
 import { useEffect, useId, useState } from 'react';
 import { ask } from './api.ts';
 import { formatPeriod, t } from './text.ts';
 
-export type Found = StateSearchQuery['search'][number];
+export type Found = SearchQuery['search'][number];
 
 /** What someone types before stopping for a moment is not worth a request. */
 const PAUSE_MS = 250;
@@ -25,7 +25,7 @@ export function StateSearch({
     const controller = new AbortController();
     setFound((current) => (Array.isArray(current) ? current : 'searching'));
     const timer = setTimeout(() => {
-      ask(apiUrl, queries.StateSearch, { text: query }, controller.signal).then(
+      ask(apiUrl, queries.Search, { text: query }, controller.signal).then(
         ({ search }) => setFound(search),
         (error) => {
           if (controller.signal.aborted) return;
@@ -74,7 +74,7 @@ export function StateSearch({
           {found.map((state) => (
             <li key={state.slug}>
               <button type="button" onClick={() => choose(state)}>
-                {state.name}{' '}
+                {state.name} {state.kind === 'CITY' && `(${t.city.toLowerCase()}) `}
                 {state.firstYear !== null && state.lastYear !== null && (
                   <small>{formatPeriod(state.firstYear, state.lastYear)}</small>
                 )}

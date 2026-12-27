@@ -9,9 +9,10 @@ Comprobado el 27 de diciembre de 2026. La elección se justifica en el [ADR 0009
 | [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) | Territorios, 3400 a. C. – 2024 | CC BY 4.0 | Fuente principal |
 | [Mapterhorn](https://source.coop/mapterhorn/mapterhorn) | Relieve, con las alturas redondeadas | Suma de fuentes abiertas, [ya revisadas](../trials/relief.md) | Adoptada. Falta confirmar el permiso para los datos de Japón |
 | [Natural Earth](https://www.naturalearthdata.com/) | Mares, ríos y lagos, sin los embalses modernos | Dominio público | Adoptada |
-| [Pleiades](https://zenodo.org/records/14828116) | Lugares y topónimos antiguos | CC BY 3.0 | Adoptada para la fase 1 |
-| [Wikidata](https://www.wikidata.org/) | Nombres en español y, más adelante, batallas y personas | CC0 | Adoptada |
+| [Pleiades](https://pleiades.stoa.org/) | Desde cuándo hay restos en las ciudades antiguas | CC BY 3.0 | Adoptada |
+| [Wikidata](https://www.wikidata.org/) | Nombres en español, ciudades y capitales. Más adelante, batallas y personas | CC0 | Adoptada |
 | [OpenHistoricalMap](https://wiki.openstreetmap.org/wiki/OpenHistoricalMap/License) | Fronteras de detalle | CC0, con excepciones etiquetadas y costas derivadas de OSM | Complemento, caso a caso |
+| [Población urbana histórica](https://doi.org/10.1038/sdata.2016.34), de Reba, Reitsma y Seto | Población de las ciudades, 3700 a. C. – 2000 | Sin declarar en los ficheros | No se importa mientras no se aclare la licencia |
 | [historical-basemaps](https://github.com/aourednik/historical-basemaps) | Culturas desde 123 000 a. C. | GPL-3.0 | Solo consulta |
 
 ## Cliopatria: qué contiene realmente
@@ -56,6 +57,33 @@ Cliopatria trae los nombres en inglés. [`data/names-es.json`](../../data/names-
 - `project`: los traducidos por el proyecto, donde Wikidata no tiene nombre o el suyo no sirve para un mapa. Tienen prioridad.
 
 **Para corregir un nombre**, se añade a `project` y se repite `make seed`. Los que falten salen en inglés, y `make seed` los enumera.
+
+## Ciudades
+
+[`data/cities.json`](../../data/cities.json) reúne 3592 ciudades. Son las capitales que Wikidata da a los estados del mapa y las ciudades descritas en al menos 50 idiomas de Wikipedia, o en 80 u 85 cuando Wikidata solo las clasifica como municipio.
+
+**La primera fecha** es la primera que se conoce, no siempre la de su fundación. La ficha dice de qué tipo es y enlaza su fuente:
+
+| `since` | Qué significa | Fuente | Ciudades |
+| --- | --- | --- | ---: |
+| `founded` | Se fundó | Wikidata, P571 | 1729 |
+| `recorded` | Se menciona por primera vez | Wikidata, P1249 | 235 |
+| `occupied` | Empieza un periodo con restos | Pleiades | 494 |
+| `person` | Nació o murió allí la tercera persona más antigua que se conoce. La tercera, para que un error suelto no cuente | Wikidata, P19 y P20 | 1038 |
+| `capital` | Ya era la capital de un estado | Wikidata, P36 y P1376 | 96 |
+
+Las fechas prehistóricas de Pleiades no se usan: que hubiera gente en el Paleolítico no hace una ciudad. Las ruinas desaparecen al acabar su último periodo conocido. Unas 170 ciudades sin ninguna fecha se quedaron fuera, y también algunas ruinas importantes sin fecha final, como Tikal o Copán.
+
+**El estado de cada año** no viene en ninguna fuente. Se deduce al importar: es el que rodea la ciudad según las fronteras de ese año, o el más cercano a menos de 20 km si ninguno la rodea, porque muchos puertos quedan fuera de las costas simplificadas. Cita la fuente de esas fronteras.
+
+- **Límite:** cerca de una frontera puede fallar, porque estas se desvían unos kilómetros. Se comparó el estado actual de cada ciudad con el país que da Wikidata, y las que no coincidían por esa causa se corrigieron. En otras épocas no hay con qué compararlas todas.
+- **Para corregir una**, se añade a `corrections` con su ciudad, el estado, los años y la fuente, y se repite `make seed`. Con `null` como estado, la ciudad se queda sin ninguno en esos años.
+
+**Las capitales** salen de Wikidata, y solo cuentan mientras la ciudad estaba en ese estado. Cuando Wikidata da varias capitales a un estado sin decir de cuándo es cada una, no se elige ninguna.
+
+**Los nombres de otra época**, como Bizancio o Leningrado, están en `names`, con sus años. Son una treintena: unos vienen de Wikidata y otros los ha escrito el proyecto. Ningún historiador los ha revisado.
+
+**Falta la población histórica.** Hasta entonces, el mapa enseña antes las capitales y las ciudades más conocidas hoy, que no siempre eran las mayores de su época.
 
 ## Reglas para incorporar una fuente
 

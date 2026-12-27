@@ -1,7 +1,7 @@
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { readYear, writeYear } from './address.ts';
 import './atlas.css';
-import { fetchManifest, type Manifest, type Relief, type Territory } from './data.ts';
+import { type City, fetchManifest, type Manifest, type Relief, type Territory } from './data.ts';
 import type { HistoryMap } from './history-map.ts';
 import { StateSearch } from './state-search.tsx';
 import { formatArea, formatPeriod, t } from './text.ts';
@@ -19,6 +19,7 @@ const START_YEAR = 117;
 const SCARCE_DATA_UNTIL = -999;
 /** Only for those who open one: it is not needed to draw the map. */
 const StateCard = lazy(() => import('./state-card.tsx'));
+const CityCard = lazy(() => import('./city-card.tsx'));
 const loadEngine = () => import('./history-map.ts');
 // The map is most of the code, so the browser asks for it before the page comes to life.
 if (typeof window !== 'undefined') loadEngine().catch(() => undefined);
@@ -40,24 +41,37 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   /** Null when the place that was pressed is empty. */
   const [selected, setSelected] = useState<Territory | null>();
 
+  const [city, setCity] = useState<City>();
+  const selectState = useCallback((territory: Territory | null | undefined) => {
+    setCity(undefined);
+    setSelected(territory);
+  }, []);
+  const selectCity = useCallback((found: City | undefined) => {
+    setSelected(undefined);
+    setCity(found);
+  }, []);
+
   /** The state to look at once its year is on the map. */
   const target = useRef<{ slug: string; otherwise?: number } | null>(null);
   /** Returns whether someone was on the way to a state. */
-  const arrive = useCallback((shown: Territory[]): boolean => {
-    if (!target.current) return false;
-    const { slug, otherwise } = target.current;
-    target.current = null;
-    const territory = shown.find((candidate) => candidate.slug === slug);
-    if (territory) {
-      setSelected(territory);
-      map.current?.focus(territory);
-    } else if (otherwise !== undefined) {
-      // It existed before and after this year, but not in it.
-      target.current = { slug };
-      setYear(otherwise);
-    }
-    return Boolean(territory) || otherwise !== undefined;
-  }, []);
+  const arrive = useCallback(
+    (shown: Territory[]): boolean => {
+      if (!target.current) return false;
+      const { slug, otherwise } = target.current;
+      target.current = null;
+      const territory = shown.find((candidate) => candidate.slug === slug);
+      if (territory) {
+        selectState(territory);
+        map.current?.focus(territory);
+      } else if (otherwise !== undefined) {
+        // It existed before and after this year, but not in it.
+        target.current = { slug };
+        setYear(otherwise);
+      }
+      return Boolean(territory) || otherwise !== undefined;
+    },
+    [selectState],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +93,8 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         tilesUrl,
         manifest,
         timeline,
-        onSelect: (territory) => setSelected(territory ?? null),
+        onSelect: (territory) => selectState(territory ?? null),
+        onSelectCity: selectCity,
         onRelief: setRelief,
       });
       if (cancelled) return created.remove();
@@ -96,7 +111,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
       setLoaded(undefined);
       setReady(false);
     };
-  }, [tilesUrl, attempt]);
+  }, [tilesUrl, attempt, selectState, selectCity]);
 
   useEffect(() => {
     if (!ready) return;
@@ -152,6 +167,34 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     return () => cancelAnimationFrame(frame);
   }, [loaded, ready, playing]);
 
+  // The panel also follows a city, whose name can change.
+  const citySlug = city?.slug;
+  useEffect(() => {
+    if (!citySlug) return;
+    let cancelled = false;
+    map.current?.findCity(citySlug, year).then(
+      (found) => !cancelled && setCity(found),
+      (error) => console.error(error),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [citySlug, year]);
+
+  const goToCity = (slug: string, next: number) => {
+    setPlaying(false);
+    target.current = null;
+    setYear(next);
+    map.current?.findCity(slug, next).then(
+      (found) => {
+        if (!found) return;
+        selectCity(found);
+        map.current?.focusCity(found);
+      },
+      (error) => console.error(error),
+    );
+  };
+
   const changeYear = useCallback((next: number) => {
     target.current = null;
     setPlaying(false);
@@ -203,7 +246,11 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
           {ready && (
             <StateSearch
               apiUrl={apiUrl}
-              onChoose={({ slug, firstYear, lastYear, largest }) => {
+              onChoose={({ kind, slug, firstYear, lastYear, largest }) => {
+                if (kind === 'CITY') {
+                  const [first, last] = [firstYear ?? year, lastYear ?? year];
+                  return goToCity(slug, Math.min(Math.max(year, first), last));
+                }
                 const peak = largest?.from ?? year;
                 // Stays in this year if the state existed, or goes to its best moment.
                 const alive = (firstYear ?? peak) <= year && (lastYear ?? peak) >= year;
@@ -215,14 +262,30 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             {notice && <p className="atlas-panel atlas-notice">{notice}</p>}
             {/* The card itself is too long to be read out whenever something changes in it. */}
             <p className="atlas-hidden">
-              {selected ? selected.name : selected === null && t.nothingHere}
+              {city?.name ?? selected?.name ?? (selected === null && t.nothingHere)}
             </p>
           </div>
+          {city && (
+            <section className="atlas-panel atlas-selection">
+              <CloseButton onClose={() => setCity(undefined)} />
+              <h2>{city.name}</h2>
+              <p>{t.city}</p>
+              <Suspense fallback={<p>{t.cardLoading}</p>}>
+                <CityCard apiUrl={apiUrl} slug={city.slug} year={year} onGo={go} />
+              </Suspense>
+            </section>
+          )}
           {selected !== undefined && (
             <Selection territory={selected} onClose={() => setSelected(undefined)}>
               {selected && (
                 <Suspense fallback={<p>{t.cardLoading}</p>}>
-                  <StateCard apiUrl={apiUrl} slug={selected.cardSlug} year={year} onGo={go} />
+                  <StateCard
+                    apiUrl={apiUrl}
+                    slug={selected.cardSlug}
+                    year={year}
+                    onGo={go}
+                    onGoToCity={(slug) => goToCity(slug, year)}
+                  />
                 </Suspense>
               )}
             </Selection>
@@ -231,7 +294,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             <StateList
               territories={territories}
               onChoose={(territory) => {
-                setSelected(territory);
+                selectState(territory);
                 map.current?.focus(territory);
               }}
             />
@@ -277,9 +340,7 @@ function Selection({
 }) {
   return (
     <section className="atlas-panel atlas-selection">
-      <button type="button" className="atlas-close" aria-label={t.close} onClick={onClose}>
-        ×
-      </button>
+      <CloseButton onClose={onClose} />
       {territory ? (
         <>
           <h2>{territory.name}</h2>
@@ -294,6 +355,12 @@ function Selection({
     </section>
   );
 }
+
+const CloseButton = ({ onClose }: { onClose: () => void }) => (
+  <button type="button" className="atlas-close" aria-label={t.close} onClick={onClose}>
+    ×
+  </button>
+);
 
 const byName = new Intl.Collator('es');
 

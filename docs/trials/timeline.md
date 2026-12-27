@@ -54,3 +54,14 @@ Medido el 27 de diciembre de 2026 con la primera versión del mapa, en el mismo 
 - **El cambio de año tarda más que en el prototipo** en la simulación. Casi todo es dibujar sin tarjeta gráfica, y ahora hay además nombres, ríos y contornos de imperios. Falta medirlo en un móvil real.
 - **Quedan 14 KB de JavaScript.** La ficha y la búsqueda tendrán que cargarse aparte.
 - **El primer mapa con 4G lento** no se ha vuelto a medir.
+
+### Con relieve y ciudades
+
+El mismo día y en el mismo móvil simulado, con relieve y ciudades:
+
+| | Con relieve | Con relieve y ciudades | Objetivo |
+| --- | ---: | ---: | ---: |
+| Primer mapa | 2,9 s | 2,7 s | 3 s |
+| Cambio de año, mediana | 470 ms | 555 ms | 100 ms |
+
+El relieve y las ciudades se cargan después del primer mapa, así que no lo retrasan. El cambio de año sí se alarga, y sigue pendiente medirlo en un móvil real.

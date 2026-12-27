@@ -1,0 +1,14 @@
+query StateCities($slug: String!, $year: Int!) {
+  entity(slug: $slug) {
+    cities(year: $year, first: 12) {
+      total
+      cities {
+        capital
+        entity {
+          slug
+          name
+        }
+      }
+    }
+  }
+}

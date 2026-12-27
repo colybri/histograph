@@ -8,6 +8,7 @@ export interface Epoch {
 
 export interface Manifest {
   base: string;
+  cities: string;
   epochs: Epoch[];
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
@@ -54,6 +55,36 @@ export interface Territory {
   radius: number;
 }
 
+type CityIndex = [
+  slug: string,
+  name: string,
+  longitude: number,
+  latitude: number,
+  from: number,
+  to: number,
+  prominence: number,
+  capital: number[],
+][];
+
+/** A city while it has one name. */
+export interface City {
+  id: number;
+  slug: string;
+  name: string;
+  point: [longitude: number, latitude: number];
+  from: number;
+  to: number;
+  prominence: number;
+  /** The years in which it is a capital, both included. */
+  capital: [from: number, to: number][];
+}
+
+export const readCities = (index: CityIndex): City[] =>
+  index.map(([slug, name, longitude, latitude, from, to, prominence, years], id) => ({
+    ...{ id, slug, name, point: [longitude, latitude], from, to, prominence },
+    capital: years.flatMap((year, i) => (i % 2 ? [] : [[year, years[i + 1] ?? year]])),
+  }));
+
 export function readIndex({ entities, territories }: EpochIndex): Territory[] {
   return territories.map(
     ([id, from, to, entity, realm, composed, areaKm2, longitude, latitude, radius]) => {
@@ -90,3 +121,6 @@ export const fetchRelief = (tilesUrl: string) => fetchJson<Relief>(`${tilesUrl}/
 
 export const fetchTerritories = async (tilesUrl: string, epoch: Epoch): Promise<Territory[]> =>
   epoch.files ? readIndex(await fetchJson<EpochIndex>(`${tilesUrl}/${epoch.files.index}`)) : [];
+
+export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
+  readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));

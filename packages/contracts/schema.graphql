@@ -16,12 +16,49 @@ type Citation {
   url: String!
 }
 
-"""A state, or a name that groups several."""
+"""
+What only cities have. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type City {
+  """Where its first year comes from."""
+  citations: [Citation!]!
+  latitude: Float!
+  longitude: Float!
+  since: CitySince!
+}
+
+"""What is known of the first year of a city."""
+enum CitySince {
+  """It was already the capital of a state."""
+  CAPITAL
+  FOUNDED
+
+  """The start of a period with remains in it."""
+  OCCUPIED
+
+  """Someone was born or died there."""
+  PERSON
+
+  """The oldest text that mentions it."""
+  RECORDED
+}
+
+"""A state, a name that groups several, or a city."""
 type Entity {
+  """
+  The ones that a state has in a year, also in the states that it is made of.
+  """
+  cities(first: Int = 10, year: Int!): StateCities
+
+  """Nothing for a state."""
+  city: City
   englishName: String
 
-  """When its known territory begins. Nothing for a group of states."""
+  """
+  When its known territory begins, or the first year that is known of a city. Nothing for a group of states.
+  """
   firstYear: Int
+  kind: EntityKind!
 
   """The greatest extent that it had, for the first time."""
   largest: Territory
@@ -30,7 +67,7 @@ type Entity {
   """In Spanish, or in English if there is none."""
   name: String!
 
-  """In order of time."""
+  """In order of time. The cities of a state are apart, in `cities`."""
   relations(first: Int = 200): [Relation!]!
 
   """Identifies it in addresses."""
@@ -41,10 +78,22 @@ type Entity {
   wikidataId: String
 }
 
+enum EntityKind {
+  CITY
+
+  """A name for independent states."""
+  GROUP
+
+  """A state, or an empire made of several."""
+  POLITY
+}
+
 type Query {
   entity(slug: String!): Entity
 
-  """States by their name, without minding accents or small typos."""
+  """
+  States and cities by their name, without minding accents or small typos.
+  """
   search(first: Int = 10, text: String!): [Entity!]!
 
   """Commit that this API was built from, or "development"."""
@@ -73,10 +122,24 @@ enum RelationType {
   The group is a name for independent states, such as the Warring States.
   """
   BELONGS_TO_GROUP
+  CAPITAL_OF
+
+  """From a city to the state that has it."""
+  LOCATED_IN
   NOMINAL_VASSAL_OF
   PART_OF
   PERSONAL_UNION_WITH
   VASSAL_OF
+}
+
+type StateCities {
+  cities: [StateCity!]!
+  total: Int!
+}
+
+type StateCity {
+  capital: Boolean!
+  entity: Entity!
 }
 
 """

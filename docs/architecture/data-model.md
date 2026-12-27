@@ -8,6 +8,7 @@ Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una 
 erDiagram
   ENTITY ||--o{ ENTITY_NAME : "se llama"
   ENTITY ||--o{ TERRITORY_VERSION : "ocupa"
+  ENTITY ||--o| CITY : "es una ciudad"
   ENTITY ||--o{ ENTITY_RELATION : "origen"
   ENTITY ||--o{ ENTITY_RELATION : "destino"
   RELATION_TYPE ||--o{ ENTITY_RELATION : "clasifica"
@@ -16,6 +17,7 @@ erDiagram
   SOURCE ||--o{ CITATION : "respalda"
   TERRITORY_VERSION ||--o{ CITATION : "cita"
   ENTITY_RELATION ||--o{ CITATION : "cita"
+  CITY ||--o{ CITATION : "cita"
   IMPORT_BATCH ||--o{ TERRITORY_VERSION : "aporta"
 
   ENTITY {
@@ -43,6 +45,13 @@ erDiagram
     text border_precision "approximate, moderate, legal"
     boolean composed
     text status
+  }
+  CITY {
+    uuid entity_id PK
+    geometry location "Point, EPSG 4326"
+    daterange valid
+    text since "qué pasó en su primer año"
+    int prominence
   }
   ENTITY_RELATION {
     uuid subject_id FK
@@ -112,9 +121,15 @@ Se ha probado en PostgreSQL 16 con fechas desde 4000 a. C.: acepta intervalos co
 
 Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes, condominios y disputas. El mapa lo indica con una trama y no lo trata como error.
 
+## Ciudades
+
+Una ciudad es una entidad con un punto en vez de territorio. Su estado cambia con el tiempo, así que es una relación con fechas, `located_in`, igual que `capital_of`. La importación deduce `located_in` de las fronteras de cada año y lo marca con `derived`. Cómo se corrige está en [las fuentes](../data/sources.md#ciudades).
+
+Las ciudades de un imperio compuesto son las de sus miembros en ese año. La API las da en `cities`, aparte de las demás relaciones, porque un estado puede tener cientos.
+
 ## Relaciones
 
-Los tipos viven en una tabla, así que se añaden desde el panel. Los primeros son `part_of`, `belongs_to_group`, `vassal_of`, `nominal_vassal_of`, `allied_with` y `personal_union_with`. Después llegarán otros como `sucede_a`, `capital_de`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
+Los tipos viven en una tabla, así que se añaden desde el panel. Los primeros son `part_of`, `belongs_to_group`, `vassal_of`, `nominal_vassal_of`, `allied_with`, `personal_union_with`, `located_in` y `capital_of`. Después llegarán otros como `sucede_a`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
 
 ### Genealogías en Neo4j
 

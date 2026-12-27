@@ -1,0 +1,26 @@
+query CityCard($slug: String!) {
+  entity(slug: $slug) {
+    name
+    wikidataId
+    firstYear
+    lastYear
+    city {
+      since
+      citations {
+        locator
+        title
+        url
+        license
+      }
+    }
+    relations {
+      type
+      from
+      to
+      entity {
+        slug
+        name
+      }
+    }
+  }
+}

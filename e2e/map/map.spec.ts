@@ -53,7 +53,8 @@ test('plays and stops', async ({ page }) => {
 });
 
 test('says what is in a place, on the map and in the list', async ({ page }) => {
-  await open(page, '/?year=117#5/42.5/12.5');
+  // Far from any city, which would open instead.
+  await open(page, '/?year=117#6/38.75/-2.5');
   await expect(states(page)).toBeVisible();
   const map = page.getByRole('region', { name: 'Mapa de estados e imperios' });
   const panel = page.getByRole('heading', { name: 'Imperio romano' });
@@ -73,7 +74,7 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
 
 test('finds a state, goes to its time and shows where its borders come from', async ({ page }) => {
   await open(page, '/?year=1900');
-  const search = page.getByRole('searchbox', { name: 'Buscar un estado' });
+  const search = page.getByRole('searchbox', { name: 'Buscar un estado o una ciudad' });
   await search.fill('aqueménida');
   await expect(
     page.getByRole('button', { name: /^Imperio aqueménida 550 – 327 a\. C\./ }),
@@ -88,7 +89,7 @@ test('finds a state, goes to its time and shows where its borders come from', as
   await expectAccessible(page);
 
   await search.fill('zzyzx');
-  await expect(page.getByText('No hay ningún estado con ese nombre')).toBeVisible();
+  await expect(page.getByText('No hay ningún estado ni ciudad con ese nombre')).toBeVisible();
 });
 
 test('goes from a state to the ones that it is related to', async ({ page }) => {
@@ -98,6 +99,32 @@ test('goes from a state to the ones that it is related to', async ({ page }) => 
   await page.getByRole('button', { name: 'Condado de Flandes' }).click();
   await expect(page.getByRole('heading', { name: 'Condado de Flandes' })).toBeVisible();
   await expect(year(page)).toHaveText('1301');
+});
+
+test('finds a city, and follows its name and its state through time', async ({ page }) => {
+  await open(page, '/?year=1000');
+  await page.getByRole('searchbox').fill('estambul');
+  await page.getByRole('button', { name: /^Estambul \(ciudad\)/ }).click();
+  await expect(page.getByRole('heading', { name: 'Constantinopla' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Imperio bizantino' })).toBeVisible();
+  await expectAccessible(page);
+
+  const form = page.getByRole('form', { name: 'Ir a un año' });
+  await form.getByRole('spinbutton').fill('1950');
+  await form.getByRole('button', { name: 'Ir' }).click();
+  await expect(page.getByRole('heading', { name: 'Estambul' })).toBeVisible();
+  await page.getByRole('button', { name: 'Turquía' }).click();
+  await expect(page.getByRole('heading', { name: 'Turquía' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ankara' }).click();
+  await expect(page.getByRole('heading', { name: 'Ankara' })).toBeVisible();
+  await expect(year(page)).toHaveText('1950');
+});
+
+test('opens a city from the map', async ({ page }) => {
+  await open(page, '/?year=1500#7/40.4168/-3.7038');
+  await drawn(page);
+  await page.getByRole('region', { name: 'Mapa de estados e imperios' }).click();
+  await expect(page.getByRole('heading', { name: 'Madrid' })).toBeVisible();
 });
 
 test('keeps working when the API does not answer', async ({ page }) => {
