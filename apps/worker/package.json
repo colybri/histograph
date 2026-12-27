@@ -5,13 +5,18 @@
   "scripts": {
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
+    "seed": "node src/seed.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
-    "pg-boss": "12.43.0"
+    "@histograph/db": "workspace:*",
+    "@histograph/domain": "workspace:*",
+    "aws4fetch": "1.0.20",
+    "kysely": "0.29.10",
+    "pg-boss": "12.43.0",
+    "pmtiles": "4.5.0"
   },
   "devDependencies": {
-    "@histograph/db": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }
