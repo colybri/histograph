@@ -1,11 +1,13 @@
 /** Imports the historical sources and publishes the map. `make seed` runs it. */
 import { createDatabase } from '@histograph/db';
 import cliopatria from '../../../data/cliopatria.json' with { type: 'json' };
+import spanishNames from '../../../data/names-es.json' with { type: 'json' };
 import naturalEarth from '../../../data/natural-earth.json' with { type: 'json' };
 import referenceCases from '../../../data/reference-cases.json' with { type: 'json' };
 import { required } from './environment.ts';
 import { download, unzipSingle } from './import/download.ts';
 import { importCliopatria } from './import/import-cliopatria.ts';
+import { importSpanishNames } from './import/names.ts';
 import type { ReferenceCase } from './import/quality.ts';
 import { saveSource } from './import/source.ts';
 import { publishTiles } from './tiles/publish.ts';
@@ -23,7 +25,9 @@ try {
     referenceCases as unknown as ReferenceCase[],
     file,
   );
+  const untranslated = await importSpanishNames(database, spanishNames);
   await saveSource(database, naturalEarth.source);
+  for (const name of untranslated) warnings.push(`${name} has no Spanish name`);
   for (const warning of warnings) console.log(`Warning: ${warning}`);
   console.log(
     `Imported ${imported.entities} entities, ${imported.territories} territories and ` +

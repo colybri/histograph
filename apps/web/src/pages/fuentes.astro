@@ -3,11 +3,13 @@ import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
 import cliopatria from '../../../../data/cliopatria.json';
 import mapterhorn from '../../../../data/mapterhorn.json';
+import names from '../../../../data/names-es.json';
 import naturalEarth from '../../../../data/natural-earth.json';
 import t from '../i18n/es.json';
 
 const sources = [
   { source: cliopatria.source, use: t.licences.borders, license: cliopatria.source.license },
+  { source: names.source, use: t.licences.names, license: names.source.license },
   { source: naturalEarth.source, use: t.licences.water, license: t.licences.publicDomain },
   { source: mapterhorn.source, use: t.licences.relief, license: t.licences.severalAgencies },
 ];
