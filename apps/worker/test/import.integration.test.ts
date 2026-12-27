@@ -2,6 +2,7 @@ import { createDatabase, type Database, migrate } from '@histograph/db';
 import { startPostgis } from '@histograph/db/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { importCliopatria } from '../src/import/import-cliopatria.ts';
+import { importSpanishNames } from '../src/import/names.ts';
 import type { ReferenceCase } from '../src/import/quality.ts';
 import { prepareTerritories } from '../src/tiles/territories.ts';
 import { sourceFile } from './source-file.ts';
@@ -103,4 +104,28 @@ it('splits the timeline into epochs up to the last year with data', async () => 
   const epochs = await database.connection().execute((c) => prepareTerritories(c));
   expect(epochs[0]?.from).toBe(-3999);
   expect(epochs.at(-1)?.to).toBe(150);
+});
+
+it('names the states in Spanish, also after importing again', async () => {
+  const names = {
+    source: { ...source, code: 'names' },
+    wikidata: { Empire: 'Imperio de Wikidata', Province: 'Provincia', Gone: 'Desaparecido' },
+    project: { Empire: 'Imperio' },
+  };
+  await importSpanishNames(database, names);
+  await run();
+  expect(await importSpanishNames(database, names)).toEqual(['Neighbour']);
+
+  const rows = await database
+    .selectFrom('entity_name as n')
+    .innerJoin('entity as e', 'e.id', 'n.entity_id')
+    .select(['e.slug', 'n.name'])
+    .where('n.lang', '=', 'es')
+    .orderBy('e.slug')
+    .execute();
+  expect(rows).toEqual([
+    { slug: 'empire', name: 'Imperio' },
+    { slug: 'empire-proper', name: 'Imperio' },
+    { slug: 'province', name: 'Provincia' },
+  ]);
 });

@@ -56,7 +56,7 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   await open(page, '/?year=117#5/42.5/12.5');
   await expect(states(page)).toBeVisible();
   const map = page.getByRole('region', { name: 'Mapa de estados e imperios' });
-  const panel = page.getByRole('heading', { name: 'Roman Empire' });
+  const panel = page.getByRole('heading', { name: 'Imperio romano' });
   // The territories may still be on their way.
   await expect(async () => {
     await map.click();
@@ -66,8 +66,8 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   await page.getByRole('button', { name: 'Cerrar' }).click();
   await expect(panel).toBeHidden();
   await states(page).click();
-  await page.getByRole('button', { name: 'Han Dynasty' }).click();
-  await expect(page.getByRole('heading', { name: 'Han Dynasty' })).toBeVisible();
+  await page.getByRole('button', { name: 'Dinastía Han' }).click();
+  await expect(page.getByRole('heading', { name: 'Dinastía Han' })).toBeVisible();
   await expect(page).toHaveURL(/#[\d.]+\/3\d\.\d+\/1[01]\d/);
 });
 
