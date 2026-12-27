@@ -5,7 +5,7 @@
 
 ## Contexto
 
-Mario pide que la versión local esté en Docker y se levante fácilmente con un Makefile. La plataforma cloud sigue sin elegir, así que el entorno no puede depender de ningún proveedor.
+Mario pide que la versión local esté en Docker y se levante fácilmente con un Makefile. El entorno no debe depender de ningún proveedor cloud ni necesitar una cuenta en él.
 
 ## Decisión
 
