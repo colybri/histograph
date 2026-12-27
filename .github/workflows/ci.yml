@@ -98,6 +98,9 @@ jobs:
       - name: Start the production image
         run: |
           docker build --target backend --build-arg APP_VERSION="$GITHUB_SHA" --tag histograph-backend .
+          docker run --rm --network histograph_default \
+            --env DATABASE_URL=postgres://histograph:histograph@db:5432/histograph \
+            histograph-backend node packages/db/src/migrate.ts
           docker run --detach --name production --network histograph_default \
             --env DATABASE_URL=postgres://histograph:histograph@db:5432/histograph \
             --publish 127.0.0.1:3900:3000 histograph-backend

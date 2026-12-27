@@ -91,7 +91,17 @@ Estimates from the architecture. Memory must be measured before ordering the ser
 - Secrets live in GitHub Actions and in a file on the server, never in the repository.
 - Publishing files and writing backups use separate credentials.
 - The database is backed up daily and kept for 7 days, so at most one day of changes is lost.
-- Restoring a backup is rehearsed before the site goes public.
+- Restoring a backup is rehearsed before the site goes public, and then every quarter.
+
+The `docker/backup` image does all three jobs, and `make test` checks them on every pull request:
+
+| Command | What it does |
+| --- | --- |
+| `backup.sh` | Dumps the database, uploads it, compares the upload and deletes copies older than 7 days |
+| `restore.sh <new database>` | Restores the latest copy, or the one given, into a new database |
+| `rehearse.sh` | Backs up, restores into a temporary database and compares the contents |
+
+A restore never overwrites the live database. To recover, stop the API and the worker, restore into a new database, check it, and point `DATABASE_URL` at it.
 
 ## Environments
 

@@ -2,7 +2,7 @@ import { fromPostgresYear, toHistoricalYear } from '@histograph/domain';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { checkDatabase, createDatabase, type Database } from '../src/index.ts';
+import { checkDatabase, createDatabase, type Database, migrate } from '../src/index.ts';
 import { startPostgis } from './postgis.ts';
 
 let container: StartedPostgreSqlContainer;
@@ -16,6 +16,11 @@ beforeAll(async () => {
 afterAll(async () => {
   await database?.destroy();
   await container?.stop();
+});
+
+it('applies each migration once', async () => {
+  expect(await migrate(database)).toContain('0001_extensions');
+  expect(await migrate(database)).toEqual([]);
 });
 
 it('has PostGIS', async () => {

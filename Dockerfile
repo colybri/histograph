@@ -32,5 +32,6 @@ ENV NODE_ENV=production HOST=0.0.0.0 APP_VERSION=$APP_VERSION
 WORKDIR /app
 COPY --from=backend-dependencies /app ./
 USER node
-# The worker uses the same image with: node apps/worker/src/main.ts
+# The same image runs the worker, with: node apps/worker/src/main.ts
+# and the migrations, with: node packages/db/src/migrate.ts
 CMD ["node", "apps/api/src/main.ts"]
