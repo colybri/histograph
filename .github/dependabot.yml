@@ -1,0 +1,36 @@
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: &schedule
+      interval: weekly
+    cooldown: &cooldown
+      default-days: 3
+    commit-message: &message
+      prefix: build
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: *schedule
+    cooldown: *cooldown
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: *schedule
+    cooldown: *cooldown
+    commit-message: *message
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: *schedule
+    cooldown: *cooldown
+    commit-message: *message
