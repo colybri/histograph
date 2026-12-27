@@ -32,6 +32,8 @@ export interface Territory extends Period {
 
 export interface Relation extends Period {
   type: string;
+  /** In Spanish, as the entity of the card says it: "Sus vasallos". */
+  label: string;
   inverse: boolean;
   other: string;
 }
@@ -201,7 +203,8 @@ export function createLoaders(database: Database) {
      */
     relations: many<Relation>(async (ids) => {
       const { rows } = await sql<Relation & { key: string }>`
-        SELECT key, type, inverse, other, ${years(sql`period`)}
+        SELECT key, type, CASE WHEN merged.inverse THEN rt.inverse ELSE rt.name END AS label,
+          merged.inverse, other, ${years(sql`period`)}
         FROM (
           SELECT key, type, inverse, other, unnest(range_agg(valid)) AS period
           FROM (
@@ -214,7 +217,7 @@ export function createLoaders(database: Database) {
           ) AS seen
           JOIN entity e ON e.id = other AND e.status = 'published'
           GROUP BY key, type, inverse, other
-        ) AS merged
+        ) AS merged JOIN relation_type rt ON rt.code = type
         ORDER BY period, type, other
       `.execute(database);
       return rows.map(toPeriod);

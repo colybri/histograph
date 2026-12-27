@@ -10,7 +10,7 @@ export type Change = ChangesQuery['proposedChanges'][number];
 
 function describe(change: Change): string {
   if (change.__typename === 'RelationChange') {
-    const relation = `${t.relationTypes[change.type]} ${change.objectName}`;
+    const relation = `${change.typeName} ${change.objectName}`;
     return change.holds ? relation : `${t.notHeld}: ${relation}`;
   }
   const [kind = '', fresh = ''] = t.changeKinds[change.__typename];

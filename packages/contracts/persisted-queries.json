@@ -1,7 +1,7 @@
 {
-  "515b8fa2236f09da4b9f66ebab820d3155fafea8e7622f084d9e181f277c4bf4": "query CityCard($slug:String!){entity(slug:$slug){name wikidataId firstYear lastYear city{since citations{locator title url license}}relations{type from to entity{slug name}}}}",
+  "7d94442076a0e51a8555171feac818d32996f3a986ca279853d5f59d08f0762e": "query CityCard($slug:String!){entity(slug:$slug){name wikidataId firstYear lastYear city{since citations{locator title url license}}relations{typeCode label from to entity{slug name kind}}}}",
   "1aff41c187c27bc7169e8ac618c7af779ba6acacdbfafc50eb254ada67f4460a": "query Search($text:String!){search(text:$text first:10){kind slug name firstYear lastYear largest{from}}}",
-  "a9405b29eed53320f4fcef0991a89c271eeaaf3c32c073612bd9e9d81e42149d": "query StateCard($slug:String!){entity(slug:$slug){name englishName wikidataId firstYear lastYear largest{from areaKm2}territories{from to areaKm2 borderPrecision citations{locator title url license}}relations{type inverse from to entity{slug name}}}}",
+  "fd39898fd3b2b19b3907f10d2ec1ae6d67345de2bb087a17acccca4f2cbb8acc": "query StateCard($slug:String!){entity(slug:$slug){name englishName wikidataId firstYear lastYear largest{from areaKm2}territories{from to areaKm2 borderPrecision citations{locator title url license}}relations{typeCode label from to entity{slug name kind}}}}",
   "c27e5a6ba61b447cb7057e78db6246949a74c948bf299bda00df7c679461c39d": "query StateCities($slug:String!$year:Int!){entity(slug:$slug){cities(year:$year first:12){total cities{capital entity{slug name}}}}}",
   "75b2e0fdc2b8ba40e76db2abcd1704a8c183d24cbffd19ce6b93a0a25561da37": "query Version{version}"
 }

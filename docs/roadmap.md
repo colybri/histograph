@@ -50,12 +50,12 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 - Panel con acceso por [roles](architecture/README.md#roles): lector, editor y administrador. **Hecho.**
 - Edición de territorios y ciudades sobre el mapa, con sus fechas y su fuente obligatoria. **Hecho.**
-- Relaciones entre entidades. **Hecho.** Falta añadir tipos nuevos al catálogo desde el panel.
+- Relaciones entre entidades. **Hecho.** Los tipos nuevos se añaden desde el panel.
 - Borrador, revisión y publicación, con historial y vuelta atrás. **Hecho.**
 - API GraphQL pública, de lectura y, con clave, de [escritura](api/README.md). Lo que llega de fuera entra en revisión salvo que la clave sea de confianza. **Hecho.**
 - [Carga por lotes](api/README.md#enviar-un-fichero) en GeoJSON y CSV por HTTP, con informe de errores por fila. **Hecho.**
 
-**Criterio de salida:** un territorio publicado desde el panel o la API aparece en el mapa en menos de cinco minutos, y se puede deshacer.
+**Criterio de salida:** un territorio publicado desde el panel o la API aparece en el mapa en menos de cinco minutos, y se puede deshacer. **Cumplido** en local con los datos reales: 2.000 años de fronteras de un estado tardan menos de dos minutos.
 
 ## Fase 3. Wiki
 

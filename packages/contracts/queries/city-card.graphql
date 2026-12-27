@@ -14,12 +14,14 @@ query CityCard($slug: String!) {
       }
     }
     relations {
-      type
+      typeCode
+      label
       from
       to
       entity {
         slug
         name
+        kind
       }
     }
   }

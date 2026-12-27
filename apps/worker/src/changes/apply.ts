@@ -247,17 +247,19 @@ async function applyRelation(
     type,
     object_id: object,
     holds,
+    both_ways: symmetric,
   } = await tx
     .selectFrom('change_relation')
-    .selectAll()
+    .innerJoin('relation_type', 'code', 'type')
+    .select(['type', 'object_id', 'holds', 'both_ways'])
     .where('change_id', '=', id)
     .executeTakeFirstOrThrow();
   await requireEntity(tx, object);
-  // A city is in one state each year. An alliance and a union are the same from both sides.
+  // A city is in one state each year. An alliance is the same from both sides.
   const replaced =
     holds && type === 'located_in'
       ? sql`subject_id = ${subject}`
-      : ['allied_with', 'personal_union_with'].includes(type)
+      : symmetric
         ? sql`((subject_id = ${subject} AND object_id = ${object})
             OR (subject_id = ${object} AND object_id = ${subject}))`
         : sql`subject_id = ${subject} AND object_id = ${object}`;

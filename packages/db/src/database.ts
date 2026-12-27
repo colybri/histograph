@@ -87,7 +87,15 @@ export interface Schema {
     entity_id: string | null;
     valid: string;
   };
-  relation_type: { code: string; subject_kind: string; object_kind: string };
+  relation_type: {
+    code: string;
+    subject_kind: string;
+    object_kind: string;
+    name: string;
+    inverse: string;
+    both_ways: Generated<boolean>;
+    custom: Generated<boolean>;
+  };
   entity_relation: {
     id: Generated<string>;
     subject_id: string;

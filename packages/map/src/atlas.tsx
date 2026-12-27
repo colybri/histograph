@@ -298,7 +298,13 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               <h2>{city.name}</h2>
               <p>{t.city}</p>
               <Suspense fallback={<p>{t.cardLoading}</p>}>
-                <CityCard apiUrl={apiUrl} slug={city.slug} year={year} onGo={go} />
+                <CityCard
+                  apiUrl={apiUrl}
+                  slug={city.slug}
+                  year={year}
+                  onGo={go}
+                  onGoToCity={(slug) => goToCity(slug, year)}
+                />
               </Suspense>
             </section>
           )}

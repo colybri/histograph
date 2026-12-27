@@ -22,13 +22,14 @@ query StateCard($slug: String!) {
       }
     }
     relations {
-      type
-      inverse
+      typeCode
+      label
       from
       to
       entity {
         slug
         name
+        kind
       }
     }
   }

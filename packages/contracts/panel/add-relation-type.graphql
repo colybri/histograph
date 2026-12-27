@@ -1,0 +1,10 @@
+mutation AddRelationType(
+  $name: String!
+  $inverse: String
+  $subject: EntityKind!
+  $object: EntityKind!
+) {
+  addRelationType(name: $name, inverse: $inverse, subject: $subject, object: $object) {
+    code
+  }
+}

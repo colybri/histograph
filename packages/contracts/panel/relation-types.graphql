@@ -1,6 +1,9 @@
 query RelationTypes {
   relationTypes {
-    type
+    code
+    name
+    inverse
+    custom
     subject
     object
   }

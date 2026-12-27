@@ -8,6 +8,7 @@ import { ErrorMessage, errorText, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { Members } from './members.tsx';
 import { ChangePassword, ChoosePassword } from './password.tsx';
+import { RelationTypes } from './relation-types.tsx';
 import { SignIn } from './sign-in.tsx';
 
 /** It brings the map, which is most of the code. */
@@ -88,7 +89,11 @@ function Panel({ page, viewer, refresh }: PanelProps) {
   const pages = {
     '': t.home,
     cambios: t.changes,
-    ...(viewer.role === 'ADMIN' && { personas: t.members, claves: t.apiKeys }),
+    ...(viewer.role === 'ADMIN' && {
+      personas: t.members,
+      relaciones: t.relationTypes,
+      claves: t.apiKeys,
+    }),
     contrasena: t.account,
   };
   const [section = '', detail, id = ''] = page.split('/');
@@ -131,6 +136,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
         {current === 'cambios' && detail === 'fichero' && <UploadPage />}
         {current === 'cambios' && detail === 'lote' && <BatchPage key={id} id={id} />}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}
+        {current === 'relaciones' && <RelationTypes />}
         {current === 'claves' && <ApiKeys />}
         {current === 'contrasena' && <ChangePassword email={viewer.email} />}
         {current === '' && (

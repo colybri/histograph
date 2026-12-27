@@ -97,7 +97,7 @@ Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cad
 | `from`, `to` | El primer año y el último |
 | `latitude`, `longitude`, `since` | Para una ciudad. `since` es `founded`, `recorded`, `occupied`, `person` o `capital` |
 | `precision` | Para unas fronteras: `approximate`, `moderate` o `legal` |
-| `type`, `object`, `holds` | Para una relación: su tipo, el `slug` del otro extremo y `false` si no existió |
+| `type`, `object`, `holds` | Para una relación: el código de su tipo, que da la consulta `relationTypes`, el `slug` del otro extremo y `false` si no existió |
 | `sourceTitle`, `sourceUrl`, `locator` | La fuente. Solo el título es obligatorio |
 | `note` | Una nota para quien lo revise |
 

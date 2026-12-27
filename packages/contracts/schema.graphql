@@ -338,6 +338,17 @@ Programs propose changes with a key. The rest is only for members: editors prepa
 type Mutation {
   addMember(email: String!, name: String!, role: MemberRole!): AccessLink!
 
+  """Only for administrators."""
+  addRelationType(
+    """From the other side. Nothing if it is the same, as in an alliance."""
+    inverse: String
+
+    """In Spanish: "Vasallo de"."""
+    name: String!
+    object: EntityKind!
+    subject: EntityKind!
+  ): RelationKinds!
+
   """For whoever forgets their password. It cancels the earlier links."""
   createAccessLink(memberId: ID!): AccessLink!
   createApiKey(
@@ -350,6 +361,9 @@ type Mutation {
 
   """Only a draft that has never been published. Returns its id."""
   deleteChange(id: ID!): ID!
+
+  """Only one that a member added and nobody has used. Returns its code."""
+  deleteRelationType(code: String!): String!
 
   """
   For programs, with a key. It goes to review, or to the map if the key can publish.
@@ -502,8 +516,16 @@ type Relation {
   The relation goes from the other entity to this one: it is part of this one.
   """
   inverse: Boolean!
+
+  """
+  What this entity is for the other, in Spanish: "Vasallo de" or "Sus vasallos".
+  """
+  label: String!
   to: Int!
-  type: RelationType!
+  type: RelationType! @deprecated(reason: "Use `typeCode`: members can add types.")
+
+  """One of the codes in `relationTypes`, such as "vassal_of"."""
+  typeCode: String!
 }
 
 """
@@ -547,7 +569,13 @@ type RelationChange implements Change {
   """What the one who asks can do with it now."""
   steps: [ChangeStep!]!
   to: Int!
-  type: RelationType!
+  type: RelationType! @deprecated(reason: "Use `typeCode`: members can add types.")
+
+  """One of the codes in `relationTypes`, such as "vassal_of"."""
+  typeCode: String!
+
+  """In Spanish."""
+  typeName: String!
   updatedAt: String!
 
   """Whether the map does not show yet what the status says."""
@@ -571,14 +599,27 @@ input RelationChangeInput {
   """The slug of the one it goes from."""
   subject: String!
   to: Int!
-  type: RelationType!
+  type: RelationType @deprecated(reason: "Use `typeCode`: members can add types.")
+
+  """One of the codes in `relationTypes`, such as "vassal_of"."""
+  typeCode: String
 }
 
 """What a relation can go from and to."""
 type RelationKinds {
+  code: String!
+
+  """Whether a member added it."""
+  custom: Boolean!
+
+  """The same from the other side: "Sus vasallos"."""
+  inverse: String!
+
+  """In Spanish: "Vasallo de"."""
+  name: String!
   object: EntityKind!
   subject: EntityKind!
-  type: RelationType!
+  type: RelationType! @deprecated(reason: "Use `typeCode`: members can add types.")
 }
 
 enum RelationType {
@@ -593,6 +634,9 @@ enum RelationType {
   """From a city to the state that has it."""
   LOCATED_IN
   NOMINAL_VASSAL_OF
+
+  """One that members have added. `typeCode` says which."""
+  OTHER
   PART_OF
   PERSONAL_UNION_WITH
   VASSAL_OF

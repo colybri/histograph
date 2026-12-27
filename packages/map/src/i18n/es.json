@@ -64,15 +64,5 @@
     "APPROXIMATE": "Frontera aproximada: puede estar a bastantes kilómetros de donde se ve.",
     "MODERATE": "Frontera contrastada: coincide casi toda con los límites internacionales de hoy, con un margen de unos 13 km.",
     "LEGAL": "Frontera fijada por un tratado o una ley."
-  },
-  "relations": {
-    "PART_OF": ["Parte de", "Formado por"],
-    "BELONGS_TO_GROUP": ["Dentro del grupo", "Reúne a"],
-    "VASSAL_OF": ["Vasallo de", "Sus vasallos"],
-    "NOMINAL_VASSAL_OF": ["Vasallo nominal de", "Sus vasallos nominales"],
-    "ALLIED_WITH": ["Aliado de", "Aliado de"],
-    "PERSONAL_UNION_WITH": ["Unión personal con", "Unión personal con"],
-    "LOCATED_IN": ["Pertenece a", "Ciudades"],
-    "CAPITAL_OF": ["Capital de", "Capital"]
   }
 }
