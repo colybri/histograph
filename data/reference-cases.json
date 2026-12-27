@@ -1,0 +1,22 @@
+[
+  { "place": "Memphis", "point": [31.25, 29.85], "year": -2499, "entity": "old-kingdom-of-egypt" },
+  { "place": "Akkad", "point": [44.4, 32.8], "year": -2269, "entity": "akkadian-empire" },
+  { "place": "Hattusa", "point": [34.62, 40.02], "year": -1299, "entity": "hittites" },
+  { "place": "Alexandria", "point": [29.9, 31.2], "year": -199, "entity": "ptolemaic-kingdom" },
+  { "place": "Alexandria", "point": [29.9, 31.2], "year": 100, "entity": "roman-empire" },
+  { "place": "Mérida", "point": [-6.34, 38.92], "year": 100, "entity": "roman-empire" },
+  { "place": "Luoyang", "point": [112.45, 34.62], "year": 100, "entity": "han-dynasty" },
+  { "place": "Baghdad", "point": [44.36, 33.32], "year": 800, "entity": "abbasid-caliphate" },
+  {
+    "place": "Constantinople",
+    "point": [28.98, 41.01],
+    "year": 1000,
+    "entity": "byzantine-empire"
+  },
+  { "place": "Edirne", "point": [26.56, 41.68], "year": 1500, "entity": "ottoman-empire" },
+  { "place": "Cusco", "point": [-71.97, -13.53], "year": 1500, "entity": "inca-empire" },
+  { "place": "Karakorum", "point": [102.8, 47.2], "year": 1240, "entity": "mongol-empire" },
+  { "place": "Delhi", "point": [77.2, 28.6], "year": 1700, "entity": "mughal-empire" },
+  { "place": "Delhi", "point": [77.2, 28.6], "year": 1900, "entity": "british-empire" },
+  { "place": "Madrid", "point": [-3.7, 40.4], "year": 2000, "entity": "kingdom-of-spain" }
+]
