@@ -10,7 +10,10 @@ export interface SpanishNames {
   project: Record<string, string>;
 }
 
-/** Replaces the Spanish names. Returns the English ones that have no translation. */
+/**
+ * Replaces the Spanish names of the states in the list. Cities and the states that this project
+ * adds bring their own. Returns the English names that have no translation.
+ */
 export async function importSpanishNames(
   database: Database,
   { source, wikidata, project }: SpanishNames,
@@ -19,16 +22,20 @@ export async function importSpanishNames(
   return database.transaction().execute(async (tx) => {
     await saveSource(tx, source);
     await sql`
-      DELETE FROM entity_name es USING entity_name en
-      WHERE es.lang = 'es' AND en.lang = 'en' AND en.entity_id = es.entity_id
-    `.execute(tx);
-    await sql`
-      INSERT INTO entity_name (entity_id, lang, name, valid)
-      SELECT en.entity_id, 'es', n.spanish, en.valid
-      FROM entity_name en
+      CREATE TEMP TABLE translated ON COMMIT DROP AS
+      SELECT en.entity_id, n.spanish, en.valid
+      FROM entity_name en JOIN entity e ON e.id = en.entity_id AND e.kind <> 'city'
       JOIN unnest(${names.map(([english]) => english)}::text[], ${names.map(([, spanish]) => spanish)}::text[])
         AS n (english, spanish) ON n.english = en.name
       WHERE en.lang = 'en'
+    `.execute(tx);
+    await sql`
+      DELETE FROM entity_name
+      WHERE lang = 'es' AND entity_id IN (SELECT entity_id FROM translated)
+    `.execute(tx);
+    await sql`
+      INSERT INTO entity_name (entity_id, lang, name, valid)
+      SELECT entity_id, 'es', spanish, valid FROM translated
     `.execute(tx);
     const { rows } = await sql<{ name: string }>`
       SELECT DISTINCT name FROM entity_name en

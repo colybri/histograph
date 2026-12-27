@@ -29,7 +29,7 @@ test('moves through time with the keyboard', async ({ page }) => {
   await slider(page).press('Home');
   await expect(year(page)).toHaveText('4000 a. C.');
   await expect(slider(page)).toHaveAttribute('aria-valuetext', '4000 a. C.');
-  await expect(page.getByText('Todavía no hay datos de este año')).toBeVisible();
+  await expect(page.getByText('Hay muy pocos datos de esta época')).toBeVisible();
 });
 
 test('goes to a year', async ({ page }) => {
@@ -125,6 +125,16 @@ test('opens a city from the map', async ({ page }) => {
   await drawn(page);
   await page.getByRole('region', { name: 'Mapa de estados e imperios' }).click();
   await expect(page.getByRole('heading', { name: 'Madrid' })).toBeVisible();
+});
+
+test('shows an ancient state of our own, and where its extent comes from', async ({ page }) => {
+  await open(page, '/?year=-2050');
+  await page.getByRole('searchbox').fill('dinastía de ur');
+  await page.getByRole('button', { name: /^Tercera dinastía de Ur/ }).click();
+  await expect(page.getByRole('heading', { name: 'Tercera dinastía de Ur' })).toBeVisible();
+  await page.getByText('De dónde sale esta frontera').click();
+  await expect(page.getByRole('link', { name: 'Wikipedia' }).first()).toBeVisible();
+  await expect(page.getByText('Third Dynasty of Ur')).toBeVisible();
 });
 
 test('says who holds and who claims a disputed land', async ({ page }) => {

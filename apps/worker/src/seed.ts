@@ -2,12 +2,14 @@
 import { createDatabase } from '@histograph/db';
 import citiesFile from '../../../data/cities.json' with { type: 'json' };
 import cliopatria from '../../../data/cliopatria.json' with { type: 'json' };
+import contributionsFile from '../../../data/contributions.json' with { type: 'json' };
 import disputesFile from '../../../data/disputes.json' with { type: 'json' };
 import spanishNames from '../../../data/names-es.json' with { type: 'json' };
 import naturalEarth from '../../../data/natural-earth.json' with { type: 'json' };
 import referenceCases from '../../../data/reference-cases.json' with { type: 'json' };
 import { required } from './environment.ts';
 import { importCities } from './import/cities.ts';
+import { type ContributionsFile, importContributions } from './import/contributions.ts';
 import { type Dispute, importDisputes } from './import/disputes.ts';
 import { download, unzipSingle } from './import/download.ts';
 import { importCliopatria } from './import/import-cliopatria.ts';
@@ -30,6 +32,11 @@ try {
     file,
   );
   const { ocean, lakes } = naturalEarth.files;
+  const contributed = await importContributions(
+    database,
+    contributionsFile as ContributionsFile,
+    await download(ocean),
+  );
   const matched = await checkPrecision(database, naturalEarth.source, {
     borders: await download(naturalEarth.borders),
     water: [await download(ocean), await download(lakes)],
@@ -50,6 +57,7 @@ try {
       `${imported.relations} relations, ${cities} cities and ${disputes} disputes, with ${warnings.length} warnings`,
   );
 
+  console.log(`Added ${contributed} states of our own`);
   console.log(`The borders of ${matched} territories match the ones of today`);
 
   if (process.env.TILES_PUBLIC_READ === 'true') await storage.allowPublicRead();

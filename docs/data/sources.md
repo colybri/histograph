@@ -38,7 +38,7 @@ Entidades presentes en cada año:
 
 ### Lo que hay que tener en cuenta
 
-- **Cobertura antigua escasa.** Hay que completar a mano el tramo de 4000 a 1000 a. C., empezando por las entidades mejor documentadas.
+- **Cobertura antigua escasa.** El tramo de 4000 a 1000 a. C. se completa con [aportaciones propias](#aportaciones-propias).
 - **Fronteras aproximadas.** Según [el artículo que lo describe](https://pmc.ncbi.nlm.nih.gov/articles/PMC11822181/), los polígonos se suavizaron a 0,07° (unos 8 km en el ecuador), la incertidumbre no está codificada y en general solo se incluyen entidades de al menos 5000 km² y 50 años. Es adecuado para ver el mundo o una región, no una comarca.
 - **Cuáles son fiables.** Al importar, las fronteras terrestres desde 1800 se comparan con las internacionales de hoy, según Natural Earth. Si al menos el 70 % coincide con un margen de 0,12° (unos 13 km), el territorio pasa de `approximate` a `moderate` y cita la comparación. Son 1395 de 12869. El mapa las dibuja nítidas y las demás, difusas. Tiene tres límites: una frontera histórica bien documentada que ya no existe sigue como aproximada, las islas sin frontera terrestre también, y se valora el territorio entero, no cada tramo.
 - **Relaciones duplicadas.** Los registros `RELATION` repiten la superficie de sus miembros. Se importan como relaciones entre entidades y no se dibujan, para no pintar dos veces el mismo suelo.
@@ -85,6 +85,18 @@ Las fechas prehistóricas de Pleiades no se usan: que hubiera gente en el Paleol
 **Los nombres de otra época**, como Bizancio o Leningrado, están en `names`, con sus años. Son una treintena: unos vienen de Wikidata y otros los ha escrito el proyecto. Ningún historiador los ha revisado.
 
 **Falta la población histórica.** Hasta entonces, el mapa enseña antes las capitales y las ciudades más conocidas hoy, que no siempre eran las mayores de su época.
+
+## Aportaciones propias
+
+[`data/contributions.json`](../../data/contributions.json) añade 12 estados y culturas anteriores a 1000 a. C. que faltaban en Cliopatria: las ciudades del período de Uruk, Caral, Nagada III, Liangzhu, Ebla, Mari, la tercera dinastía de Ur, Yamhad, Kerma, Dilmún, Arzawa y los olmecas, que Cliopatria solo tenía desde 650 a. C.
+
+- **La extensión es un cálculo, no una frontera.** Nadie conoce sus límites. Cada uno es el terreno alrededor de los lugares que nombra su fuente, hasta los kilómetros que dice `km`, sin el mar ni lo que ya ocupa otro estado del mapa. Si la fuente solo da la capital, es un círculo. En Kerma es una franja a lo largo del Nilo.
+- **Las fuentes** son un artículo de Wikipedia, para las fechas y los lugares, y Wikidata, para las coordenadas. Se toman los hechos, no el texto. La ficha cita las dos. Conviene sustituir Wikipedia por la bibliografía especializada.
+- **La cronología** es la media en Mesopotamia.
+- **`over`** retira del mapa lo que dice Cliopatria mientras dura la aportación. Solo lo usa la tercera dinastía de Ur, sobre las ciudades sumerias, Acad y los guti, que Cliopatria alarga hasta 2100 y 2000 a. C. Lo retirado queda en la base de datos como la hipótesis `main-source`.
+- **Se han quedado fuera** Isin, Larsa y Eshnunna, que Cliopatria reúne en las ciudades-Estado sumerias, y Ugarit y Kizzuwatna, casi siempre bajo hititas o egipcios. Tampoco están todavía otras culturas, como Oxus o Longshan.
+
+**Para añadir o corregir un estado**, se cambia el fichero con sus lugares y su artículo y se repite `make seed`.
 
 ## Zonas en disputa
 
