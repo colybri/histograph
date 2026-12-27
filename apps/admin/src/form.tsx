@@ -1,3 +1,4 @@
+import { type Era, toAstronomicalYear, toHistoricalYear } from '@histograph/domain';
 import { type InputHTMLAttributes, type ReactNode, useId, useState } from 'react';
 import { ApiError } from './api.ts';
 import t from './i18n/es.json';
@@ -33,6 +34,54 @@ export const ErrorMessage = ({ children }: { children: string }) =>
     </p>
   ) : null;
 
+/** Years are astronomical: 0 is 1 BC. */
+export function YearField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (year: number) => void;
+}) {
+  const id = useId();
+  const { year, era } = toHistoricalYear(value);
+  /** While someone types, the field can be empty or half written. */
+  const [typed, setTyped] = useState<string>();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="year">
+        <input
+          id={id}
+          type="number"
+          min={1}
+          max={4000}
+          required
+          value={typed ?? year}
+          onBlur={() => setTyped(undefined)}
+          onChange={({ target }) => {
+            setTyped(target.value);
+            const next = Number(target.value);
+            if (Number.isInteger(next) && next >= 1 && next <= 4000)
+              onChange(toAstronomicalYear({ year: next, era }));
+          }}
+        />
+        <select
+          aria-label={`${t.era}: ${label}`}
+          value={era}
+          onChange={({ target }) =>
+            onChange(toAstronomicalYear({ year, era: target.value as Era }))
+          }
+        >
+          <option value="BC">{t.bc}</option>
+          <option value="AD">{t.ad}</option>
+        </select>
+      </div>
+    </div>
+  );
+}
+
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   name: string;
@@ -59,10 +108,19 @@ interface FormProps {
   label: string;
   submit: string;
   className?: string;
+  /** Reading, but not writing. */
+  disabled?: boolean;
   onSubmit: (values: Record<string, string>, form: HTMLFormElement) => Promise<void>;
   children: ReactNode;
 }
-export function Form({ label, submit, className = 'form', onSubmit, children }: FormProps) {
+export function Form({
+  label,
+  submit,
+  className = 'form',
+  disabled,
+  onSubmit,
+  children,
+}: FormProps) {
   const { busy, error, run } = useAction();
   return (
     <form
@@ -77,9 +135,11 @@ export function Form({ label, submit, className = 'form', onSubmit, children }: 
     >
       {children}
       <ErrorMessage>{error}</ErrorMessage>
-      <button type="submit" disabled={busy}>
-        {submit}
-      </button>
+      {!disabled && (
+        <button type="submit" disabled={busy}>
+          {submit}
+        </button>
+      )}
     </form>
   );
 }

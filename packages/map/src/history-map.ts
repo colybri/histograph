@@ -64,12 +64,15 @@ export interface HistoryMapOptions {
   timeline: Timeline;
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
-  onSelectCity: (city: City) => void;
-  onSelectDispute: (dispute: Dispute) => void;
+  /** Without them, pressing a city or a dispute chooses the state below. */
+  onSelectCity?: (city: City) => void;
+  onSelectDispute?: (dispute: Dispute) => void;
   /** They have arrived: all of them, of any year. */
-  onDisputes: (disputes: Dispute[]) => void;
+  onDisputes?: (disputes: Dispute[]) => void;
   /** The relief has arrived, and its source has to be named. */
-  onRelief: (relief: Relief) => void;
+  onRelief?: (relief: Relief) => void;
+  /** Whether the address of the page keeps the place. */
+  hash?: boolean;
 }
 
 /** The map of one year. Moving inside an epoch, or to the next one, does not use the network. */
@@ -98,13 +101,14 @@ export class HistoryMap {
         [point.x - TOUCH, point.y - TOUCH],
         [point.x + TOUCH, point.y + TOUCH],
       ];
+      const { onSelectCity, onSelectDispute } = options;
       const [city] = map
         .queryRenderedFeatures(around, { layers: ['cities'] })
         .sort((a, b) => a.properties.rank - b.properties.rank);
-      if (city) {
+      if (city && onSelectCity) {
         void this.#cities?.then((cities) => {
           const found = cities[Number(city.id)];
-          if (found) options.onSelectCity(found);
+          if (found) onSelectCity(found);
         });
         return;
       }
@@ -113,7 +117,7 @@ export class HistoryMap {
         ? map.queryRenderedFeatures(point, { layers: ['disputes'] })
         : [];
       const dispute = this.#disputes?.features.find(({ id }) => id === disputed?.id);
-      if (dispute) return options.onSelectDispute(dispute.properties);
+      if (dispute && onSelectDispute) return onSelectDispute(dispute.properties);
       // Only this epoch: the ids mean other territories in the ones that wait next to it.
       const layers = [`${sourceOf(this.#current)}-fill`].filter((id) => map.getLayer(id));
       if (!layers.length) return options.onSelect(undefined);
@@ -138,7 +142,7 @@ export class HistoryMap {
       center: [22, 34],
       zoom: container.clientWidth < 600 ? 1.6 : 2.4,
       maxZoom: MAX_ZOOM,
-      hash: true,
+      hash: options.hash ?? true,
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
@@ -260,6 +264,11 @@ export class HistoryMap {
     return new HistoryMap(map, options);
   }
 
+  /** For what other modules draw on it. */
+  get engine(): MapLibre {
+    return this.#map;
+  }
+
   /** The shadows are on top of the territories, so that they show through their colours. */
   async #addRelief(): Promise<void> {
     const { tilesUrl, onRelief } = this.#options;
@@ -276,7 +285,7 @@ export class HistoryMap {
       { id: 'relief', type: 'hillshade', source: 'relief', paint: RELIEF },
       'rivers',
     );
-    onRelief(relief);
+    onRelief?.(relief);
   }
 
   /** Shows a year and returns its territories, or nothing if another was asked for meanwhile. */
@@ -352,7 +361,7 @@ export class HistoryMap {
     );
     this.#disputes = disputes;
     this.#showDisputes();
-    onDisputes(disputes.features.map(({ properties }) => properties));
+    onDisputes?.(disputes.features.map(({ properties }) => properties));
   }
 
   #showDisputes(): void {

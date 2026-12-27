@@ -1,0 +1,18 @@
+query Change($id: ID!) {
+  change(id: $id) {
+    id
+    editable
+    slug
+    name
+    englishName
+    wikidataId
+    from
+    to
+    borderPrecision
+    borders
+    sourceTitle
+    sourceUrl
+    locator
+    note
+  }
+}

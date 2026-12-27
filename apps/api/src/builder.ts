@@ -1,9 +1,10 @@
 import type { Database } from '@histograph/db';
 import SchemaBuilder from '@pothos/core';
 import ComplexityPlugin, { type ComplexityErrorFn } from '@pothos/plugin-complexity';
-import { GraphQLError } from 'graphql';
 import type { Auth, Viewer } from './auth.ts';
+import type { MultiPolygon } from './borders.ts';
 import type { Loaders } from './entities.ts';
+import { fail, TOO_EXPENSIVE } from './errors.ts';
 
 /** Made anew for each request. */
 export interface Context {
@@ -21,23 +22,24 @@ export interface Context {
  */
 const limits = { depth: 10, breadth: 200, complexity: 5000 };
 
-export const TOO_EXPENSIVE = 'QUERY_TOO_EXPENSIVE';
-/** The value of an argument is not allowed. */
-export const BAD_INPUT = 'BAD_INPUT';
-
 export const complexity = {
   limit: limits,
   complexityError: ((kind, result) => {
     const measure = kind.toLowerCase() as keyof typeof limits;
-    return new GraphQLError(
+    return fail(
+      TOO_EXPENSIVE,
       `The query is too expensive: its ${measure} is ${result[measure]}, and the limit is ${limits[measure]}`,
-      { extensions: { code: TOO_EXPENSIVE } },
     );
   }) satisfies ComplexityErrorFn,
 };
 
 export const createBuilder = () =>
-  new SchemaBuilder<{ Context: Context; DefaultFieldNullability: false }>({
+  new SchemaBuilder<{
+    Context: Context;
+    DefaultFieldNullability: false;
+    // What a client sends is checked where it is used.
+    Scalars: { MultiPolygon: { Input: unknown; Output: MultiPolygon } };
+  }>({
     plugins: [ComplexityPlugin],
     complexity,
     defaultFieldNullability: false,

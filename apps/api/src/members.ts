@@ -1,12 +1,8 @@
 import type { Database } from '@histograph/db';
 import { hasRole, type Role } from '@histograph/domain';
-import { GraphQLError } from 'graphql';
 import type { Kysely, Selectable } from 'kysely';
 import type { Viewer } from './auth.ts';
-import { BAD_INPUT } from './builder.ts';
-
-export const FORBIDDEN = 'FORBIDDEN';
-const fail = (message: string, code: string) => new GraphQLError(message, { extensions: { code } });
+import { badInput, FORBIDDEN, fail } from './errors.ts';
 
 type Tables = Database extends Kysely<infer Schema> ? Schema : never;
 export type Member = Pick<
@@ -18,18 +14,20 @@ const columns = ['id', 'name', 'email', 'role', 'active'] as const;
 /** Stops whoever has not signed in, or has a role with fewer permissions. */
 export function requireRole(viewer: Viewer | null, needed: Role): Viewer {
   if (viewer && hasRole(viewer.role, needed)) return viewer;
-  throw fail(`Only a member with the role "${needed}" can do this`, FORBIDDEN);
+  throw fail(FORBIDDEN, `Only a member with the role "${needed}" can do this`);
 }
 
 export const listMembers = (database: Database): Promise<Member[]> =>
   database.selectFrom('member').select(columns).orderBy('name').orderBy('email').execute();
 
+export const isId = (text: string): boolean =>
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(text);
+
 export async function findMember(database: Database, id: string): Promise<Member> {
-  const isId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
-  const member = isId
+  const member = isId(id)
     ? await database.selectFrom('member').select(columns).where('id', '=', id).executeTakeFirst()
     : undefined;
-  if (!member) throw fail('There is no such member', BAD_INPUT);
+  if (!member) throw badInput('There is no such member');
   return member;
 }
 
@@ -39,10 +37,10 @@ export async function addMember(
 ): Promise<Member> {
   const values = { name: name.trim(), email: email.trim().toLowerCase(), role };
   if (!values.name || values.name.length > 100) {
-    throw fail('"name" needs from 1 to 100 characters', BAD_INPUT);
+    throw badInput('"name" needs from 1 to 100 characters');
   }
   if (values.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-    throw fail('"email" is not an email address', BAD_INPUT);
+    throw badInput('"email" is not an email address');
   }
   const member = await database
     .insertInto('member')
@@ -50,7 +48,7 @@ export async function addMember(
     .onConflict((conflict) => conflict.column('email').doNothing())
     .returning(columns)
     .executeTakeFirst();
-  if (!member) throw fail('There is already a member with that email', 'ALREADY_EXISTS');
+  if (!member) throw fail('ALREADY_EXISTS', 'There is already a member with that email');
   return member;
 }
 
@@ -73,7 +71,7 @@ export async function changeMember(
       .execute();
     const leaves = change.active === false || (change.role && change.role !== 'admin');
     if (leaves && admins.length === 1 && admins[0]?.id === id) {
-      throw fail('The last administrator cannot leave', 'LAST_ADMIN');
+      throw fail('LAST_ADMIN', 'The last administrator cannot leave');
     }
     if (change.active === false) {
       await transaction.deleteFrom('member_session').where('member_id', '=', id).execute();

@@ -4,6 +4,20 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> =
   T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+/** How exact the borders are, according to their source. */
+export type BorderPrecision = 'APPROXIMATE' | 'LEGAL' | 'MODERATE';
+
+export type ChangeStatus =
+  /** Its author is still working on it. */
+  'DRAFT' | 'PUBLISHED' | 'REJECTED' | 'REVIEW';
+
+export type EntityKind =
+  | 'CITY'
+  /** A name for independent states. */
+  | 'GROUP'
+  /** A state, or an empire made of several. */
+  | 'POLITY';
+
 /** Each one can do what the ones before it can. */
 export type MemberRole =
   /** Publishes them, and manages the members. */
@@ -12,6 +26,33 @@ export type MemberRole =
   | 'EDITOR'
   /** Sees the panel. */
   | 'READER';
+
+export type NewState = {
+  englishName: string;
+  /** In Spanish. */
+  name: string;
+  wikidataId: string | null | undefined;
+};
+
+export type SourceInput = {
+  /** The place inside it, such as a page. */
+  locator: string;
+  title: string;
+  /** Nothing for a book that is not on the web. */
+  url: string | null | undefined;
+};
+
+/** It has either `slug` or `newState`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type StateChangeInput = {
+  borderPrecision: BorderPrecision;
+  borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
+  from: number;
+  newState: NewState | null | undefined;
+  note: string | null | undefined;
+  slug: string | null | undefined;
+  source: SourceInput;
+  to: number;
+};
 
 export type AddMemberMutationVariables = Exact<{
   name: string;
@@ -23,6 +64,54 @@ export type AddMemberMutation = {
   addMember: { url: string; expiresAt: string; member: { name: string } };
 };
 
+export type BordersQueryVariables = Exact<{
+  slug: string;
+  year: number;
+}>;
+
+export type BordersQuery = {
+  entity: { borders: { type: 'MultiPolygon'; coordinates: number[][][][] } | null } | null;
+};
+
+export type ChangeQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+export type ChangeQuery = {
+  change: {
+    id: string;
+    editable: boolean;
+    slug: string | null;
+    name: string;
+    englishName: string | null;
+    wikidataId: string | null;
+    from: number;
+    to: number;
+    borderPrecision: BorderPrecision;
+    borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
+    sourceTitle: string;
+    sourceUrl: string | null;
+    locator: string;
+    note: string;
+  } | null;
+};
+
+export type ChangesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type ChangesQuery = {
+  changes: Array<{
+    id: string;
+    status: ChangeStatus;
+    author: string;
+    updatedAt: string;
+    editable: boolean;
+    name: string;
+    slug: string | null;
+    from: number;
+    to: number;
+  }>;
+};
+
 export type CreateAccessLinkMutationVariables = Exact<{
   memberId: string | number;
 }>;
@@ -31,11 +120,38 @@ export type CreateAccessLinkMutation = {
   createAccessLink: { url: string; expiresAt: string; member: { name: string } };
 };
 
+export type DeleteChangeMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+export type DeleteChangeMutation = { deleteChange: string };
+
+export type FindStatesQueryVariables = Exact<{
+  text: string;
+}>;
+
+export type FindStatesQuery = {
+  search: Array<{
+    kind: EntityKind;
+    slug: string;
+    name: string;
+    firstYear: number | null;
+    lastYear: number | null;
+  }>;
+};
+
 export type MembersQueryVariables = Exact<{ [key: string]: never }>;
 
 export type MembersQuery = {
   members: Array<{ id: string; name: string; email: string; role: MemberRole; active: boolean }>;
 };
+
+export type SaveStateChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: StateChangeInput;
+}>;
+
+export type SaveStateChangeMutation = { saveStateChange: { id: string } };
 
 export type SetMemberActiveMutationVariables = Exact<{
   memberId: string | number;
@@ -66,15 +182,44 @@ export const operations = {
       AddMemberMutation,
       AddMemberMutationVariables
     >,
+  Borders:
+    'query Borders($slug:String!$year:Int!){entity(slug:$slug){borders(year:$year)}}' as Operation<
+      BordersQuery,
+      BordersQueryVariables
+    >,
+  Change:
+    'query Change($id:ID!){change(id:$id){id editable slug name englishName wikidataId from to borderPrecision borders sourceTitle sourceUrl locator note}}' as Operation<
+      ChangeQuery,
+      ChangeQueryVariables
+    >,
+  Changes:
+    'query Changes{changes(first:100){id status author updatedAt editable name slug from to}}' as Operation<
+      ChangesQuery,
+      ChangesQueryVariables
+    >,
   CreateAccessLink:
     'mutation CreateAccessLink($memberId:ID!){createAccessLink(memberId:$memberId){url expiresAt member{name}}}' as Operation<
       CreateAccessLinkMutation,
       CreateAccessLinkMutationVariables
     >,
+  DeleteChange: 'mutation DeleteChange($id:ID!){deleteChange(id:$id)}' as Operation<
+    DeleteChangeMutation,
+    DeleteChangeMutationVariables
+  >,
+  FindStates:
+    'query FindStates($text:String!){search(text:$text first:20){kind slug name firstYear lastYear}}' as Operation<
+      FindStatesQuery,
+      FindStatesQueryVariables
+    >,
   Members: 'query Members{members{id name email role active}}' as Operation<
     MembersQuery,
     MembersQueryVariables
   >,
+  SaveStateChange:
+    'mutation SaveStateChange($id:ID$change:StateChangeInput!){saveStateChange(id:$id change:$change){id}}' as Operation<
+      SaveStateChangeMutation,
+      SaveStateChangeMutationVariables
+    >,
   SetMemberActive:
     'mutation SetMemberActive($memberId:ID!$active:Boolean!){setMemberActive(memberId:$memberId active:$active){id active}}' as Operation<
       SetMemberActiveMutation,

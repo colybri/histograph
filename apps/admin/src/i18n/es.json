@@ -13,7 +13,6 @@
   "account": "Mi contraseña",
   "greeting": "Hola,",
   "yourRole": "Tu función es",
-  "comingSoon": "La edición de estados, ciudades y relaciones llegará aquí.",
   "choosePassword": "Elige tu contraseña",
   "newPassword": "Contraseña nueva",
   "repeatPassword": "Repite la contraseña nueva",
@@ -23,9 +22,18 @@
   "passwordSaved": "Contraseña guardada.",
   "passwordChosen": "Contraseña guardada. Ya puedes entrar.",
   "roles": {
-    "READER": { "name": "Lector", "can": "Puede ver el panel." },
-    "EDITOR": { "name": "Editor", "can": "Podrá preparar cambios." },
-    "ADMIN": { "name": "Administrador", "can": "Podrá publicar cambios y gestiona a las personas." }
+    "READER": {
+      "name": "Lector",
+      "can": "Ve el panel y los cambios, sin tocarlos."
+    },
+    "EDITOR": {
+      "name": "Editor",
+      "can": "Prepara cambios en los estados."
+    },
+    "ADMIN": {
+      "name": "Administrador",
+      "can": "Lo mismo que un editor, corrige los borradores de otros y gestiona a las personas."
+    }
   },
   "role": "Función",
   "name": "Nombre",
@@ -55,6 +63,83 @@
     "FORBIDDEN": "No tienes permiso para hacer esto. Vuelve a entrar si tu función ha cambiado.",
     "BAD_INPUT": "Revisa los datos: alguno no es válido.",
     "ALREADY_EXISTS": "Ya hay una persona con ese correo.",
-    "LAST_ADMIN": "Tiene que quedar al menos un administrador."
-  }
+    "LAST_ADMIN": "Tiene que quedar al menos un administrador.",
+    "NO_STATE": "Elige un estado.",
+    "NO_BORDERS": "Dibuja o copia las fronteras.",
+    "WRONG_YEARS": "El último año no puede ser anterior al primero."
+  },
+  "changes": "Cambios",
+  "changesHint": "Un borrador no se ve en el mapa público. Todavía no se puede publicar.",
+  "noChanges": "Todavía no hay ningún cambio.",
+  "newChange": "Nuevo cambio",
+  "state": "Estado",
+  "years": "Años",
+  "author": "Autor",
+  "updated": "Modificado",
+  "status": "Situación",
+  "statuses": {
+    "DRAFT": "Borrador",
+    "REVIEW": "En revisión",
+    "PUBLISHED": "Publicado",
+    "REJECTED": "Rechazado"
+  },
+  "newOne": "nuevo",
+  "edit": "Editar",
+  "see": "Ver",
+  "delete": "Borrar",
+  "reallyDelete": "¿Borrar del todo?",
+  "which": "Qué estado",
+  "existing": "Uno que ya está en el mapa",
+  "newState": "Uno nuevo",
+  "findState": "Buscar un estado",
+  "orPress": "O púlsalo en el mapa.",
+  "chosen": "Has elegido",
+  "noStates": "No hay ningún estado con ese nombre.",
+  "spanishName": "Nombre en español",
+  "englishName": "Nombre en inglés",
+  "wikidataId": "Identificador de Wikidata (opcional)",
+  "wikidataHint": "Por ejemplo, Q2277.",
+  "when": "Cuándo",
+  "from": "Primer año",
+  "to": "Último año",
+  "era": "Era",
+  "bc": "a. C.",
+  "ad": "d. C.",
+  "bordersTitle": "Fronteras",
+  "bordersHint": "El mapa muestra el primer año. Copia unas fronteras o dibuja las tuyas: marca cada esquina y vuelve a pulsar la primera para cerrar.",
+  "copyBorders": "Copiar las fronteras de",
+  "inYear": "en",
+  "noBorders": "Ese estado no tiene fronteras en ese año.",
+  "tool": "Al pulsar en el mapa",
+  "tools": {
+    "choose": "Elegir un estado",
+    "add": "Añadir terreno",
+    "remove": "Quitar terreno"
+  },
+  "undo": "Deshacer",
+  "clear": "Vaciar",
+  "pasteTitle": "Pegar un GeoJSON",
+  "paste": "Usar este GeoJSON",
+  "geojson": "GeoJSON",
+  "wrongGeojson": "No es un GeoJSON con polígonos.",
+  "drawn": "Hay fronteras dibujadas.",
+  "notDrawn": "Todavía no hay fronteras.",
+  "precision": "Exactitud de las fronteras",
+  "precisions": {
+    "APPROXIMATE": "Aproximadas",
+    "MODERATE": "Contrastadas",
+    "LEGAL": "Fijadas por un tratado o una ley"
+  },
+  "source": "Fuente",
+  "sourceTitle": "Título",
+  "sourceTitleHint": "Obligatorio: un libro, un artículo o una web.",
+  "sourceUrl": "Dirección web (opcional)",
+  "locator": "Página o apartado (opcional)",
+  "note": "Nota para quien lo revise (opcional)",
+  "saveDraft": "Guardar borrador",
+  "draftSaved": "Borrador guardado.",
+  "notEditable": "Solo puedes ver este cambio.",
+  "notFound": "Este cambio ya no existe.",
+  "mapFailed": "No se ha podido cargar el mapa, o ha fallado un trazo. Vuelve a intentarlo.",
+  "back": "Volver a los cambios"
 }

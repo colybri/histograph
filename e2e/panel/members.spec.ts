@@ -1,24 +1,8 @@
-import { execSync } from 'node:child_process';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessible.ts';
+import { addAdmin, choosePassword, signIn } from './access.ts';
 
 const PANEL = process.env.PANEL_URL ?? 'http://localhost:5173';
-const ADD_ADMIN =
-  process.env.ADD_ADMIN ?? 'docker compose exec -T api node apps/api/src/add-admin.ts';
-const PASSWORD = 'a long password for tests';
-
-async function choosePassword(page: Page, link: string) {
-  await page.goto(link);
-  await page.getByLabel('Contraseña nueva', { exact: true }).fill(PASSWORD);
-  await page.getByLabel('Repite la contraseña nueva').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Guardar contraseña' }).click();
-}
-
-async function signIn(page: Page, email: string, password = PASSWORD) {
-  await page.getByLabel('Correo').fill(email);
-  await page.getByLabel('Contraseña').fill(password);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-}
 
 async function newVisitor(browser: Browser): Promise<Page> {
   return (await browser.newContext()).newPage();
@@ -30,8 +14,7 @@ test('an administrator adds an editor, and closes their access', async ({ page, 
   const editor = `editor-${run}@example.org`;
   const name = `Editora ${run}`;
 
-  const output = execSync(`${ADD_ADMIN} ${admin} Administradora`, { encoding: 'utf8' });
-  const link = output.match(/http\S+/)?.[0] ?? '';
+  const link = addAdmin(admin, 'Administradora');
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Elige tu contraseña' })).toBeVisible();
   await expectAccessible(page);

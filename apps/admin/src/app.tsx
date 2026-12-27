@@ -1,11 +1,15 @@
 import { operations, type ViewerQuery } from '@histograph/contracts/panel';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ask, authenticate } from './api.ts';
+import { Changes } from './changes.tsx';
 import { ErrorMessage, errorText, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { Members } from './members.tsx';
 import { ChangePassword, ChoosePassword } from './password.tsx';
 import { SignIn } from './sign-in.tsx';
+
+/** It brings the map, which is most of the code. */
+const ChangeEditor = lazy(() => import('./change-editor.tsx'));
 
 /** The page goes after the #, so the panel is a single file for whoever serves it. */
 function usePage(): string {
@@ -78,10 +82,13 @@ function Panel({ page, viewer, refresh }: PanelProps) {
   const { busy, error, run } = useAction();
   const pages = {
     '': t.home,
+    cambios: t.changes,
     ...(viewer.role === 'ADMIN' && { personas: t.members }),
     contrasena: t.account,
   };
-  const current = page in pages ? page : '';
+  const [section = '', detail] = page.split('/');
+  const current = section in pages ? section : '';
+  const editing = current === 'cambios' && detail;
   return (
     <>
       <header>
@@ -107,8 +114,14 @@ function Panel({ page, viewer, refresh }: PanelProps) {
           {t.signOut}
         </button>
       </header>
-      <main>
+      <main className={editing ? 'wide' : undefined}>
         <ErrorMessage>{error}</ErrorMessage>
+        {current === 'cambios' && !detail && <Changes canCreate={viewer.role !== 'READER'} />}
+        {editing && (
+          <Suspense fallback={<p>{t.loading}</p>}>
+            <ChangeEditor key={detail} id={detail === 'nuevo' ? null : detail} />
+          </Suspense>
+        )}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}
         {current === 'contrasena' && <ChangePassword email={viewer.email} />}
         {current === '' && (
@@ -119,7 +132,6 @@ function Panel({ page, viewer, refresh }: PanelProps) {
             <p>
               {t.yourRole} <strong>{t.roles[viewer.role].name}</strong>. {t.roles[viewer.role].can}
             </p>
-            <p>{t.comingSoon}</p>
           </>
         )}
       </main>

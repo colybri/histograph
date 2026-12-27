@@ -1,0 +1,13 @@
+query Changes {
+  changes(first: 100) {
+    id
+    status
+    author
+    updatedAt
+    editable
+    name
+    slug
+    from
+    to
+  }
+}

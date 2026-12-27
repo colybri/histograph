@@ -11,6 +11,8 @@
   "dependencies": {
     "@fontsource/alegreya-sans": "6.0.0",
     "@histograph/contracts": "workspace:*",
+    "@histograph/domain": "workspace:*",
+    "@histograph/map": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

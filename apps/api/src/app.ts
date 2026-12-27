@@ -26,7 +26,8 @@ export async function buildApp({
   schema = publishedSchema,
   logger = false,
 }: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger });
+  // The borders of a state can take more than the usual limit of 1 MB.
+  const app = Fastify({ logger, bodyLimit: 4 * 1024 * 1024 });
 
   const context = (viewer: Context['viewer'] = null): Context => ({
     version,

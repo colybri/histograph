@@ -120,7 +120,7 @@ Las publicaciones seguidas se agrupan en un solo trabajo. La ficha de la entidad
 | Rol | Puede |
 | --- | --- |
 | Lector | Ver el panel |
-| Editor | Lo anterior y, cuando exista la edición, preparar cambios |
+| Editor | Lo anterior y preparar cambios, que solo él y los administradores pueden corregir |
 | Administrador | Lo anterior, gestionar a las personas y, cuando exista la revisión, publicar |
 
 Un cambio de rol se aplica al momento. A quien se le cierra el acceso pierde sus sesiones, pero su nombre se conserva, porque el historial lo citará. Siempre queda al menos un administrador.

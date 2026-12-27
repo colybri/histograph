@@ -110,6 +110,28 @@ export interface Schema {
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
   };
+  change: {
+    id: Generated<string>;
+    status: Generated<'draft' | 'review' | 'published' | 'rejected'>;
+    author_id: string;
+    entity_id: string | null;
+    new_name_es: string | null;
+    new_name_en: string | null;
+    new_wikidata_id: string | null;
+    source_title: string;
+    source_url: string | null;
+    locator: string;
+    note: Generated<string>;
+    created_at: Generated<Date>;
+    updated_at: Generated<Date>;
+  };
+  change_territory: {
+    change_id: string;
+    valid: string;
+    geom: string;
+    area_km2: GeneratedAlways<number>;
+    border_precision: 'approximate' | 'moderate' | 'legal';
+  };
   /** Better Auth writes this table and the next one. */
   member_session: { id: Generated<string>; member_id: string; expires_at: Date };
   member_link: { id: Generated<string>; value: string; expires_at: Date };
