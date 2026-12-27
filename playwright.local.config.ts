@@ -4,7 +4,8 @@ const ci = Boolean(process.env.CI);
 
 // Runs against the local environment with the real data: `make up` and `make seed` go first.
 export default defineConfig({
-  testDir: 'e2e/map',
+  testDir: 'e2e',
+  testMatch: ['map/**/*.spec.ts', 'panel/**/*.spec.ts'],
   forbidOnly: ci,
   retries: 0,
   // Without a graphics card, several maps at once slow each other down.
@@ -15,7 +16,7 @@ export default defineConfig({
     // The edges of letters and borders change a little between machines.
     toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
   },
-  snapshotPathTemplate: '{testDir}/screenshots/{arg}-{projectName}{ext}',
+  snapshotPathTemplate: '{testDir}/map/screenshots/{arg}-{projectName}{ext}',
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: process.env.WEB_URL ?? 'http://localhost:4321', trace: 'retain-on-failure' },
   projects: [

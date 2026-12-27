@@ -22,6 +22,8 @@ cp deploy/{compose.yaml,rehearsal.yaml,deploy.sh} "$work"
 cat > "$work/.env" <<ENV
 REGISTRY='$REGISTRY'
 POSTGRES_PASSWORD='rehearsal'
+AUTH_SECRET='rehearsal-rehearsal-rehearsal-rehearsal'
+PANEL_URL='https://admin.example.org'
 S3_ACCESS_KEY='rehearsal'
 S3_SECRET_KEY='rehearsal-secret'
 S3_PROVIDER='Other'

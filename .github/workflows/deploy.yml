@@ -97,6 +97,8 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          PANEL_URL: https://admin.${{ vars.DOMAIN }}
           TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
           S3_ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.R2_SECRET_KEY }}
@@ -108,7 +110,7 @@ jobs:
           remote install -d -m 700 /opt/histograph
           tar -C deploy -c compose.yaml prepare.sh deploy.sh | remote tar -x --no-same-owner -C /opt/histograph
           remote /opt/histograph/prepare.sh
-          for name in REGISTRY POSTGRES_PASSWORD TUNNEL_TOKEN S3_ACCESS_KEY S3_SECRET_KEY S3_ENDPOINT BACKUP_BUCKET COMPOSE_PROFILES; do
+          for name in REGISTRY POSTGRES_PASSWORD AUTH_SECRET PANEL_URL TUNNEL_TOKEN S3_ACCESS_KEY S3_SECRET_KEY S3_ENDPOINT BACKUP_BUCKET COMPOSE_PROFILES; do
             echo "$name='${!name}'"
           done | remote sh -c '"umask 077 && cat > /opt/histograph/.env"'
           echo "$TOKEN" | remote docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin

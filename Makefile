@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help up dev down restart status logs psql migrate seed relief backup restore test reset
+.PHONY: help up dev down restart status logs psql admin migrate seed relief backup restore test reset
 
 help: ## Show the available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z]+:.*## / {printf "  make %-9s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -32,6 +32,10 @@ logs: .env ## Follow the logs; choose one service with s=db
 
 psql: .env ## Open a database console
 	@$(COMPOSE) exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+admin: .env ## Add an administrator of the panel, with email= and name=
+	@test -n "$(email)" || { echo "Usage: make admin email=you@example.org name=You"; exit 1; }
+	@$(COMPOSE) exec -T api node apps/api/src/add-admin.ts "$(email)" "$(name)"
 
 migrate: .env ## Apply the pending database migrations
 	@$(COMPOSE) run --rm --build migrate

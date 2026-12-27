@@ -68,7 +68,12 @@ services:
   api:
     <<: *app
     command: ["pnpm", "--filter", "@histograph/api", "dev"]
-    environment: *database
+    environment:
+      <<: *database
+      # Only for development. Production has its own secret.
+      AUTH_SECRET: ${AUTH_SECRET:-only-for-development-4f1c9a7be2d85036}
+      # Sessions only work from this address.
+      PANEL_URL: http://localhost:${ADMIN_PORT:-5173}
     ports:
       - "127.0.0.1:${API_PORT:-3000}:3000"
     depends_on:

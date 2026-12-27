@@ -19,6 +19,7 @@ La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio 
 | `make status` | Muestra los servicios y sus puertos |
 | `make logs` | Sigue los registros. `make logs s=db` muestra un solo servicio |
 | `make psql` | Abre una consola de la base de datos |
+| `make admin email=tu@correo name=Nombre` | Añade a un administrador del panel y muestra el enlace para elegir su contraseña. Si ya existe, le da un enlace nuevo |
 | `make migrate` | Aplica las migraciones pendientes. `make up` ya lo hace |
 | `make seed` | Importa los datos históricos, comprueba su calidad y publica las teselas del mapa. Se puede repetir |
 | `make relief` | Descarga el relieve y lo publica hasta el zoom 6. Con `zoom=8` llega hasta el máximo del mapa |
@@ -30,6 +31,14 @@ La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio 
 `make seed` descarga unos 70 MB la primera vez y los guarda. Cada fichero tiene su huella en `data/`: si el original cambia, la importación se detiene en lugar de cargar otra cosa. Los avisos que muestra señalan cambios bruscos o huecos que conviene revisar, y no impiden publicar.
 
 `make relief` descarga 278 MB y tarda unos minutos. Hasta el zoom 8 son 3,2 GB y mucho más tiempo, así que en local basta con el 6: más cerca, el mapa amplía el último nivel que tiene. Sin relieve el mapa también funciona.
+
+## Entrar en el panel
+
+```bash
+make admin email=tu@correo name=TuNombre
+```
+
+Abre el enlace que muestra, elige una contraseña y entra. El panel está en `http://localhost:5173`: con `127.0.0.1` las sesiones no funcionan. A las demás personas se las añade desde el propio panel.
 
 ## Servicios
 
@@ -64,17 +73,17 @@ pnpm exec playwright install chromium
 pnpm build && pnpm test:e2e && pnpm lighthouse
 ```
 
-Las pruebas del mapa usan los datos reales, así que necesitan `make up`, `make seed` y `make relief zoom=4`, que es el relieve con el que se hicieron las capturas:
+Las pruebas del mapa y del acceso al panel usan el entorno local con los datos reales, así que necesitan `make up`, `make seed` y `make relief zoom=4`, que es el relieve con el que se hicieron las capturas:
 
 ```bash
-pnpm test:map
+pnpm test:local
 ```
 
-Comparan además el aspecto del mapa con las capturas de `e2e/map/screenshots`. Si un cambio es intencionado, `pnpm test:map --update-snapshots` las actualiza, y el pull request muestra la diferencia.
+Comparan además el aspecto del mapa con las capturas de `e2e/map/screenshots`. Si un cambio es intencionado, `pnpm test:local --update-snapshots` las actualiza, y el pull request muestra la diferencia.
 
 `pnpm format` corrige el estilo. Al cambiar la API, `pnpm schema:write` actualiza el esquema publicado y los tipos de los clientes, y `pnpm schema:check` avisa si rompe a quien ya lo usa.
 
-Las consultas de la web están en `packages/contracts/queries`. Tras añadir o cambiar una, `pnpm schema:write` genera sus tipos y la incluye entre las que la API conoce.
+Las consultas de la web están en `packages/contracts/queries`, y las del panel, en `packages/contracts/panel`. Tras añadir o cambiar una, `pnpm schema:write` genera sus tipos. Las de la web, además, quedan entre las que la API conoce.
 
 ## Problemas frecuentes
 

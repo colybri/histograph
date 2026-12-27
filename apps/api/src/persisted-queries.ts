@@ -23,7 +23,7 @@ interface Options {
 
 /**
  * Known read queries at an address that a CDN can store. The answer is the same for
- * everybody: the context never carries who is asking.
+ * everybody: the context does not say who is asking.
  */
 export const persistedQueryRoutes: FastifyPluginAsync<Options> = async (
   app,

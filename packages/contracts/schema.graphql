@@ -1,3 +1,10 @@
+"""Where a member chooses a password. It works once."""
+type AccessLink {
+  expiresAt: String!
+  member: Member!
+  url: String!
+}
+
 """How exact the borders are, according to their source."""
 enum BorderPrecision {
   APPROXIMATE
@@ -88,8 +95,45 @@ enum EntityKind {
   POLITY
 }
 
+"""Someone who can use the panel."""
+type Member {
+  """Whether they can sign in."""
+  active: Boolean!
+  email: String!
+  id: ID!
+  name: String!
+  role: MemberRole!
+}
+
+"""Each one can do what the ones before it can."""
+enum MemberRole {
+  """Publishes them, and manages the members."""
+  ADMIN
+
+  """Prepares changes."""
+  EDITOR
+
+  """Sees the panel."""
+  READER
+}
+
+"""All of these are only for administrators."""
+type Mutation {
+  addMember(email: String!, name: String!, role: MemberRole!): AccessLink!
+
+  """For whoever forgets their password. It cancels the earlier links."""
+  createAccessLink(memberId: ID!): AccessLink!
+
+  """Opens or closes their access. Closing it ends their sessions."""
+  setMemberActive(active: Boolean!, memberId: ID!): Member!
+  setMemberRole(memberId: ID!, role: MemberRole!): Member!
+}
+
 type Query {
   entity(slug: String!): Entity
+
+  """Only for administrators."""
+  members: [Member!]!
 
   """
   States and cities by their name, without minding accents or small typos.
@@ -98,6 +142,9 @@ type Query {
 
   """Commit that this API was built from, or "development"."""
   version: String!
+
+  """Who is asking. Nothing for the public."""
+  viewer: Member
 }
 
 """

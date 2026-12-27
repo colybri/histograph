@@ -17,7 +17,7 @@
     "test": "vitest run --project unit --coverage",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
-    "test:map": "playwright test --config playwright.map.config.ts",
+    "test:local": "playwright test --config playwright.local.config.ts",
     "schema:write": "pnpm --filter @histograph/api run schema:write && pnpm --filter @histograph/contracts run generate",
     "schema:check": "node scripts/check-schema.ts",
     "lighthouse": "lhci autorun"

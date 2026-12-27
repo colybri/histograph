@@ -101,6 +101,18 @@ export interface Schema {
     dispute_id: string | null;
     locator: string;
   };
+  member: {
+    id: Generated<string>;
+    name: string;
+    email: string;
+    role: 'reader' | 'editor' | 'admin';
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+    updated_at: Generated<Date>;
+  };
+  /** Better Auth writes this table and the next one. */
+  member_session: { id: Generated<string>; member_id: string; expires_at: Date };
+  member_link: { id: Generated<string>; value: string; expires_at: Date };
 }
 export type Database = Kysely<Schema>;
 

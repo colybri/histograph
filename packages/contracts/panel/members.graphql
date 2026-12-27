@@ -1,0 +1,9 @@
+query Members {
+  members {
+    id
+    name
+    email
+    role
+    active
+  }
+}

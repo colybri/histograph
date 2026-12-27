@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { complexity } from '../src/builder.ts';
+import { testAuth } from './panel.ts';
 
 const hash = (document: string) => createHash('sha256').update(document).digest('hex');
 
@@ -63,6 +64,7 @@ beforeAll(async () => {
   database = createDatabase('postgres://nobody@127.0.0.1:1/none');
   app = await buildApp({
     database,
+    auth: testAuth(database),
     version: 'abc123',
     schema: builder.toSchema(),
     persistedQueries: Object.fromEntries(

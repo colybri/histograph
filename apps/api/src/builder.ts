@@ -2,13 +2,17 @@ import type { Database } from '@histograph/db';
 import SchemaBuilder from '@pothos/core';
 import ComplexityPlugin, { type ComplexityErrorFn } from '@pothos/plugin-complexity';
 import { GraphQLError } from 'graphql';
+import type { Auth, Viewer } from './auth.ts';
 import type { Loaders } from './entities.ts';
 
-/** Made anew for each request. It never carries who is asking: the answers are shared. */
+/** Made anew for each request. */
 export interface Context {
   version: string;
   database: Database;
   loaders: Loaders;
+  auth: Auth;
+  /** Who is asking. Always null in the persisted queries, because their answers are shared. */
+  viewer: Viewer | null;
 }
 
 /**

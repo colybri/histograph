@@ -27,14 +27,18 @@ test('the site names its sources with the notices that they ask for', async ({ p
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Histograph');
 });
 
-test('the panel reaches the API and is accessible', async ({ page }) => {
+// Everything behind the door is tested with a database, in e2e/panel.
+test('the panel asks who you are and is accessible', async ({ page }) => {
   await page.goto('http://127.0.0.1:5173');
-  await expect(page.getByRole('status')).toHaveText('API conectada. Versión: e2e');
+  await expect(page.getByRole('form', { name: 'Entrar' })).toBeVisible();
   await expectAccessible(page);
 });
 
-test('the panel says when the API does not answer', async ({ page }) => {
+test('the panel says when the API does not answer, and lets try again', async ({ page }) => {
   await page.route('**/graphql', (route) => route.abort());
   await page.goto('http://127.0.0.1:5173');
-  await expect(page.getByRole('status')).toHaveText('La API no responde.');
+  await expect(page.getByRole('alert')).toContainText('La API no responde.');
+  await page.unroute('**/graphql');
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.getByRole('form', { name: 'Entrar' })).toBeVisible();
 });
