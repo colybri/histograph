@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type Change, findChange } from './changes.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
+import { inTransaction } from './transaction.ts';
 
 export type Step = 'submit' | 'reopen' | 'reject' | 'publish' | 'undo';
 
@@ -60,7 +61,7 @@ export async function stepChange(
   if (step === 'publish') await requireEntities(database, id);
   if (step === 'undo') await requireUnused(database, id);
 
-  await database.transaction().execute(async (transaction) => {
+  await inTransaction(database, async (transaction) => {
     const { numUpdatedRows } = await transaction
       .updateTable('change')
       .set({

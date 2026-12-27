@@ -4,6 +4,7 @@ query Changes {
     id
     status
     author
+    apiKey
     updatedAt
     editable
     deletable

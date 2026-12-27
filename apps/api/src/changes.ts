@@ -6,8 +6,8 @@ import { type MultiPolygon, readMultiPolygon } from './borders.ts';
 import { type City, type Period, toPeriod, years } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
+import { inTransaction } from './transaction.ts';
 
-type Transaction = Parameters<Parameters<ReturnType<Database['transaction']>['execute']>[0]>[0];
 type Text = string | null | undefined;
 
 interface Common extends Period {
@@ -22,6 +22,9 @@ interface Common extends Period {
   wasPublished: boolean;
   authorId: string;
   authorName: string;
+  /** The key of the program that sent it. Nothing if it comes from the panel. */
+  apiKeyId: string | null;
+  apiKeyName: string | null;
   updatedAt: Date;
   /** Nothing for what is not on the map yet. */
   slug: string | null;
@@ -53,6 +56,12 @@ export interface RelationChange extends Common {
   objectName: string;
 }
 export type Change = StateChange | CityChange | RelationChange;
+
+/** What a program sends, and not a member from the panel. */
+export interface Origin {
+  apiKeyId: string;
+  idempotencyKey: string | null;
+}
 
 interface CommonInput extends Period {
   source: { title: string; url?: Text; locator: string };
@@ -92,6 +101,7 @@ const select = sql`
       OR (SELECT pending AND (t.valid IS NULL OR t.valid && years) FROM map_update)
     ) AS updating,
     c.author_id AS "authorId", m.name AS "authorName",
+    c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.updated_at AS "updatedAt", e.slug,
     coalesce(c.new_name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
@@ -104,6 +114,7 @@ const select = sql`
     r.type, r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
+  LEFT JOIN api_key k ON k.id = c.api_key_id
   LEFT JOIN change_territory t ON t.change_id = c.id
   LEFT JOIN change_city y ON y.change_id = c.id
   LEFT JOIN change_relation r ON r.change_id = c.id
@@ -153,6 +164,7 @@ export async function saveStateChange(
   viewer: Viewer,
   id: string | null,
   input: StateChangeInput,
+  origin?: Origin,
 ): Promise<StateChange> {
   const borders = JSON.stringify(readMultiPolygon(input.borders));
   const entity = await readEntity(database, input.slug, input.newState, 'polity');
@@ -163,6 +175,7 @@ export async function saveStateChange(
     'state',
     input,
     entity,
+    origin,
     async (transaction, changeId, valid) => {
       const { numAffectedRows } = await sql`
       INSERT INTO change_territory (change_id, valid, geom, border_precision)
@@ -186,20 +199,30 @@ export async function saveCityChange(
   viewer: Viewer,
   id: string | null,
   input: CityChangeInput,
+  origin?: Origin,
 ): Promise<CityChange> {
   const { longitude, latitude, since } = input;
   if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90) {
     throw badInput('The city is out of the world');
   }
   const entity = await readEntity(database, input.slug, input.newCity, 'city');
-  return save(database, viewer, id, 'city', input, entity, async (transaction, changeId, valid) => {
-    const row = { valid, since, location: `SRID=4326;POINT(${longitude} ${latitude})` };
-    await transaction
-      .insertInto('change_city')
-      .values({ change_id: changeId, ...row })
-      .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
-      .execute();
-  });
+  return save(
+    database,
+    viewer,
+    id,
+    'city',
+    input,
+    entity,
+    origin,
+    async (transaction, changeId, valid) => {
+      const row = { valid, since, location: `SRID=4326;POINT(${longitude} ${latitude})` };
+      await transaction
+        .insertInto('change_city')
+        .values({ change_id: changeId, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+    },
+  );
 }
 
 export async function saveRelationChange(
@@ -207,6 +230,7 @@ export async function saveRelationChange(
   viewer: Viewer,
   id: string | null,
   input: RelationChangeInput,
+  origin?: Origin,
 ): Promise<RelationChange> {
   const { type, holds } = input;
   const kinds = await database
@@ -226,6 +250,7 @@ export async function saveRelationChange(
     'relation',
     input,
     entity,
+    origin,
     async (transaction, changeId, valid) => {
       const row = { type, object_id: object, valid, holds };
       await transaction
@@ -245,7 +270,8 @@ async function save<Kind extends Change['kind']>(
   kind: Kind,
   input: CommonInput,
   entity: Awaited<ReturnType<typeof readEntity>>,
-  write: (transaction: Transaction, changeId: string, valid: string) => Promise<void>,
+  origin: Origin | undefined,
+  write: (transaction: Database, changeId: string, valid: string) => Promise<void>,
 ): Promise<Extract<Change, { kind: Kind }>> {
   if (id && (await requireDraft(database, viewer, id)).kind !== kind) {
     throw badInput('A change cannot become one of another kind');
@@ -263,7 +289,7 @@ async function save<Kind extends Change['kind']>(
     throw badInput(`The years go from ${FIRST_YEAR} to ${lastYear}, in order`);
   }
 
-  const saved = await database.transaction().execute(async (transaction) => {
+  const saved = await inTransaction(database, async (transaction) => {
     // The status is checked again, because someone could have sent it to review meanwhile.
     const row = id
       ? await transaction
@@ -275,7 +301,13 @@ async function save<Kind extends Change['kind']>(
           .executeTakeFirst()
       : await transaction
           .insertInto('change')
-          .values({ ...values, author_id: viewer.id })
+          .values({
+            ...{ ...values, author_id: viewer.id },
+            ...(origin && {
+              api_key_id: origin.apiKeyId,
+              idempotency_key: origin.idempotencyKey,
+            }),
+          })
           .returning('id')
           .executeTakeFirst();
     if (!row) throw fail(FORBIDDEN, 'This change is no longer a draft');

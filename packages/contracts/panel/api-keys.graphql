@@ -1,0 +1,11 @@
+query ApiKeys {
+  apiKeys {
+    id
+    name
+    author
+    canPublish
+    expiresAt
+    lastUsedAt
+    revoked
+  }
+}

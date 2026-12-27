@@ -119,6 +119,8 @@ export interface Schema {
     id: Generated<string>;
     status: Generated<Status | 'rejected' | 'undone'>;
     author_id: string;
+    api_key_id: Generated<string | null>;
+    idempotency_key: Generated<string | null>;
     entity_id: string | null;
     new_name_es: string | null;
     new_name_en: string | null;
@@ -132,6 +134,17 @@ export interface Schema {
     published_at: Generated<Date | null>;
     applied_at: Generated<Date | null>;
     problem: Generated<'no_land' | 'no_entity' | 'no_years' | 'failed' | null>;
+  };
+  api_key: {
+    id: Generated<string>;
+    name: string;
+    hash: string;
+    member_id: string;
+    can_publish: boolean;
+    expires_at: Date;
+    revoked_at: Generated<Date | null>;
+    last_used_at: Generated<Date | null>;
+    created_at: Generated<Date>;
   };
   change_event: {
     id: GeneratedAlways<string>;

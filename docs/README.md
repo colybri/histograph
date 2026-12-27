@@ -8,6 +8,7 @@ Se escribe en español y vive junto al código: un cambio que altera el comporta
 | [Arquitectura](architecture/README.md) | Componentes, flujos y presupuestos de rendimiento |
 | [Modelo de datos](architecture/data-model.md) | Entidades, tiempo, territorios y relaciones |
 | [Diagrama de despliegue](architecture/deployment.md) | Dónde se ejecuta cada componente |
+| [API de escritura](api/README.md) | Cómo envía datos un programa de fuera |
 | [Fuentes de datos](data/sources.md) | Procedencia, licencia y lagunas de cada fuente |
 | [Proceso de calidad](quality/process.md) | Qué debe cumplir un cambio y cómo se comprueba |
 | [Reglas para los commits](quality/commits.md) | Formato, tipos permitidos y plantilla. Los mensajes van en inglés |

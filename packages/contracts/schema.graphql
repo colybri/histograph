@@ -5,6 +5,20 @@ type AccessLink {
   url: String!
 }
 
+"""What a program from outside uses to propose changes."""
+type ApiKey {
+  """The program acts for them."""
+  author: String!
+
+  """Whether what it sends reaches the map without a review."""
+  canPublish: Boolean!
+  expiresAt: String!
+  id: ID!
+  lastUsedAt: String
+  name: String!
+  revoked: Boolean!
+}
+
 """How exact the borders are, according to their source."""
 enum BorderPrecision {
   APPROXIMATE
@@ -16,6 +30,8 @@ enum BorderPrecision {
 What a member proposes. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 interface Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
   author: String!
   deletable: Boolean!
 
@@ -119,6 +135,8 @@ type City {
 
 """The city was there in those years."""
 type CityChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
   author: String!
   deletable: Boolean!
 
@@ -265,16 +283,62 @@ Borders in GeoJSON: an object with "type" and "coordinates", in degrees.
 scalar MultiPolygon
 
 """
-Only for members: editors prepare changes, and administrators manage members.
+Programs propose changes with a key. The rest is only for members: editors prepare changes, and administrators manage members.
 """
 type Mutation {
   addMember(email: String!, name: String!, role: MemberRole!): AccessLink!
 
   """For whoever forgets their password. It cancels the earlier links."""
   createAccessLink(memberId: ID!): AccessLink!
+  createApiKey(
+    canPublish: Boolean!
+
+    """Until it expires, at most 365."""
+    days: Int!
+    name: String!
+  ): NewApiKey!
 
   """Only a draft that has never been published. Returns its id."""
   deleteChange(id: ID!): ID!
+
+  """
+  For programs, with a key. It goes to review, or to the map if the key can publish.
+  """
+  proposeCityChange(
+    change: CityChangeInput!
+
+    """
+    Anything that names this change for you. Sending it again returns the same change.
+    """
+    idempotencyKey: String
+  ): Change!
+
+  """
+  For programs, with a key. It goes to review, or to the map if the key can publish.
+  """
+  proposeRelationChange(
+    change: RelationChangeInput!
+
+    """
+    Anything that names this change for you. Sending it again returns the same change.
+    """
+    idempotencyKey: String
+  ): Change!
+
+  """
+  For programs, with a key. It goes to review, or to the map if the key can publish.
+  """
+  proposeStateChange(
+    change: StateChangeInput!
+
+    """
+    Anything that names this change for you. Sending it again returns the same change.
+    """
+    idempotencyKey: String
+  ): Change!
+
+  """It stops working at once. What it sent stays."""
+  revokeApiKey(id: ID!): ApiKey!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveCityChange(change: CityChangeInput!, id: ID): Change!
@@ -301,6 +365,13 @@ type Mutation {
   ): Change!
 }
 
+type NewApiKey {
+  apiKey: ApiKey!
+
+  """It cannot be seen again."""
+  secret: String!
+}
+
 input NewCity {
   englishName: String!
 
@@ -318,6 +389,8 @@ input NewState {
 }
 
 type Query {
+  """Only for administrators."""
+  apiKeys: [ApiKey!]!
   change(id: ID!): StateChange @deprecated(reason: "Use `proposedChange`, which also finds cities and relations.")
   changes(first: Int = 50): [StateChange!]! @deprecated(reason: "Use `proposedChanges`, which also has cities and relations.")
   entity(slug: String!): Entity
@@ -325,7 +398,7 @@ type Query {
   """Only for administrators."""
   members: [Member!]!
 
-  """Only for members."""
+  """Only for members, and for the program that sent it."""
   proposedChange(id: ID!): Change
 
   """Only for members. The last ones that someone touched go first."""
@@ -363,6 +436,8 @@ type Relation {
 In those years, the entity had, or did not have, this relation with another.
 """
 type RelationChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
   author: String!
   deletable: Boolean!
 
@@ -456,6 +531,8 @@ input SourceInput {
 
 """In those years, the state had these borders."""
 type StateChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
   areaKm2: Float!
   author: String!
   borderPrecision: BorderPrecision!

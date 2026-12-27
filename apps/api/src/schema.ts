@@ -1,4 +1,5 @@
 import { FIRST_YEAR } from '@histograph/domain';
+import { type ApiKey, createApiKey, listApiKeys, revokeApiKey } from './api-keys.ts';
 import { bordersOf } from './borders.ts';
 import { createBuilder } from './builder.ts';
 import { type ChangeEvent, historyOf, stepChange, stepsOf } from './change-steps.ts';
@@ -28,7 +29,6 @@ import {
   type Territory,
 } from './entities.ts';
 import { badInput } from './errors.ts';
-
 import {
   addMember,
   changeMember,
@@ -37,6 +37,7 @@ import {
   type Member,
   requireRole,
 } from './members.ts';
+import { propose, requireProgram } from './proposals.ts';
 
 const builder = createBuilder();
 
@@ -358,6 +359,10 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
     id: t.exposeID('id'),
     status: t.field({ type: ChangeStatus, resolve: ({ status }) => status }),
     author: t.exposeString('authorName'),
+    apiKey: t.exposeString('apiKeyName', {
+      nullable: true,
+      description: 'The name of the key that sent it. Nothing if it comes from the panel.',
+    }),
     updatedAt: t.string({ resolve: ({ updatedAt }) => updatedAt.toISOString() }),
     editable: t.boolean({
       description: 'Whether the one who asks can edit it.',
@@ -531,6 +536,30 @@ const RelationChangeInput = builder.inputType('RelationChangeInput', {
   }),
 });
 
+const ApiKeyType = builder.objectRef<ApiKey>('ApiKey').implement({
+  description: 'What a program from outside uses to propose changes.',
+  fields: (t) => ({
+    id: t.exposeID('id'),
+    name: t.exposeString('name'),
+    author: t.exposeString('author', { description: 'The program acts for them.' }),
+    canPublish: t.exposeBoolean('canPublish', {
+      description: 'Whether what it sends reaches the map without a review.',
+    }),
+    expiresAt: t.string({ resolve: ({ expiresAt }) => expiresAt.toISOString() }),
+    lastUsedAt: t.string({
+      nullable: true,
+      resolve: ({ lastUsedAt }) => lastUsedAt?.toISOString(),
+    }),
+    revoked: t.exposeBoolean('revoked'),
+  }),
+});
+const NewApiKey = builder.objectRef<{ apiKey: ApiKey; secret: string }>('NewApiKey').implement({
+  fields: (t) => ({
+    apiKey: t.field({ type: ApiKeyType, resolve: ({ apiKey }) => apiKey }),
+    secret: t.exposeString('secret', { description: 'It cannot be seen again.' }),
+  }),
+});
+
 const isStateChange = (change: Change): change is StateChange => change.kind === 'state';
 
 builder.queryType({
@@ -547,6 +576,14 @@ builder.queryType({
       resolve: (_root, _args, { viewer, database }) => {
         requireRole(viewer, 'admin');
         return listMembers(database);
+      },
+    }),
+    apiKeys: t.field({
+      type: [ApiKeyType],
+      description: 'Only for administrators.',
+      resolve: (_root, _args, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return listApiKeys(database);
       },
     }),
     proposedChanges: t.field({
@@ -577,11 +614,12 @@ builder.queryType({
     proposedChange: t.field({
       type: ChangeType,
       nullable: true,
-      description: 'Only for members.',
+      description: 'Only for members, and for the program that sent it.',
       args: { id: t.arg.id({ required: true }) },
-      resolve: (_root, { id }, { viewer, database }) => {
-        requireRole(viewer, 'reader');
-        return findChange(database, id);
+      resolve: async (_root, { id }, { viewer, program, database }) => {
+        if (!program) requireRole(viewer, 'reader');
+        const change = await findChange(database, id);
+        return program && change?.apiKeyId !== program.keyId ? null : change;
       },
     }),
     change: t.field({
@@ -623,10 +661,57 @@ builder.queryType({
   }),
 });
 
+const PROPOSE =
+  'For programs, with a key. It goes to review, or to the map if the key can publish.';
+const IDEMPOTENCY =
+  'Anything that names this change for you. Sending it again returns the same change.';
 const SAVE = 'Creates a draft or, with an id, replaces the content of one.';
 builder.mutationType({
-  description: 'Only for members: editors prepare changes, and administrators manage members.',
+  description:
+    'Programs propose changes with a key. The rest is only for members: editors prepare changes, and administrators manage members.',
   fields: (t) => ({
+    proposeStateChange: t.field({
+      type: ChangeType,
+      description: PROPOSE,
+      args: {
+        change: t.arg({ type: StateChangeInput, required: true }),
+        idempotencyKey: t.arg.string({ description: IDEMPOTENCY }),
+      },
+      resolve: (_root, { change, idempotencyKey }, { program, database }) => {
+        const from = requireProgram(program);
+        return propose(database, from, idempotencyKey, (transaction, origin) =>
+          saveStateChange(transaction, from.member, null, change, origin),
+        );
+      },
+    }),
+    proposeCityChange: t.field({
+      type: ChangeType,
+      description: PROPOSE,
+      args: {
+        change: t.arg({ type: CityChangeInput, required: true }),
+        idempotencyKey: t.arg.string({ description: IDEMPOTENCY }),
+      },
+      resolve: (_root, { change, idempotencyKey }, { program, database }) => {
+        const from = requireProgram(program);
+        return propose(database, from, idempotencyKey, (transaction, origin) =>
+          saveCityChange(transaction, from.member, null, change, origin),
+        );
+      },
+    }),
+    proposeRelationChange: t.field({
+      type: ChangeType,
+      description: PROPOSE,
+      args: {
+        change: t.arg({ type: RelationChangeInput, required: true }),
+        idempotencyKey: t.arg.string({ description: IDEMPOTENCY }),
+      },
+      resolve: (_root, { change, idempotencyKey }, { program, database }) => {
+        const from = requireProgram(program);
+        return propose(database, from, idempotencyKey, (transaction, origin) =>
+          saveRelationChange(transaction, from.member, null, change, origin),
+        );
+      },
+    }),
     saveStateChange: t.field({
       type: StateChangeType,
       description: SAVE,
@@ -665,6 +750,25 @@ builder.mutationType({
       args: { id: t.arg.id({ required: true }) },
       resolve: (_root, { id }, { viewer, database }) =>
         deleteChange(database, requireRole(viewer, 'editor'), id),
+    }),
+    createApiKey: t.field({
+      type: NewApiKey,
+      args: {
+        name: t.arg.string({ required: true }),
+        canPublish: t.arg.boolean({ required: true }),
+        days: t.arg.int({ required: true, description: 'Until it expires, at most 365.' }),
+      },
+      resolve: (_root, args, { viewer, database }) =>
+        createApiKey(database, requireRole(viewer, 'admin'), args),
+    }),
+    revokeApiKey: t.field({
+      type: ApiKeyType,
+      description: 'It stops working at once. What it sent stays.',
+      args: { id: t.arg.id({ required: true }) },
+      resolve: (_root, { id }, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return revokeApiKey(database, id);
+      },
     }),
     addMember: t.field({
       type: AccessLink,

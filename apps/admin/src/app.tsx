@@ -1,6 +1,7 @@
 import { operations, type ViewerQuery } from '@histograph/contracts/panel';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ask, authenticate } from './api.ts';
+import { ApiKeys } from './api-keys.tsx';
 import { Changes } from './changes.tsx';
 import { ErrorMessage, errorText, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -83,7 +84,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
   const pages = {
     '': t.home,
     cambios: t.changes,
-    ...(viewer.role === 'ADMIN' && { personas: t.members }),
+    ...(viewer.role === 'ADMIN' && { personas: t.members, claves: t.apiKeys }),
     contrasena: t.account,
   };
   const [section = '', detail] = page.split('/');
@@ -123,6 +124,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
           </Suspense>
         )}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}
+        {current === 'claves' && <ApiKeys />}
         {current === 'contrasena' && <ChangePassword email={viewer.email} />}
         {current === '' && (
           <>
