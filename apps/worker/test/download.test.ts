@@ -1,6 +1,8 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { deflateRawSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { unzipSingle } from '../src/import/download.ts';
+import { fetchFile, unzipSingle } from '../src/import/download.ts';
 import { stableId } from '../src/import/source.ts';
 
 /** The least that a zip needs. The sizes only come in the index, as some programs write it. */
@@ -31,4 +33,34 @@ it('gives the same id to the same key', () => {
   expect(stableId('a', 'b')).toBe(stableId('a', 'b'));
   expect(stableId('a', 'b')).not.toBe(stableId('ab', ''));
   expect(stableId('a', 'b')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-/);
+});
+
+/** A server that gives these answers in turn, and repeats the last one. */
+async function answering(statuses: number[]) {
+  let requests = 0;
+  const server = createServer((_, response) => {
+    response.statusCode = statuses[Math.min(requests++, statuses.length - 1)] ?? 200;
+    response.end('content');
+  });
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
+    requests: () => requests,
+    [Symbol.dispose]: () => void server.close(),
+  };
+}
+
+it('downloads again when the server is busy', async () => {
+  using server = await answering([503, 429, 200]);
+  expect((await fetchFile(server.url, [1, 1, 1])).toString()).toBe('content');
+  expect(server.requests()).toBe(3);
+});
+
+it('gives up on a server that stays down, and at once on a missing file', async () => {
+  using down = await answering([503]);
+  await expect(fetchFile(down.url, [1, 1])).rejects.toThrow('answered 503');
+  expect(down.requests()).toBe(3);
+  using missing = await answering([404]);
+  await expect(fetchFile(missing.url, [1, 1])).rejects.toThrow('answered 404');
+  expect(missing.requests()).toBe(1);
 });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { inflateRawSync } from 'node:zlib';
 
 export interface RemoteFile {
@@ -13,6 +14,25 @@ export interface RemoteFile {
 const folder = process.env.DOWNLOADS_DIR ?? join(tmpdir(), 'histograph');
 const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 
+/** Tries again when the server is busy or the connection drops, but not when the file is missing. */
+export async function fetchFile(url: string, waits = [2_000, 8_000, 30_000]): Promise<Buffer> {
+  for (let attempt = 0; ; attempt++) {
+    let problem: Error;
+    try {
+      const response = await fetch(url);
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+      problem = new Error(`${url} answered ${response.status}`);
+      if (response.status < 500 && response.status !== 429) attempt = waits.length;
+    } catch (cause) {
+      problem = new Error(`${url} could not be downloaded`, { cause });
+    }
+    const pause = waits[attempt];
+    if (pause === undefined) throw problem;
+    console.warn(`${problem.message}. Trying again in ${pause / 1000} s`);
+    await wait(pause);
+  }
+}
+
 /** Downloads a file once and keeps it, named by its hash. */
 export async function download({ url, sha256 }: RemoteFile): Promise<Buffer> {
   const path = join(folder, sha256);
@@ -20,9 +40,7 @@ export async function download({ url, sha256 }: RemoteFile): Promise<Buffer> {
   if (stored && digest(stored) === sha256) return stored;
 
   console.log(`Downloading ${url}`);
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-  const data = Buffer.from(await response.arrayBuffer());
+  const data = await fetchFile(url);
   const found = digest(data);
   if (found !== sha256) throw new Error(`${url} has changed: its SHA-256 is ${found}`);
 

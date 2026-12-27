@@ -12,6 +12,7 @@ Empezamos por el mapa de naciones y estados. Cada fase entrega algo que se puede
 | 5. Genealogías | Árboles de familias y afinidad entre casas | L | 3 |
 | 6. Recursos históricos | Excavaciones, ciudades en 3D y timelapses | L | 3 |
 | 7. Mapa de religiones | Segundo mapa con una cronología por religión | M | 3 |
+| 8. Optimización para móvil | El mapa va fluido en un móvil real | S | 1 a 7 |
 
 Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
@@ -41,7 +42,7 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 
 **Fuera de esta fase:** edición, cuentas de usuario, batallas y wiki. Las correcciones se hacen en los ficheros de importación.
 
-**Criterio de salida:** cualquiera puede recorrer de 4000 a. C. al presente en un móvil, dentro del presupuesto de rendimiento, y saber de qué fuente sale cada frontera.
+**Criterio de salida:** cualquiera puede recorrer de 4000 a. C. al presente y saber de qué fuente sale cada frontera. **Cumplido el 27-12-2026.** La fluidez en móviles pasa a la [fase 8](#fase-8-optimización-para-móvil), por decisión de Mario.
 
 **Riesgo principal: los datos.** La fuente elegida no tiene ningún estado antes de 3400 a. C., solo 4 en 3000 a. C. y 12 en 1000 a. C. Ese tramo se completa con aportaciones propias citadas, empezando por lo mejor documentado, y el mapa avisa donde faltan datos. El detalle está en [Fuentes de datos](data/sources.md).
 
@@ -97,6 +98,16 @@ Las fases 4 a 7 no dependen entre sí, así que su orden puede cambiar.
 - Extensión, lugares sagrados, cismas y concilios.
 
 **Criterio de salida:** se añade una religión nueva desde el panel, sin cambios de código.
+
+## Fase 8. Optimización para móvil
+
+- Medir en móviles reales el primer mapa y el cambio de año. En la simulación, sin tarjeta gráfica, el cambio de año tarda unos 520 ms y el objetivo son 100.
+- Reducir lo que se dibuja en cada cambio: ciudades, etiquetas, relieve y contornos.
+- Revisar los paneles y los gestos en pantallas pequeñas.
+
+Hasta entonces, cada fase sigue comprobando que el mapa funciona y es accesible en un móvil simulado.
+
+**Criterio de salida:** el mapa cumple el [presupuesto de rendimiento](architecture/README.md#presupuestos-de-rendimiento) en un móvil real de gama media.
 
 ## Decisiones abiertas
 
