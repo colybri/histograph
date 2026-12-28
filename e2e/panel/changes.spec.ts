@@ -617,7 +617,7 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
   await expect(reader.getByLabel('Sucesos')).not.toBeChecked();
   await reader.getByLabel('Sucesos').check();
   await expect(reader).toHaveURL(/with=events/);
-  await reader.getByText(/^Guerras y sucesos de todos los años/).click();
+  await reader.getByText(/^Guerras, campañas y sucesos de todos los años/).click();
   // It goes to its year.
   await reader.getByRole('button', { name }).click();
   await expect(reader).toHaveURL(/year=-216/);
@@ -679,7 +679,7 @@ test('publishes a war with its sides, sees them on the map, and takes it off', a
   const reader = await page.context().newPage();
   const site = process.env.MAP_URL ?? 'http://localhost:4321';
   await reader.goto(`${site}/?year=117&with=events`);
-  await reader.getByText(/^Guerras y sucesos de todos los años/).click();
+  await reader.getByText(/^Guerras, campañas y sucesos de todos los años/).click();
   // It goes to its first year.
   await reader.getByRole('button', { name }).click();
   await expect(reader).toHaveURL(/year=-218/);
@@ -687,6 +687,88 @@ test('publishes a war with its sides, sees them on the map, and takes it off', a
   await expect(reader.getByText('Romanos (venció)')).toBeVisible();
   await expect(reader.getByText('Masinisa (desde 206 a. C.)')).toBeVisible();
   await expectAccessible(reader);
+  await reader.close();
+
+  await see.click();
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(row(page, name)).toContainText('Deshecho');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+});
+
+test('publishes a campaign, plays it on the map by months, and takes it off', async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, 'Cambiar una campaña');
+  const name = `Cruce del Rubicón ${Date.now().toString(36)}`;
+  await page.getByLabel('Nombre en español').fill(name);
+  const year = page.getByLabel('Año', { exact: true });
+  for (const [i, value] of [
+    [0, '49'],
+    [1, '48'],
+  ] as const) {
+    await year.nth(i).fill(value);
+    await page.getByLabel('Era: Año').nth(i).selectOption('a. C.');
+  }
+  await page.getByLabel('De quién era el ejército').fill('Los de César');
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Dibuja al menos un movimiento en el mapa.');
+
+  await page.getByText('Pegar un GeoJSON').click();
+  const lines = '[[[12.2,44.4],[12.4,44.1]],[[12.4,44.1],[13.5,43.6],[17.9,40.6]]]';
+  await page
+    .getByLabel('GeoJSON', { exact: true })
+    .fill(`{"type":"MultiLineString","coordinates":${lines}}`);
+  await page.getByRole('button', { name: 'Usar este GeoJSON' }).click();
+  await expect(page.getByText('Movimientos dibujados: 2.')).toBeVisible();
+  const movement = (number: number) => page.getByRole('group', { name: `Movimiento ${number}` });
+  const month = (number: number, i: number) => movement(number).getByLabel('Mes (opcional)').nth(i);
+  await movement(1).getByLabel('Qué hizo (opcional)').fill('Paso del río');
+  for (const i of [0, 1]) await month(1, i).selectOption('marzo');
+  for (const i of [0, 1]) await month(2, i).selectOption('enero');
+  await movement(2).getByLabel('Tiene la misma fuente que la campaña').uncheck();
+  await movement(2).getByLabel('Título').fill('Una crónica');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  // The second one leaves before the first one.
+  await expect(page.getByRole('alert')).toContainText('Los movimientos tienen que ir en orden');
+  for (const i of [0, 1]) await month(1, i).selectOption('enero');
+  for (const i of [0, 1]) await month(2, i).selectOption('marzo');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(movement(2).getByLabel('Título')).toHaveValue('Una crónica');
+  await expect(month(2, 0)).toHaveValue('3');
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(row(page, name)).toContainText('Campaña nueva: Los de César');
+  const see = page.getByRole('link', { name: `Ver: ${name}` });
+  await see.click();
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(row(page, name)).toContainText('Publicado');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+
+  const reader = await page.context().newPage();
+  const site = process.env.MAP_URL ?? 'http://localhost:4321';
+  await reader.goto(`${site}/?year=117&with=events`);
+  const all = reader.getByText(/^Guerras, campañas y sucesos de todos los años/);
+  await all.click();
+  await reader.getByRole('button', { name }).click();
+  await all.click();
+  await expect(reader).toHaveURL(/year=-49/);
+  await expect(reader.getByRole('heading', { name })).toBeVisible();
+  await expect(reader.getByText('Paso del río, enero de 49 a. C.')).toBeVisible();
+  await expect(reader.getByText('Una crónica')).toBeVisible();
+  const march = reader.getByRole('region', { name: 'Paso a paso' });
+  await march.getByRole('button', { name: '+1 mes' }).click();
+  await expect(march.getByRole('status')).toHaveText('febrero de 49 a. C.');
+  await expectAccessible(reader);
+  // To the end, with the year of the map.
+  await march.getByRole('button', { name: 'Ver avance' }).click();
+  await expect(march.getByRole('status')).toHaveText('diciembre de 48 a. C.', { timeout: 60_000 });
+  await expect(reader).toHaveURL(/year=-48/);
+  await expect(march.getByRole('button', { name: 'Ver avance' })).toBeVisible();
+  // Going to another year of it shows that year whole.
+  await reader.getByRole('button', { name: '−1 año' }).click();
+  await expect(march.getByRole('status')).toHaveText('Todo el año');
   await reader.close();
 
   await see.click();

@@ -48,6 +48,10 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
       warKind
       holds
     }
+    ... on CampaignChange {
+      sideName
+      holds
+    }
     ... on RelationChange {
       typeName
       holds

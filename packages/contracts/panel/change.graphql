@@ -142,6 +142,7 @@ query Change($id: ID!) {
       parentName
       result
       sides {
+        id
         name
         won
         members {
@@ -157,6 +158,55 @@ query Change($id: ID!) {
             month
             day
           }
+        }
+      }
+    }
+    ... on CampaignChange {
+      campaignName
+      campaignEnglishName
+      holds
+      first {
+        year
+        month
+        day
+      }
+      last {
+        year
+        month
+        day
+      }
+      approximate
+      calendar
+      ofWarSlug
+      ofWarName
+      sideId
+      sideName
+      leaders
+      result
+      movements {
+        name
+        line
+        departed {
+          year
+          month
+          day
+        }
+        arrived {
+          year
+          month
+          day
+        }
+        source {
+          title
+          url
+          locator
+        }
+      }
+      events {
+        slug
+        name
+        first {
+          year
         }
       }
     }

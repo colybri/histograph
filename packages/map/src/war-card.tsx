@@ -1,4 +1,5 @@
-import type { HistoricalEvent, War, WarMember } from './data.ts';
+import type { ReactNode } from 'react';
+import type { Campaign, HistoricalEvent, War, WarMember } from './data.ts';
 import { sideColour } from './style.ts';
 import { formatDate, formatDating, t } from './text.ts';
 
@@ -56,29 +57,34 @@ function formatStay({ joined, withdrew }: WarMember): string {
 export function WarCard({
   war,
   wars,
+  campaigns,
   events,
   year,
   states,
   onGo,
   onGoToWar,
+  onGoToCampaign,
   onGoToEvent,
+  children,
 }: {
   war: War;
   wars: readonly War[];
-  /** All of them, in order. */
+  /** The ones of the war and of its parts, in order, like the events. */
+  campaigns: readonly Campaign[];
   events: readonly HistoricalEvent[];
   year: number;
   /** The ones of this year: only what is there leads to its card. */
   states: readonly { slug: string }[];
   onGo: (slug: string, year: number) => void;
   onGoToWar: (war: War) => void;
+  onGoToCampaign: (campaign: Campaign) => void;
   onGoToEvent: (event: HistoricalEvent) => void;
+  /** What plays it. */
+  children: ReactNode;
 }) {
   const { name, kind, sides, result, source, reference } = war;
   const larger = wars.find(({ slug }) => slug === war.parent);
   const parts = wars.filter(({ parent }) => parent === war.slug);
-  const all = partsOf(wars, war.slug);
-  const own = events.filter((event) => event.war !== null && all.has(event.war));
   return (
     <>
       <h2>{name}</h2>
@@ -93,6 +99,7 @@ export function WarCard({
           </button>
         </p>
       )}
+      {children}
       <dl>
         {sides.map((side, i) => (
           <div key={side.name}>
@@ -138,10 +145,29 @@ export function WarCard({
             ))}
           </div>
         )}
-        {own.length > 0 && (
+        {campaigns.length > 0 && (
+          <div>
+            <dt>{t.campaigns}</dt>
+            {campaigns.map((campaign) => (
+              <dd key={campaign.slug}>
+                <button
+                  type="button"
+                  className="atlas-link"
+                  onClick={() => onGoToCampaign(campaign)}
+                >
+                  {campaign.name}
+                </button>{' '}
+                <small>
+                  {campaign.sideName}, {formatDating(campaign)}
+                </small>
+              </dd>
+            ))}
+          </div>
+        )}
+        {events.length > 0 && (
           <div>
             <dt>{t.warEvents}</dt>
-            {own.map((event) => (
+            {events.map((event) => (
               <dd key={event.slug}>
                 <button type="button" className="atlas-link" onClick={() => onGoToEvent(event)}>
                   {event.name}

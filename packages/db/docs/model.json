@@ -29,7 +29,7 @@
     { "id": "estados", "name": "Estados y regiones" },
     { "id": "lugares", "name": "Ciudades, nombres y disputas" },
     { "id": "rutas", "name": "Rutas" },
-    { "id": "guerras", "name": "Guerras y sucesos" },
+    { "id": "guerras", "name": "Guerras, campañas y sucesos" },
     { "id": "fuentes", "name": "Fuentes" },
     { "id": "cambios", "name": "Cambios del panel" },
     { "id": "acceso", "name": "Personas y acceso" }
@@ -235,7 +235,11 @@
     "war_side": {
       "group": "guerras",
       "text": "Un bando de una guerra. Hay al menos dos.",
-      "columns": { "name": "Nombre del bando, en español.", "won": "Si venció." }
+      "columns": {
+        "side_id": "El bando, que es el mismo en todas las versiones de la guerra. Por él lo conocen sus campañas.",
+        "name": "Nombre del bando, en español.",
+        "won": "Si venció."
+      }
     },
     "war_member": {
       "group": "guerras",
@@ -252,6 +256,43 @@
       "group": "guerras",
       "text": "La versión actual de cada guerra.",
       "columns": { "kind": "Qué es.", "parent_id": "Guerra mayor de la que es parte." }
+    },
+    "campaign_version": {
+      "group": "guerras",
+      "text": "El avance de un ejército de un solo bando. La respuesta del rival es otra campaña.",
+      "columns": {
+        "campaign_id": "La campaña, que es la misma en todas sus versiones.",
+        "war_id": "Guerra de la que es parte. Si la guerra sale del mapa, la campaña se queda sin ella.",
+        "side_id": "Bando de esa guerra, por su `side_id`.",
+        "side_name": "De quién era el ejército, en español: el nombre que tenía el bando cuando alguien lo eligió, o el que se escribió si no hay guerra.",
+        "leaders": "Quién la dirigió."
+      }
+    },
+    "campaign_movement": {
+      "group": "guerras",
+      "text": "Un movimiento de una campaña: una flecha en el mapa. Van uno detrás de otro.",
+      "columns": {
+        "name": "Qué hizo el ejército, en español, si se ha dicho.",
+        "departed": "Cuándo salió, en EDTF y en el calendario de la campaña.",
+        "arrived": "Cuándo llegó, igual que la salida.",
+        "source_title": "Título de su fuente. Es la de la campaña si nadie ha dado otra.",
+        "source_url": "Dirección web de su fuente."
+      }
+    },
+    "campaign_event": {
+      "group": "guerras",
+      "text": "Las batallas, los asedios y los demás sucesos de una campaña. Uno puede estar en varias.",
+      "columns": { "event_id": "El suceso. Si sale del mapa, la campaña se queda sin él." }
+    },
+    "campaign": {
+      "group": "guerras",
+      "text": "La versión actual de cada campaña.",
+      "columns": {
+        "war_id": "Guerra de la que es parte. Si la guerra sale del mapa, la campaña se queda sin ella.",
+        "side_id": "Bando de esa guerra, por su `side_id`.",
+        "side_name": "De quién era el ejército, en español: el nombre que tenía el bando cuando alguien lo eligió, o el que se escribió si no hay guerra.",
+        "leaders": "Quién la dirigió."
+      }
     },
     "event_version": {
       "group": "guerras",
@@ -321,7 +362,8 @@
         "place_name_version_id": "El topónimo o el etnónimo que respalda.",
         "route_version_id": "La ruta que respalda.",
         "event_version_id": "El suceso que respalda.",
-        "war_version_id": "La guerra que respalda."
+        "war_version_id": "La guerra que respalda.",
+        "campaign_version_id": "La campaña que respalda."
       }
     },
     "change": {
@@ -470,7 +512,11 @@
     "change_war_side": {
       "group": "cambios",
       "text": "Sus bandos.",
-      "columns": { "name": "Nombre del bando, en español.", "won": "Si venció." }
+      "columns": {
+        "side_id": "El bando, que conserva su identificador cuando alguien cambia la guerra.",
+        "name": "Nombre del bando, en español.",
+        "won": "Si venció."
+      }
     },
     "change_war_member": {
       "group": "cambios",
@@ -481,6 +527,32 @@
         "joined": "Cuándo entró. Vacío si estuvo desde el principio.",
         "withdrew": "Cuándo salió. Vacío si estuvo hasta el final."
       }
+    },
+    "change_campaign": {
+      "group": "cambios",
+      "text": "Todo lo que el mapa tendrá de una campaña.",
+      "columns": {
+        "war_id": "Guerra de la que es parte. Si la guerra sale del mapa, la campaña se queda sin ella.",
+        "side_id": "Bando de esa guerra, por su `side_id`.",
+        "side_name": "De quién era el ejército, en español: el nombre que tenía el bando cuando alguien lo eligió, o el que se escribió si no hay guerra.",
+        "leaders": "Quién la dirigió."
+      }
+    },
+    "change_campaign_movement": {
+      "group": "cambios",
+      "text": "Sus movimientos, en orden.",
+      "columns": {
+        "name": "Qué hizo el ejército, en español, si se ha dicho.",
+        "departed": "Cuándo salió, en EDTF y en el calendario de la campaña.",
+        "arrived": "Cuándo llegó, igual que la salida.",
+        "source_title": "Título de su fuente. Vacío si es la del cambio.",
+        "source_url": "Dirección web de su fuente."
+      }
+    },
+    "change_campaign_event": {
+      "group": "cambios",
+      "text": "Sus batallas y asedios.",
+      "columns": { "event_id": "El suceso." }
     },
     "change_dated_event": {
       "group": "cambios",
@@ -581,7 +653,13 @@
     "change_place_name.used_by_id": "entity.id",
     "change_place_name.refers_to_id": "entity.id",
     "change_route_state.entity_id": "entity.id",
-    "change_dispute_party.entity_id": "entity.id"
+    "change_dispute_party.entity_id": "entity.id",
+    "campaign_version.war_id": "war_version.war_id",
+    "campaign_version.side_id": "war_side.side_id",
+    "campaign_event.event_id": "event_version.event_id",
+    "change_campaign.war_id": "war_version.war_id",
+    "change_campaign.side_id": "war_side.side_id",
+    "change_campaign_event.event_id": "event_version.event_id"
   },
   "diagrams": [
     {
@@ -597,11 +675,12 @@
     },
     {
       "id": "guerras",
-      "title": "Guerras y sucesos",
-      "text": "Una guerra puede contener otras y tiene bandos con miembros. Una batalla puede ser de una guerra, de un asedio, de los dos o de ninguno.",
+      "title": "Guerras, campañas y sucesos",
+      "text": "Una guerra puede contener otras y tiene bandos con miembros. Una campaña es de un solo bando, y se compone de movimientos con su fuente. Una batalla puede ser de una guerra, de un asedio y de varias campañas.",
       "columns": [
-        ["war_member", "war_side"],
-        ["war_version"],
+        ["campaign_movement", "campaign_version"],
+        ["war_side", "war_member"],
+        ["war_version", "campaign_event"],
         ["event_version"],
         ["event_party", "entity"]
       ]
@@ -631,7 +710,7 @@
         ["citation"],
         ["territory_version", "entity_relation", "city_version"],
         ["place_name_version", "route_version"],
-        ["event_version", "war_version", "dispute_version"]
+        ["event_version", "war_version", "campaign_version", "dispute_version"]
       ]
     },
     {
@@ -729,14 +808,21 @@
       "change": ["change_war", "change_war_side", "change_war_member"],
       "version": ["war_version", "war_side", "war_member"],
       "view": ["war"],
-      "map": "Guerras y sucesos"
+      "map": "Guerras, campañas y sucesos"
+    },
+    {
+      "editor": "Campaña",
+      "change": ["change_campaign", "change_campaign_movement", "change_campaign_event"],
+      "version": ["campaign_version", "campaign_movement", "campaign_event"],
+      "view": ["campaign"],
+      "map": "Guerras, campañas y sucesos"
     },
     {
       "editor": "Suceso",
       "change": ["change_dated_event", "change_dated_event_party"],
       "version": ["event_version", "event_party"],
       "view": ["event"],
-      "map": "Guerras y sucesos"
+      "map": "Guerras, campañas y sucesos"
     }
   ],
   "concepts": {
@@ -830,20 +916,21 @@
       },
       "campana": {
         "name": "Campaña",
-        "state": "next",
+        "state": "done",
         "text": "El avance de un ejército. Es de un solo bando, y la respuesta del rival es otra campaña.",
         "rows": [
           ["De la guerra", "0..1", "guerra"],
           ["Del bando", "1", "bando"],
+          ["Movimientos en orden", "1..n", "movimiento"],
           ["Inicio y final", "1"],
-          ["Quién la dirigió", "0..n"],
+          ["Quién la dirigió", "0..1"],
           ["Resultado", "0..1"]
         ]
       },
       "movimiento": {
         "name": "Movimiento",
-        "state": "next",
-        "text": "Una flecha en el mapa, del color de su bando.",
+        "state": "done",
+        "text": "Una flecha en el mapa, del color de su bando, que avanza cuando se reproduce la campaña.",
         "rows": [
           ["De la campaña", "1", "campana"],
           ["Trazado", "1"],
@@ -861,7 +948,7 @@
           ["Participantes y resultado", "0..n"],
           ["De la guerra", "0..1", "guerra"],
           ["En el asedio", "0..1", "asedio"],
-          ["En las campañas (falta)", "0..n", "campana"]
+          ["En las campañas", "0..n", "campana"]
         ]
       },
       "asedio": {
@@ -871,7 +958,8 @@
         "rows": [
           ["Lugar, inicio y final", "1"],
           ["Participantes y resultado", "0..n"],
-          ["De la guerra", "0..1", "guerra"]
+          ["De la guerra", "0..1", "guerra"],
+          ["En las campañas", "0..n", "campana"]
         ]
       },
       "tratado": {

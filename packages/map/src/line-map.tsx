@@ -13,10 +13,12 @@ interface Props extends MapProps {
   /** Each one shows its place in the list, from 1. */
   lines: Line[];
   readOnly: boolean;
+  /** Whether it matters where each one goes, and the map has to show it. */
+  directed?: boolean;
   onDraw: (line: Line) => void;
 }
 
-/** The map of a year, to draw the legs of a route on it. */
+/** The map of a year, to draw the legs of a route or the way of an army on it. */
 export function LineMap(props: Props) {
   const { lines, readOnly } = props;
   const [draw, setDraw] = useState<TerraDraw>();
@@ -41,6 +43,25 @@ export function LineMap(props: Props) {
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': PROPOSAL_COLOUR, 'line-width': 3.5 },
     });
+    if (latest.current.directed) {
+      engine.addLayer({
+        id: `${PROPOSAL}-direction`,
+        type: 'symbol',
+        source: PROPOSAL,
+        filter: ['==', ['geometry-type'], 'LineString'],
+        layout: {
+          'symbol-placement': 'line',
+          'symbol-spacing': 70,
+          'text-field': '>',
+          'text-font': [FONT],
+          'text-size': 24,
+          'text-keep-upright': false,
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: { 'text-color': PROPOSAL_COLOUR, 'text-halo-color': PAPER, 'text-halo-width': 2 },
+      });
+    }
     engine.addLayer({
       id: `${PROPOSAL}-number`,
       type: 'symbol',

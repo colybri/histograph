@@ -1,4 +1,4 @@
-import type { EventParty, HistoricalEvent, War } from './data.ts';
+import type { Campaign, EventParty, HistoricalEvent, War } from './data.ts';
 import { formatDating, t } from './text.ts';
 
 const ROLES = ['attacker', 'defender', 'signatory', 'mediator', 'other'] as const;
@@ -14,11 +14,13 @@ export function EventCard({
   event,
   events,
   war,
+  campaigns,
   year,
   states,
   onGo,
   onGoToCity,
   onGoToWar,
+  onGoToCampaign,
   onGoToEvent,
 }: {
   event: HistoricalEvent;
@@ -26,12 +28,15 @@ export function EventCard({
   events: readonly HistoricalEvent[];
   /** The one that it is part of. */
   war: War | undefined;
+  /** The ones that it is part of. */
+  campaigns: readonly Campaign[];
   year: number;
   /** The ones of this year: only what is there leads to its card. */
   states: readonly { slug: string }[];
   onGo: (slug: string, year: number) => void;
   onGoToCity: (slug: string) => void;
   onGoToWar: (war: War) => void;
+  onGoToCampaign: (campaign: Campaign) => void;
   onGoToEvent: (event: HistoricalEvent) => void;
 }) {
   const { name, kind, forms, first, last, calendar, place, parties, result, source, reference } =
@@ -60,6 +65,22 @@ export function EventCard({
                 {war.name}
               </button>
             </dd>
+          </div>
+        )}
+        {campaigns.length > 0 && (
+          <div>
+            <dt>{t.eventCampaigns}</dt>
+            {campaigns.map((campaign) => (
+              <dd key={campaign.slug}>
+                <button
+                  type="button"
+                  className="atlas-link"
+                  onClick={() => onGoToCampaign(campaign)}
+                >
+                  {campaign.name}
+                </button>
+              </dd>
+            ))}
           </div>
         )}
         {siege && (

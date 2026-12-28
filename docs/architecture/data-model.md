@@ -138,7 +138,18 @@ Una guerra dura un tiempo y puede ser parte de otra mayor, `parent_id`. Como un 
 
 Se publican en un único fichero, que el mapa pide con los sucesos. Al abrir una guerra, el mapa da un color a cada bando y atenúa el resto. Las fronteras no cambian. La API las da en `wars` y `war`.
 
-Las campañas, con los movimientos de cada ejército, llegarán después.
+## Campañas
+
+Una campaña sigue a un ejército de un solo bando. Como una guerra, no es una entidad: `campaign_version` guarda su nombre, sus fechas, quién la dirigió y cómo acabó.
+
+- Dice su guerra en `war_id` y su bando en `side_id`. Cada bando conserva su `side_id` cuando alguien cambia la guerra, así que se puede renombrar u ordenar de otra forma sin que la campaña lo pierda. Sin guerra, `side_name` dice de quién era el ejército.
+- Se compone de movimientos, en `campaign_movement`: una línea en el sentido de la marcha, cuándo salió, cuándo llegó y su fuente, que es la de la campaña si nadie ha dado otra. Van uno detrás de otro, dentro de las fechas de la campaña, y la API rechaza los que no.
+- Sus batallas y asedios están en `campaign_event`. Uno puede estar en varias campañas, como las de los dos bandos.
+- Si su guerra o una de sus batallas sale del mapa, la campaña se queda, sin ella.
+
+Se publican en un fichero que el mapa pide con los sucesos y las guerras. Trae los días en que se dibuja cada movimiento, que calcula `scheduleMovements`, en `packages/domain`. Cuando la fuente solo da el mes o el año, los movimientos se reparten esos días, y el mapa muestra la fecha con la exactitud de las fuentes, no con la del cálculo.
+
+Al reproducir una guerra o una campaña, las flechas avanzan con el color de su bando y los sucesos aparecen en su fecha. La API las da en `campaigns` y `campaign`.
 
 ## Ciudades
 
@@ -181,6 +192,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_place_name`: todo lo que el mapa tendrá de un topónimo o un etnónimo. Con `holds` a falso, lo quita.
 - `change_route`: todo lo que el mapa tendrá de una ruta, con sus tramos en `change_route_leg` y sus estados en `change_route_state`. Con `holds` a falso, la quita.
 - `change_war`: todo lo que el mapa tendrá de una guerra, con sus bandos en `change_war_side` y sus miembros en `change_war_member`. Con `holds` a falso, la quita.
+- `change_campaign`: todo lo que el mapa tendrá de una campaña, con sus movimientos en `change_campaign_movement` y sus sucesos en `change_campaign_event`. Con `holds` a falso, la quita.
 - `change_dated_event`: todo lo que el mapa tendrá de un suceso, con sus participantes en `change_dated_event_party`. Con `holds` a falso, lo quita. No se llama `change_event` porque así se llama el historial.
 - `change_kind`: si una entidad es un estado o una región. Tampoco cita una fuente.
 - `change_merge`: el estado o la región que recibe lo de otro, que sale del mapa.

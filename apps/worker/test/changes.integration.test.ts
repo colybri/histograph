@@ -7,6 +7,7 @@ import { importOnce, needsUpdate, updateMap } from '../src/changes/update-map.ts
 import { type CitiesFile, type City, importCities } from '../src/import/cities.ts';
 import { importCliopatria } from '../src/import/import-cliopatria.ts';
 import { importSpanishNames } from '../src/import/names.ts';
+import { buildCampaigns } from '../src/tiles/campaigns.ts';
 import { buildCities } from '../src/tiles/cities.ts';
 import { buildDisputes } from '../src/tiles/disputes.ts';
 import { buildEvents } from '../src/tiles/events.ts';
@@ -915,6 +916,9 @@ it('adds a battle, changes it, takes it away, and gives back each version', asyn
   expect(await everything()).toEqual(before);
 });
 
+const IMPERIAL = '00000000-0000-4000-8000-0000000000a1';
+const REBEL = '00000000-0000-4000-8000-0000000000a2';
+
 /** A change of a war from 100 to 110, where one changes sides. Without `war`, a new one. */
 async function publishWar(
   name: string,
@@ -922,7 +926,16 @@ async function publishWar(
     war,
     parent = null,
     holds = true,
-  }: { war?: string; parent?: string | null; holds?: boolean } = {},
+    first = 0,
+    rebels = 'Rebeldes',
+  }: {
+    war?: string;
+    parent?: string | null;
+    holds?: boolean;
+    /** The place of the first side, which someone can change. */
+    first?: 0 | 1;
+    rebels?: string;
+  } = {},
 ): Promise<string> {
   const { id } = await database
     .insertInto('change')
@@ -944,8 +957,8 @@ async function publishWar(
   await database
     .insertInto('change_war_side')
     .values([
-      { change_id: id, position: 0, name: 'Imperiales', won: true },
-      { change_id: id, position: 1, name: 'Rebeldes', won: false },
+      { change_id: id, position: first, side_id: IMPERIAL, name: 'Imperiales', won: true },
+      { change_id: id, position: 1 - first, side_id: REBEL, name: rebels, won: false },
     ])
     .execute();
   const turncoat = { change_id: id, name: 'Los de la isla', entity_id: null };
@@ -953,11 +966,11 @@ async function publishWar(
     .insertInto('change_war_member')
     .values([
       {
-        ...{ change_id: id, side: 0, position: 0, name: 'Imperio' },
+        ...{ change_id: id, side: first, position: 0, name: 'Imperio' },
         ...{ entity_id: await idOf('empire'), joined: null, withdrew: null },
       },
-      { ...turncoat, side: 0, position: 1, joined: '0105-09-08', withdrew: null },
-      { ...turncoat, side: 1, position: 0, joined: null, withdrew: '0105-09' },
+      { ...turncoat, side: first, position: 1, joined: '0105-09-08', withdrew: null },
+      { ...turncoat, side: 1 - first, position: 0, joined: null, withdrew: '0105-09' },
     ])
     .execute();
   return id;
@@ -1038,6 +1051,111 @@ it('puts battles in a siege, with its war, and they stay without it', async () =
   await undo(goes);
   expect(await seen()).toEqual(all);
   for (const id of [battle, siege, war]) await undo(id);
+  expect(await everything()).toEqual(before);
+});
+
+/** A change of a campaign of the rebels in 105, with two movements. Without `campaign`, a new one. */
+async function publishCampaign(
+  name: string,
+  {
+    campaign,
+    war,
+    events = [],
+    holds = true,
+  }: { campaign?: string; war?: string; events?: string[]; holds?: boolean } = {},
+): Promise<string> {
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      ...{ author_id: author, entity_id: campaign ?? null, new_wikidata_id: null },
+      ...{ new_name_es: campaign ? null : name, new_name_en: null },
+      ...{ source_title: 'Annals', source_url: 'https://example.com/annals', locator: 'II' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await database
+    .insertInto('change_campaign')
+    .values({
+      ...{ change_id: id, name_es: name, name_en: null, holds, leaders: 'Espartaco' },
+      ...{ valid: toPostgresRange(105, 105), dated: '0105', calendar: 'julian', result: null },
+      ...{ war_id: war ?? null, side_id: war ? REBEL : null, side_name: 'Los rebeldes' },
+    })
+    .execute();
+  const line = (from: number, to: number) =>
+    sql<string>`ST_SetSRID(ST_MakeLine(ST_Point(${from}, 5), ST_Point(${to}, 5)), 4326)`;
+  await database
+    .insertInto('change_campaign_movement')
+    .values([
+      {
+        ...{ change_id: id, position: 0, name: 'Salida', geom: line(1, 5) },
+        ...{ departed: '0105-03-01', arrived: '0105-04' },
+        ...{ source_title: null, source_url: null, locator: null },
+      },
+      {
+        ...{ change_id: id, position: 1, name: null, geom: line(5, 9) },
+        ...{ departed: '0105', arrived: '0105' },
+        ...{ source_title: 'Letters', source_url: null, locator: '7' },
+      },
+    ])
+    .execute();
+  if (events.length) {
+    await database
+      .insertInto('change_campaign_event')
+      .values(events.map((event_id) => ({ change_id: id, event_id })))
+      .execute();
+  }
+  return id;
+}
+
+it('adds campaigns with their movements, which keep their side when the war changes', async () => {
+  const before = await everything();
+  const war = await publishWar('Guerra de los rebeldes');
+  const battle = await publishEvent('Batalla del Valle', { war });
+  const campaign = await publishCampaign('Marcha al este', { war, events: [battle] });
+  await updateMap(database, storage);
+  const [found] = await buildCampaigns(database);
+  expect(found).toMatchObject({
+    ...{ slug: 'marcha-al-este', from: 105, to: 105, war: 'guerra-de-los-rebeldes', side: 2 },
+    ...{ sideName: 'Rebeldes', leaders: 'Espartaco', events: ['batalla-del-valle'] },
+    ...{ source: 'Annals', reference: 'https://example.com/annals' },
+    movements: [
+      {
+        ...{ name: 'Salida', source: 'Annals', reference: 'https://example.com/annals' },
+        ...{ locator: 'II', departed: { year: 105, month: 3, day: 1 } },
+        line: [
+          [1, 5],
+          [5, 5],
+        ],
+      },
+      { name: null, source: 'Letters', reference: null, locator: '7' },
+    ],
+  });
+  // The second one only has the year, and starts when the first one ends.
+  const [one, two] = found?.movements ?? [];
+  expect(two?.start).toBeGreaterThanOrEqual(one?.end ?? Number.POSITIVE_INFINITY);
+
+  const edited = await publishWar('Guerra de los rebeldes', { war, first: 1, rebels: 'Esclavos' });
+  await updateMap(database, storage);
+  expect(await buildCampaigns(database)).toMatchObject([{ side: 1, sideName: 'Esclavos' }]);
+  await undo(edited);
+
+  // Without the war or the battle, the campaign stays.
+  const goes = await publishWar('Guerra de los rebeldes', { war, holds: false });
+  await updateMap(database, storage);
+  expect(await buildCampaigns(database)).toMatchObject([
+    { war: null, side: null, sideName: 'Los rebeldes', events: ['batalla-del-valle'] },
+  ]);
+  await undo(goes);
+  expect(await buildCampaigns(database)).toEqual([found]);
+
+  const removed = await publishCampaign('Marcha al este', { campaign, holds: false });
+  await updateMap(database, storage);
+  expect(await buildCampaigns(database)).toEqual([]);
+  await undo(removed);
+  expect(await buildCampaigns(database)).toEqual([found]);
+  for (const id of [campaign, battle, war]) await undo(id);
+  expect(await buildCampaigns(database)).toEqual([]);
   expect(await everything()).toEqual(before);
 });
 

@@ -1,4 +1,4 @@
-import type { Dating, HistoricalDate } from '@histograph/domain';
+import type { Dating, HistoricalDate, Span } from '@histograph/domain';
 
 /** Mirrors what the worker publishes in apps/worker/src/tiles. Years are astronomical. */
 export interface Epoch {
@@ -18,6 +18,7 @@ export interface Manifest {
   routes?: string;
   events?: string;
   wars?: string;
+  campaigns?: string;
   epochs: Epoch[];
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
@@ -207,6 +208,38 @@ export interface WarMember {
   to: number;
 }
 
+/** The way of an army of one side of a war, one movement after the other. */
+export interface Campaign extends Dating {
+  slug: string;
+  name: string;
+  /** The years of its dates. */
+  from: number;
+  to: number;
+  /** The address of its war, and which of its sides it is of, counting from 1. */
+  war: string | null;
+  side: number | null;
+  /** Whose army it was. */
+  sideName: string;
+  leaders: string | null;
+  result: string | null;
+  /** The addresses of its battles and its other events. */
+  events: string[];
+  movements: CampaignMovement[];
+  source: string;
+  reference: string | null;
+}
+/** With the days in which it is drawn, counted as `daysOf` does. */
+export interface CampaignMovement extends Span {
+  name: string | null;
+  /** In the direction of the army. */
+  line: [longitude: number, latitude: number][];
+  departed: HistoricalDate;
+  arrived: HistoricalDate;
+  source: string;
+  reference: string | null;
+  locator: string;
+}
+
 export interface Disputes {
   type: 'FeatureCollection';
   features: {
@@ -301,6 +334,12 @@ export const fetchEvents = async (
 /** In the order in which they started. */
 export const fetchWars = async (tilesUrl: string, { wars }: Manifest): Promise<War[]> =>
   wars ? fetchJson(`${tilesUrl}/${wars}`) : [];
+
+/** In the order in which they started. */
+export const fetchCampaigns = async (
+  tilesUrl: string,
+  { campaigns }: Manifest,
+): Promise<Campaign[]> => (campaigns ? fetchJson(`${tilesUrl}/${campaigns}`) : []);
 
 export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
   readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));

@@ -37,6 +37,7 @@ interface Published {
     | 'route'
     | 'event'
     | 'war'
+    | 'campaign'
     | 'stages'
     | 'kind'
     | 'merge';
@@ -124,8 +125,9 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
         WHEN w.change_id IS NOT NULL THEN 'route'
         WHEN v.change_id IS NOT NULL THEN 'event'
         WHEN z.change_id IS NOT NULL THEN 'war'
+        WHEN a.change_id IS NOT NULL THEN 'campaign'
         WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
-      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, p.valid, w.valid, v.valid, z.valid, g.valid) * daterange(NULL, (
+      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid) * daterange(NULL, (
         SELECT max(upper(valid)) FROM territory_version WHERE change_id IS NULL
       )))::text, '') AS valid
     FROM change c
@@ -141,6 +143,7 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
     LEFT JOIN change_route w ON w.change_id = c.id
     LEFT JOIN change_dated_event v ON v.change_id = c.id
     LEFT JOIN change_war z ON z.change_id = c.id
+    LEFT JOIN change_campaign a ON a.change_id = c.id
     LEFT JOIN change_stages g ON g.change_id = c.id
     WHERE ${which}
   `.execute(tx);
@@ -151,7 +154,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
   if (change.valid === 'empty') throw new CannotApply('no_years');
   const { kind, id } = change;
   // These are not an entity: their versions are all that there is of them.
-  const isEntity = !['dispute', 'placeName', 'route', 'event', 'war'].includes(kind);
+  const isEntity = !['dispute', 'placeName', 'route', 'event', 'war', 'campaign'].includes(kind);
   const entity = change.entityId ?? (isEntity ? await addEntity(tx, change) : id);
   if (isEntity) await requireEntity(tx, entity);
   await tx
@@ -175,7 +178,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
     ...{ name: applyName, colour: applyColour, dispute: applyDispute },
     ...{ stages: applyStages, kind: applyKind, merge: applyMerge },
     ...{ placeName: applyPlaceName, route: applyRoute, event: applyEvent },
-    war: applyWar,
+    ...{ war: applyWar, campaign: applyCampaign },
   };
   // While it is still on the map, to know its years.
   if (kind === 'merge') await redraw(tx, change, entity);
@@ -192,6 +195,7 @@ const TABLES = [
     'route_version',
     'event_version',
     'war_version',
+    'campaign_version',
     'stage_version',
   ] as const),
   ...([
@@ -238,6 +242,8 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackWhole(tx, 'event_version', entity);
   } else if (kind === 'war') {
     await stackWhole(tx, 'war_version', entity);
+  } else if (kind === 'campaign') {
+    await stackWhole(tx, 'campaign_version', entity);
   } else {
     await settleRelation(tx, change, entity);
   }
@@ -650,8 +656,8 @@ async function applyWar(
     FROM change_war WHERE change_id = ${id}
   `.execute(tx);
   await sql`
-    INSERT INTO war_side (version_id, position, name, won)
-    SELECT change_id, position, name, won FROM change_war_side WHERE change_id = ${id}
+    INSERT INTO war_side (version_id, position, side_id, name, won)
+    SELECT change_id, position, side_id, name, won FROM change_war_side WHERE change_id = ${id}
   `.execute(tx);
   await sql`
     INSERT INTO war_member (version_id, side, position, name, entity_id, joined, withdrew)
@@ -661,6 +667,52 @@ async function applyWar(
   await cite(tx, id, sql`war_version_id`, id, locator);
   await stackWhole(tx, 'war_version', war);
   if (war === id) await wakeUp(tx, id);
+}
+
+/** The same with a campaign, its movements and its battles. */
+async function applyCampaign(
+  tx: Transaction<Schema>,
+  { id, nameEs, nameEn, sourceTitle, sourceUrl, locator }: Published,
+  campaign: string,
+  layer: string,
+): Promise<void> {
+  const before = await tx
+    .selectFrom('campaign_version')
+    .select('slug')
+    .where('campaign_id', '=', campaign)
+    .where('current', '=', true)
+    .executeTakeFirst();
+  if (!before && campaign !== id) throw new CannotApply('no_entity');
+  const base = toSlug(nameEn ?? nameEs ?? '') || id.slice(0, 8);
+  const taken = await tx
+    .selectFrom('campaign_version')
+    .select('id')
+    .where('slug', '=', base)
+    .execute();
+  const slug = before?.slug ?? (taken.length ? `${base}-${id.slice(0, 8)}` : base);
+  await sql`
+    INSERT INTO campaign_version (id, campaign_id, slug, name_es, name_en, valid, dated, calendar,
+      war_id, side_id, side_name, leaders, result, holds, change_id, layer, current)
+    SELECT change_id, ${campaign}, ${slug}, name_es, name_en, valid, dated, calendar,
+      war_id, side_id, side_name, leaders, result, holds, change_id, ${layer}, false
+    FROM change_campaign WHERE change_id = ${id}
+  `.execute(tx);
+  // Each movement says where it comes from, also when it is the same place as the campaign.
+  await sql`
+    INSERT INTO campaign_movement (version_id, position, name, geom, departed, arrived,
+      source_title, source_url, locator)
+    SELECT change_id, position, name, geom, departed, arrived, coalesce(source_title, ${sourceTitle}),
+      CASE WHEN source_title IS NULL THEN nullif(${sourceUrl}::text, '') ELSE source_url END,
+      coalesce(locator, ${locator})
+    FROM change_campaign_movement WHERE change_id = ${id}
+  `.execute(tx);
+  await sql`
+    INSERT INTO campaign_event (version_id, event_id)
+    SELECT change_id, event_id FROM change_campaign_event WHERE change_id = ${id}
+  `.execute(tx);
+  await cite(tx, id, sql`campaign_version_id`, id, locator);
+  await stackWhole(tx, 'campaign_version', campaign);
+  if (campaign === id) await wakeUp(tx, id);
 }
 
 /** All the stages of a state. The ones that stay as they were keep their source. */

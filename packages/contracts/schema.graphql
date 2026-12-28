@@ -85,6 +85,205 @@ enum Calendar {
   JULIAN
 }
 
+"""The way of an army of one side of a war, movement by movement."""
+type Campaign {
+  """It was around that date."""
+  approximate: Boolean!
+
+  """The one of the source."""
+  calendar: Calendar!
+  englishName: String
+  events: [CampaignEvent!]!
+  first: EventDate!
+
+  """The same as the first one if it was over at once."""
+  last: EventDate!
+  leaders: String
+  movements: [CampaignMovement!]!
+
+  """In Spanish."""
+  name: String!
+
+  """In Spanish."""
+  ofWarName: String
+
+  """The slug of the war that it was part of."""
+  ofWarSlug: String
+
+  """In Spanish."""
+  result: String
+
+  """One of the sides of its war. Nothing without a war."""
+  sideId: ID
+
+  """Whose army it was, in Spanish: the name of its side, if it has a war."""
+  sideName: String!
+  slug: String!
+}
+
+"""
+An army made that way on those dates. It replaces all that the map has of it.
+"""
+type CampaignChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+
+  """It was around that date."""
+  approximate: Boolean!
+  author: String!
+
+  """The file or the transfer that it came in."""
+  batchId: ID
+  batchRow: Int
+
+  """The one of the source."""
+  calendar: Calendar!
+  campaignEnglishName: String
+
+  """In Spanish."""
+  campaignName: String!
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  events: [CampaignEvent!]!
+  first: EventDate!
+  from: Int!
+  history: [ChangeEvent!]!
+
+  """False to take the campaign from the map."""
+  holds: Boolean!
+  id: ID!
+
+  """The same as the first one if it was over at once."""
+  last: EventDate!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+  leaders: String
+
+  """The place inside the source."""
+  locator: String!
+  movements: [CampaignMovement!]!
+  name: String!
+  note: String!
+
+  """In Spanish."""
+  ofWarName: String
+
+  """The slug of the war that it was part of."""
+  ofWarSlug: String
+  problem: ChangeProblem
+
+  """In Spanish."""
+  result: String
+
+  """One of the sides of its war. Nothing without a war."""
+  sideId: ID
+
+  """Whose army it was, in Spanish: the name of its side, if it has a war."""
+  sideName: String!
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+"""All that the map will have of the campaign."""
+input CampaignChangeInput {
+  """It was around that date."""
+  approximate: Boolean!
+
+  """Whose army it was, in Spanish. Required without a war."""
+  army: String
+
+  """The one of the source."""
+  calendar: Calendar!
+  englishName: String
+
+  """The slugs of its battles and sieges."""
+  events: [String!]!
+  first: EventDateInput!
+
+  """False to take it from the map."""
+  holds: Boolean!
+
+  """Nothing if it is the same date."""
+  last: EventDateInput
+  leaders: String
+
+  """In order: each one leaves after the one before has arrived."""
+  movements: [CampaignMovementInput!]!
+
+  """In Spanish."""
+  name: String!
+  note: String
+
+  """In Spanish."""
+  result: String
+
+  """The id of one of the sides of its war. Required with a war."""
+  side: ID
+
+  """Nothing for a new one."""
+  slug: String
+  source: SourceInput!
+
+  """The slug of the war that it was part of."""
+  war: String
+}
+
+"""A battle, a siege or another event that was part of a campaign."""
+type CampaignEvent {
+  first: EventDate!
+
+  """In Spanish."""
+  name: String!
+  slug: String!
+}
+
+"""From one place to the next one."""
+type CampaignMovement {
+  arrived: EventDate!
+  departed: EventDate!
+
+  """In the direction of the army."""
+  line: LineString!
+
+  """In Spanish."""
+  name: String
+
+  """Nothing if it is the one of the campaign."""
+  source: MovementSource
+}
+
+input CampaignMovementInput {
+  """Nothing if it was the same date."""
+  arrived: EventDateInput
+  departed: EventDateInput!
+
+  """In the direction of the army."""
+  line: LineString!
+
+  """In Spanish."""
+  name: String
+
+  """Nothing if it is the one of the campaign."""
+  source: SourceInput
+}
+
 """
 What a member proposes. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
@@ -956,6 +1155,12 @@ enum MismatchProblem {
   OF_ANOTHER
 }
 
+type MovementSource {
+  locator: String!
+  title: String!
+  url: String
+}
+
 """
 Borders in GeoJSON: an object with "type" and "coordinates", in degrees.
 """
@@ -1049,6 +1254,9 @@ type Mutation {
 
   """It stops working at once. What it sent stays."""
   revokeApiKey(id: ID!): ApiKey!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveCampaignChange(change: CampaignChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveCityChange(change: CityChangeInput!, id: ID): Change!
@@ -1364,6 +1572,10 @@ type Query {
 
   """Only for members. The last ones go first."""
   batches(first: Int = 20): [ChangeBatch!]!
+  campaign(slug: String!): Campaign
+
+  """Of all the years, by name."""
+  campaigns: [Campaign!]!
   change(id: ID!): StateChange @deprecated(reason: "Use `proposedChange`, which also finds cities and relations.")
   changes(first: Int = 50): [StateChange!]! @deprecated(reason: "Use `proposedChanges`, which also has cities and relations.")
   dispute(slug: String!): Dispute
@@ -2136,6 +2348,8 @@ input WarMemberInput {
 }
 
 type WarSide {
+  """The same one after someone edits the war."""
+  id: ID!
   members: [WarMember!]!
 
   """In Spanish."""
@@ -2144,6 +2358,9 @@ type WarSide {
 }
 
 input WarSideInput {
+  """Nothing for a new one. Its campaigns know it by this."""
+  id: ID
+
   """At least one."""
   members: [WarMemberInput!]!
 

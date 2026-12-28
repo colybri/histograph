@@ -21,7 +21,9 @@ import {
 } from './address.ts';
 import { ask } from './api.ts';
 import './atlas.css';
+import { CampaignCard } from './campaign-card.tsx';
 import {
+  type Campaign,
   type City,
   type Dispute,
   fetchManifest,
@@ -39,13 +41,15 @@ import { DisputeCard } from './dispute-card.tsx';
 import { EventCard } from './event-card.tsx';
 import { Evolution, type Period } from './evolution.ts';
 import type { HistoryMap } from './history-map.ts';
+import { campaignsOf, eventsOf, type March, marchOf, sideOf } from './march.ts';
+import { MarchBar } from './march-bar.tsx';
 import { PlaceNameCard } from './place-name-card.tsx';
 import { RouteCard } from './route-card.tsx';
 import { StateSearch } from './state-search.tsx';
 import { formatArea, formatDating, formatPeriod, t } from './text.ts';
 import { Timeline } from './timeline.ts';
 import { TimelineBar } from './timeline-bar.tsx';
-import { partsOf, sidesIn, WarCard } from './war-card.tsx';
+import { sidesIn, WarCard } from './war-card.tsx';
 
 interface Loaded {
   manifest: Manifest;
@@ -98,6 +102,8 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const [eventSlug, setEventSlug] = useState<string>();
   const [wars, setWars] = useState<War[]>([]);
   const [warSlug, setWarSlug] = useState<string>();
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [campaignSlug, setCampaignSlug] = useState<string>();
   /** Only one card is open. */
   const closeCards = useCallback(() => {
     setSelected(undefined);
@@ -107,6 +113,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     setRouteSlug(undefined);
     setEventSlug(undefined);
     setWarSlug(undefined);
+    setCampaignSlug(undefined);
   }, []);
   const selectState = useCallback(
     (territory: Territory | null | undefined) => {
@@ -148,6 +155,14 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     ({ slug }: HistoricalEvent) => {
       closeCards();
       setEventSlug(slug);
+    },
+    [closeCards],
+  );
+
+  const selectCampaign = useCallback(
+    ({ slug }: Campaign) => {
+      closeCards();
+      setCampaignSlug(slug);
     },
     [closeCards],
   );
@@ -204,9 +219,11 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         onSelectEvent: selectEvent,
         onDisputes: setDisputes,
         onRoutes: setRoutes,
-        onEvents: (all, allWars) => {
+        onSelectCampaign: selectCampaign,
+        onEvents: (all, allWars, allCampaigns) => {
           setEvents(all);
           setWars(allWars);
+          setCampaigns(allCampaigns);
         },
         onPlaceNames: (kind, all) => setPlaceNames((current) => ({ ...current, [kind]: all })),
         onRelief: setRelief,
@@ -235,6 +252,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     selectPlaceName,
     selectRoute,
     selectEvent,
+    selectCampaign,
   ]);
 
   useEffect(() => {
@@ -329,12 +347,25 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     return () => controller.abort();
   }, [ready, evolving, apiUrl]);
 
-  // The sides of the war that is open, or of the one of the battle that is.
+  // The sides of the war that is open, or of the one of the battle or the campaign that is.
   const showsWars = !hidden.includes('events');
   const seenWar = useMemo(() => {
-    const seen = warSlug ?? events.find(({ slug }) => slug === eventSlug)?.war;
+    const seen =
+      warSlug ??
+      events.find(({ slug }) => slug === eventSlug)?.war ??
+      campaigns.find(({ slug }) => slug === campaignSlug)?.war;
     return showsWars ? wars.find(({ slug }) => slug === seen) : undefined;
-  }, [wars, events, warSlug, eventSlug, showsWars]);
+  }, [wars, events, campaigns, warSlug, eventSlug, campaignSlug, showsWars]);
+  // The way of the campaign that is open, the ones of that war or, without any, all of them.
+  useEffect(() => {
+    if (!ready) return;
+    const seen = campaignSlug
+      ? campaigns.filter(({ slug }) => slug === campaignSlug)
+      : seenWar
+        ? campaignsOf(campaigns, wars, seenWar)
+        : campaigns;
+    map.current?.showWays(new Map(seen.map((one) => [one.slug, sideOf(one, wars, seenWar)])));
+  }, [ready, campaigns, wars, campaignSlug, seenWar]);
   useEffect(() => {
     if (!ready) return;
     const sides = seenWar && inYear([seenWar], year).length ? sidesIn(seenWar, year) : null;
@@ -396,6 +427,14 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     setYear(next);
   }, []);
 
+  const showDay = ({ events }: March, day: number | null, next: number) => {
+    map.current?.goToDay(day === null ? null : { day, events });
+    if (day === null) return;
+    target.current = null;
+    setPlaying(false);
+    setYear(loaded?.timeline.clamp(next) ?? next);
+  };
+
   const go = (slug: string, next: number, otherwise?: number) => {
     setPlaying(false);
     target.current = otherwise === undefined ? { slug } : { slug, otherwise };
@@ -448,18 +487,30 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   };
   const currentWars = hidden.includes('events') ? [] : inYear(wars, year);
   const openWar = currentWars.find(({ slug }) => slug === warSlug);
+  const warCampaigns = openWar ? campaignsOf(campaigns, wars, openWar) : [];
+  const warEvents = openWar ? eventsOf(events, wars, openWar, warCampaigns) : [];
+  /** What the panels cover of the map. On a narrow screen there is nowhere to move it to. */
+  const coveredWidth = () => {
+    const covered = panels.current?.offsetWidth ?? 0;
+    return covered < (container.current?.clientWidth ?? 0) / 2 ? covered : 0;
+  };
+  const wayOf = ({ movements }: Campaign) => movements.flatMap(({ line }) => line);
+  const currentCampaigns = hidden.includes('events') ? [] : inYear(campaigns, year);
+  const openCampaign = currentCampaigns.find(({ slug }) => slug === campaignSlug);
+  const goToCampaign = (campaign: Campaign) => {
+    if (!currentCampaigns.includes(campaign))
+      changeYear(loaded?.timeline.clamp(campaign.from) ?? campaign.from);
+    selectCampaign(campaign);
+    map.current?.focusPoints(wayOf(campaign), coveredWidth());
+  };
   const goToWar = (war: War) => {
     if (!currentWars.includes(war)) changeYear(loaded?.timeline.clamp(war.from) ?? war.from);
     closeCards();
     setWarSlug(war.slug);
-    const parts = partsOf(wars, war.slug);
-    const covered = panels.current?.offsetWidth ?? 0;
-    const isWide = covered < (container.current?.clientWidth ?? 0) / 2;
+    const own = campaignsOf(campaigns, wars, war);
     map.current?.focusPoints(
-      events
-        .filter((event) => event.war !== null && parts.has(event.war))
-        .map(({ point }) => point),
-      isWide ? covered : 0,
+      [...eventsOf(events, wars, war, own).map(({ point }) => point), ...own.flatMap(wayOf)],
+      coveredWidth(),
     );
   };
 
@@ -506,6 +557,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
                 openRoute?.name ??
                 openEvent?.name ??
                 openWar?.name ??
+                openCampaign?.name ??
                 selected?.name ??
                 (selected === null && t.nothingHere)}
             </p>
@@ -563,6 +615,8 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               <EventCard
                 event={openEvent}
                 war={wars.find(({ slug }) => slug === openEvent.war)}
+                campaigns={campaigns.filter((one) => one.events.includes(openEvent.slug))}
+                onGoToCampaign={goToCampaign}
                 events={events}
                 onGoToWar={goToWar}
                 onGoToEvent={goToEvent}
@@ -579,13 +633,48 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               <WarCard
                 war={openWar}
                 wars={wars}
-                events={events}
+                campaigns={warCampaigns}
+                onGoToCampaign={goToCampaign}
+                events={warEvents}
                 year={year}
                 states={territories}
                 onGo={go}
                 onGoToWar={goToWar}
                 onGoToEvent={goToEvent}
-              />
+              >
+                {warCampaigns.length + warEvents.length > 0 && (
+                  <MarchBar
+                    key={openWar.slug}
+                    march={marchOf(openWar, warCampaigns, warEvents)}
+                    year={year}
+                    onDay={showDay}
+                  />
+                )}
+              </WarCard>
+            </section>
+          )}
+          {openCampaign && (
+            <section className="atlas-panel atlas-selection">
+              <CloseButton onClose={() => setCampaignSlug(undefined)} />
+              <CampaignCard
+                campaign={openCampaign}
+                war={wars.find(({ slug }) => slug === openCampaign.war)}
+                side={sideOf(openCampaign, wars, seenWar)}
+                events={events}
+                onGoToWar={goToWar}
+                onGoToEvent={goToEvent}
+              >
+                <MarchBar
+                  key={openCampaign.slug}
+                  march={marchOf(
+                    openCampaign,
+                    [openCampaign],
+                    events.filter(({ slug }) => openCampaign.events.includes(slug)),
+                  )}
+                  year={year}
+                  onDay={showDay}
+                />
+              </CampaignCard>
             </section>
           )}
           {selected !== undefined && (
@@ -613,6 +702,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               routes={currentRoutes}
               events={currentEvents}
               wars={currentWars}
+              campaigns={currentCampaigns}
               onChoose={(territory) => {
                 selectState(territory);
                 map.current?.focus(territory);
@@ -631,15 +721,18 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               }}
               onChooseEvent={goToEvent}
               onChooseWar={goToWar}
+              onChooseCampaign={goToCampaign}
             />
           )}
-          {!hidden.includes('events') && events.length + wars.length > 0 && (
+          {!hidden.includes('events') && events.length + wars.length + campaigns.length > 0 && (
             <EventList
               events={events}
               wars={wars}
-              open={(openEvent ?? openWar)?.slug}
+              campaigns={campaigns}
+              open={(openEvent ?? openWar ?? openCampaign)?.slug}
               onChoose={goToEvent}
               onChooseWar={goToWar}
+              onChooseCampaign={goToCampaign}
             />
           )}
           {ready && <LayerList hidden={hidden} onToggle={toggle} />}
@@ -741,12 +834,14 @@ function StateList({
   routes,
   events,
   wars,
+  campaigns,
   onChoose,
   onChooseDispute,
   onChoosePlaceName,
   onChooseRoute,
   onChooseEvent,
   onChooseWar,
+  onChooseCampaign,
 }: {
   territories: Territory[];
   disputes: Dispute[];
@@ -754,12 +849,14 @@ function StateList({
   routes: Route[];
   events: HistoricalEvent[];
   wars: War[];
+  campaigns: Campaign[];
   onChoose: (territory: Territory) => void;
   onChooseDispute: (dispute: Dispute) => void;
   onChoosePlaceName: (kind: PlaceNameKind, placeName: PlaceName) => void;
   onChooseRoute: (route: Route) => void;
   onChooseEvent: (event: HistoricalEvent) => void;
   onChooseWar: (war: War) => void;
+  onChooseCampaign: (campaign: Campaign) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -787,6 +884,7 @@ function StateList({
         <>
           <NamedList title={t.disputes} all={disputes} onChoose={onChooseDispute} />
           <NamedList title={t.wars} all={wars} onChoose={onChooseWar} />
+          <NamedList title={t.campaigns} all={campaigns} onChoose={onChooseCampaign} />
           <NamedList title={t.events} all={events} onChoose={onChooseEvent} />
           <NamedList title={t.layer.routes} all={routes} onChoose={onChooseRoute} />
           {placeNames.map(({ kind, placeNames: all }) => (
@@ -807,23 +905,28 @@ function StateList({
 function EventList({
   events,
   wars,
+  campaigns,
   open,
   onChoose,
   onChooseWar,
+  onChooseCampaign,
 }: {
   events: HistoricalEvent[];
   wars: War[];
+  campaigns: Campaign[];
   /** The slug of the one with its card open. */
   open: string | undefined;
   onChoose: (event: HistoricalEvent) => void;
   onChooseWar: (war: War) => void;
+  onChooseCampaign: (campaign: Campaign) => void;
 }) {
   return (
     <details className="atlas-panel">
       <summary>
-        {t.allEvents} ({events.length + wars.length})
+        {t.allEvents} ({events.length + wars.length + campaigns.length})
       </summary>
       <DatedList title={t.wars} all={wars} open={open} onChoose={onChooseWar} />
+      <DatedList title={t.campaigns} all={campaigns} open={open} onChoose={onChooseCampaign} />
       <DatedList title={t.events} all={events} open={open} onChoose={onChoose} />
     </details>
   );

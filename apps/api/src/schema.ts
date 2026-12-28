@@ -4,9 +4,19 @@ import type { RowError } from './batch-file.ts';
 import { type Batch, batchStepsOf, findBatch, listBatches, stepBatch } from './batches.ts';
 import { bordersOf } from './borders.ts';
 import { createBuilder } from './builder.ts';
+import {
+  type Campaign,
+  type CampaignEvent,
+  type CampaignMovement,
+  eventsOfCampaign,
+  findCampaign,
+  listCampaigns,
+  movementsOf,
+} from './campaigns.ts';
 import { type ChangeEvent, countLater, historyOf, stepChange, stepsOf } from './change-steps.ts';
 import {
   bordersOfChange,
+  type CampaignChange,
   type Change,
   type CityChange,
   type ColourChange,
@@ -25,6 +35,7 @@ import {
   type RouteChange,
   type StagesChange,
   type StateChange,
+  saveCampaignChange,
   saveCityChange,
   saveColourChange,
   saveDisputeChange,
@@ -501,6 +512,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
       ...{ placeName: 'PlaceNameChange', route: 'RouteChange', event: 'EventChange' },
       war: 'WarChange',
+      campaign: 'CampaignChange',
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -959,6 +971,7 @@ const WarMemberType = builder.objectRef<WarMember>('WarMember').implement({
 });
 const WarSideType = builder.objectRef<WarSide>('WarSide').implement({
   fields: (t) => ({
+    id: t.exposeID('id', { description: 'The same one after someone edits the war.' }),
     name: t.exposeString('name', { description: 'In Spanish.' }),
     won: t.exposeBoolean('won'),
     members: t.field({ type: [WarMemberType], resolve: ({ members }) => members }),
@@ -1013,6 +1026,113 @@ builder.objectRef<WarChange>('WarChange').implement({
       type: [WarSideType],
       complexity: 100,
       resolve: ({ id }, _args, { database }) => sidesOf(database, 'change_war', id),
+    }),
+  }),
+});
+
+const OF_CAMPAIGN_SIDE = 'One of the sides of its war. Nothing without a war.';
+const ARMY = 'Whose army it was, in Spanish: the name of its side, if it has a war.';
+const MovementSourceType = builder
+  .objectRef<NonNullable<CampaignMovement['source']>>('MovementSource')
+  .implement({
+    fields: (t) => ({
+      title: t.exposeString('title'),
+      url: t.exposeString('url', { nullable: true }),
+      locator: t.exposeString('locator'),
+    }),
+  });
+const MOVEMENT_SOURCE = 'Nothing if it is the one of the campaign.';
+const CampaignMovementType = builder.objectRef<CampaignMovement>('CampaignMovement').implement({
+  description: 'From one place to the next one.',
+  fields: (t) => ({
+    name: t.exposeString('name', { nullable: true, description: 'In Spanish.' }),
+    line: t.field({
+      type: LineStringType,
+      description: 'In the direction of the army.',
+      resolve: ({ line }) => line,
+    }),
+    departed: t.field({ type: EventDateType, resolve: ({ departed }) => departed }),
+    arrived: t.field({ type: EventDateType, resolve: ({ arrived }) => arrived }),
+    source: t.field({
+      type: MovementSourceType,
+      nullable: true,
+      description: MOVEMENT_SOURCE,
+      resolve: ({ source }) => source,
+    }),
+  }),
+});
+const CampaignEventType = builder.objectRef<CampaignEvent>('CampaignEvent').implement({
+  description: 'A battle, a siege or another event that was part of a campaign.',
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
+  }),
+});
+const CampaignType = builder.objectRef<Campaign>('Campaign').implement({
+  description: 'The way of an army of one side of a war, movement by movement.',
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    englishName: t.exposeString('englishName', { nullable: true }),
+    first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
+    last: t.field({ type: EventDateType, description: LAST_DATE, resolve: ({ last }) => last }),
+    approximate: t.exposeBoolean('approximate', { description: APPROXIMATE }),
+    calendar: t.field({
+      type: CalendarType,
+      description: SOURCE_CALENDAR,
+      resolve: ({ calendar }) => calendar,
+    }),
+    ofWarSlug: t.exposeString('warSlug', { nullable: true, description: OF_WAR }),
+    ofWarName: t.exposeString('warName', { nullable: true, description: 'In Spanish.' }),
+    sideId: t.exposeID('sideId', { nullable: true, description: OF_CAMPAIGN_SIDE }),
+    sideName: t.exposeString('sideName', { description: ARMY }),
+    leaders: t.exposeString('leaders', { nullable: true }),
+    result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
+    movements: t.field({
+      type: [CampaignMovementType],
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => movementsOf(database, 'campaign', id),
+    }),
+    events: t.field({
+      type: [CampaignEventType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => eventsOfCampaign(database, 'campaign', id),
+    }),
+  }),
+});
+builder.objectRef<CampaignChange>('CampaignChange').implement({
+  description: 'An army made that way on those dates. It replaces all that the map has of it.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    campaignName: t.exposeString('campaignName', { description: 'In Spanish.' }),
+    campaignEnglishName: t.exposeString('campaignEnglishName', { nullable: true }),
+    first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
+    last: t.field({ type: EventDateType, description: LAST_DATE, resolve: ({ last }) => last }),
+    approximate: t.exposeBoolean('approximate', { description: APPROXIMATE }),
+    calendar: t.field({
+      type: CalendarType,
+      description: SOURCE_CALENDAR,
+      resolve: ({ calendar }) => calendar,
+    }),
+    ofWarSlug: t.exposeString('ofWarSlug', { nullable: true, description: OF_WAR }),
+    ofWarName: t.exposeString('ofWarName', { nullable: true, description: 'In Spanish.' }),
+    sideId: t.exposeID('sideId', { nullable: true, description: OF_CAMPAIGN_SIDE }),
+    sideName: t.exposeString('sideName', { description: ARMY }),
+    leaders: t.exposeString('leaders', { nullable: true }),
+    result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
+    holds: t.exposeBoolean('campaignHolds', {
+      description: 'False to take the campaign from the map.',
+    }),
+    movements: t.field({
+      type: [CampaignMovementType],
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => movementsOf(database, 'change_campaign', id),
+    }),
+    events: t.field({
+      type: [CampaignEventType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => eventsOfCampaign(database, 'change_campaign', id),
     }),
   }),
 });
@@ -1317,9 +1437,49 @@ const WarMemberInput = builder.inputType('WarMemberInput', {
 });
 const WarSideInput = builder.inputType('WarSideInput', {
   fields: (t) => ({
+    id: t.id({ description: 'Nothing for a new one. Its campaigns know it by this.' }),
     name: t.string({ required: true, description: 'In Spanish.' }),
     won: t.boolean({ required: true }),
     members: t.field({ type: [WarMemberInput], required: true, description: 'At least one.' }),
+  }),
+});
+const CampaignMovementInput = builder.inputType('CampaignMovementInput', {
+  fields: (t) => ({
+    name: t.string({ description: 'In Spanish.' }),
+    line: t.field({
+      type: LineStringType,
+      required: true,
+      description: 'In the direction of the army.',
+    }),
+    departed: t.field({ type: EventDateInput, required: true }),
+    arrived: t.field({ type: EventDateInput, description: 'Nothing if it was the same date.' }),
+    source: t.field({ type: SourceInput, description: MOVEMENT_SOURCE }),
+  }),
+});
+const CampaignChangeInput = builder.inputType('CampaignChangeInput', {
+  description: 'All that the map will have of the campaign.',
+  fields: (t) => ({
+    slug: t.string({ description: 'Nothing for a new one.' }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string(),
+    first: t.field({ type: EventDateInput, required: true }),
+    last: t.field({ type: EventDateInput, description: 'Nothing if it is the same date.' }),
+    approximate: t.boolean({ required: true, description: APPROXIMATE }),
+    calendar: t.field({ type: CalendarType, required: true, description: SOURCE_CALENDAR }),
+    war: t.string({ description: OF_WAR }),
+    side: t.id({ description: 'The id of one of the sides of its war. Required with a war.' }),
+    army: t.string({ description: 'Whose army it was, in Spanish. Required without a war.' }),
+    leaders: t.string(),
+    result: t.string({ description: 'In Spanish.' }),
+    holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
+    movements: t.field({
+      type: [CampaignMovementInput],
+      required: true,
+      description: 'In order: each one leaves after the one before has arrived.',
+    }),
+    events: t.stringList({ required: true, description: 'The slugs of its battles and sieges.' }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
   }),
 });
 const WarChangeInput = builder.inputType('WarChangeInput', {
@@ -1685,6 +1845,18 @@ builder.queryType({
       args: { slug: t.arg.string({ required: true }) },
       resolve: (_root, { slug }, { database }) => findWar(database, slug),
     }),
+    campaigns: t.field({
+      type: [CampaignType],
+      description: 'Of all the years, by name.',
+      complexity: { field: 1, multiplier: 50 },
+      resolve: (_root, _args, { database }) => listCampaigns(database),
+    }),
+    campaign: t.field({
+      type: CampaignType,
+      nullable: true,
+      args: { slug: t.arg.string({ required: true }) },
+      resolve: (_root, { slug }, { database }) => findCampaign(database, slug),
+    }),
     relationTypes: t.field({
       type: [RelationKinds],
       resolve: (_root, _args, { database }) => listRelationTypes(database),
@@ -1880,6 +2052,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: WarChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveWarChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveCampaignChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: CampaignChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveCampaignChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveStagesChange: t.field({
       type: ChangeType,

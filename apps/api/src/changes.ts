@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Database } from '@histograph/db';
 import {
   type Calendar,
@@ -6,6 +7,7 @@ import {
   fromEdtf,
   type HistoricalDate,
   hasRole,
+  scheduleMovements,
   toEdtf,
   toPostgresDays,
   toPostgresRange,
@@ -13,6 +15,7 @@ import {
 import { type RawBuilder, sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type MultiPolygon, readMultiPolygon } from './borders.ts';
+import { sideNameOf } from './campaigns.ts';
 import type { City, Entity } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import type { BattleForm, EventKind, EventParty } from './events.ts';
@@ -157,6 +160,19 @@ export interface WarChange extends Common, Dating {
   result: string | null;
   warHolds: boolean;
 }
+/** An army made that way on those dates, or it never did. */
+export interface CampaignChange extends Common, Dating {
+  kind: 'campaign';
+  campaignName: string;
+  campaignEnglishName: string | null;
+  ofWarSlug: string | null;
+  ofWarName: string | null;
+  sideId: string | null;
+  sideName: string;
+  leaders: string | null;
+  result: string | null;
+  campaignHolds: boolean;
+}
 /** All the stages of a state. */
 export interface StagesChange extends Common {
   kind: 'stages';
@@ -179,6 +195,7 @@ export type Change =
   | RouteChange
   | EventChange
   | WarChange
+  | CampaignChange
   | StagesChange
   | MergeChange;
 
@@ -320,6 +337,8 @@ export interface WarChangeInput extends Omit<CommonInput, 'from' | 'to'> {
   result?: Text;
   holds: boolean;
   sides: {
+    /** Nothing for a new one. */
+    id?: Text;
     name: string;
     won: boolean;
     members: {
@@ -329,6 +348,34 @@ export interface WarChangeInput extends Omit<CommonInput, 'from' | 'to'> {
       withdrew?: DateInput | null | undefined;
     }[];
   }[];
+}
+export interface CampaignChangeInput extends Omit<CommonInput, 'from' | 'to'> {
+  /** Nothing for a new one. */
+  slug?: Text;
+  name: string;
+  englishName?: Text;
+  first: DateInput;
+  /** Nothing if it did not last longer than the first one. */
+  last?: DateInput | null | undefined;
+  approximate: boolean;
+  calendar: Calendar;
+  /** Its war and one of the sides of that war, or whose army it was. */
+  war?: Text;
+  side?: Text;
+  army?: Text;
+  leaders?: Text;
+  result?: Text;
+  holds: boolean;
+  movements: {
+    name?: Text;
+    line?: unknown;
+    departed: DateInput;
+    /** Nothing if it was the same one. */
+    arrived?: DateInput | null | undefined;
+    /** Nothing for the one of the campaign. */
+    source?: CommonInput['source'] | null | undefined;
+  }[];
+  events: string[];
 }
 export interface StagesChangeInput {
   slug: string;
@@ -368,10 +415,10 @@ const select = sql`
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
-    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug, zv.slug) AS slug,
-    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
+    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug, zv.slug, av.slug) AS slug,
+    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, av.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, g.valid, j.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid, j.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -383,6 +430,7 @@ const select = sql`
       WHEN w.change_id IS NOT NULL THEN 'route'
       WHEN v.change_id IS NOT NULL THEN 'event'
       WHEN z.change_id IS NOT NULL THEN 'war'
+      WHEN a.change_id IS NOT NULL THEN 'campaign'
       WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
@@ -398,12 +446,14 @@ const select = sql`
     w.kind AS "routeKind", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
     w.holds AS "routeHolds",
     v.kind AS "eventKind", v.forms, v.name_es AS "eventName", v.name_en AS "eventEnglishName",
-    coalesce(v.dated, z.dated) AS dated, coalesce(v.calendar, z.calendar) AS calendar,
-    coalesce(v.result, z.result) AS result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
+    coalesce(v.dated, z.dated, a.dated) AS dated, coalesce(v.calendar, z.calendar, a.calendar) AS calendar,
+    coalesce(v.result, z.result, a.result) AS result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
     coalesce(${nameOf(sql`l.id`)}, l.slug) AS "eventPlaceName",
     q.slug AS "ofWarSlug", q.name_es AS "ofWarName",
     qs.slug AS "ofSiegeSlug", qs.name_es AS "ofSiegeName",
     z.kind AS "warKind", z.name_es AS "warName", z.name_en AS "warEnglishName", z.holds AS "warHolds",
+    a.name_es AS "campaignName", a.name_en AS "campaignEnglishName", a.holds AS "campaignHolds",
+    a.side_id AS "sideId", ${sideNameOf(sql`a`)} AS "sideName", a.leaders,
     zp.slug AS "parentSlug", zp.name_es AS "parentName",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
@@ -419,7 +469,8 @@ const select = sql`
   LEFT JOIN change_place_name p ON p.change_id = c.id
   LEFT JOIN change_route w ON w.change_id = c.id
   LEFT JOIN change_dated_event v ON v.change_id = c.id
-  LEFT JOIN war q ON q.id = v.war_id
+  LEFT JOIN change_campaign a ON a.change_id = c.id
+  LEFT JOIN war q ON q.id = coalesce(v.war_id, a.war_id)
   LEFT JOIN event qs ON qs.id = v.siege_id
   LEFT JOIN change_war z ON z.change_id = c.id
   LEFT JOIN war zp ON zp.id = z.parent_id
@@ -434,6 +485,7 @@ const select = sql`
   LEFT JOIN route_version wv ON wv.route_id = c.entity_id AND wv.current
   LEFT JOIN event_version vv ON vv.event_id = c.entity_id AND vv.current
   LEFT JOIN war_version zv ON zv.war_id = c.entity_id AND zv.current
+  LEFT JOIN campaign_version av ON av.campaign_id = c.entity_id AND av.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
@@ -460,10 +512,10 @@ export async function findChange(database: Database, id: string): Promise<Change
   return rows[0] ? toChange(rows[0]) : null;
 }
 
-/** The years of an event or a war are the ones of its source, which can be in another calendar. */
+/** The years of an event, a war or a campaign are the ones of its source, which can be in another calendar. */
 function toChange(row: Change): Change {
   const change = toPeriod(row);
-  if (change.kind !== 'event' && change.kind !== 'war') return change;
+  if (change.kind !== 'event' && change.kind !== 'war' && change.kind !== 'campaign') return change;
   const dating = fromEdtf((row as unknown as { dated: string }).dated, change.calendar);
   return { ...change, ...dating, from: dating.first.year, to: dating.last.year };
 }
@@ -904,8 +956,13 @@ export async function saveWarChange(
     result: input.result?.trim() ? text('result', input.result, 1, 500) : null,
   };
   if (own && row.parent_id) await requireNotInside(database, row.parent_id, own);
-  const sides = input.sides.map(({ name, won }, position) => ({
-    ...{ position, won, name: text('side.name', name, 1, 200) },
+  // The campaigns know their side by its id, so the ones that it already had stay.
+  const known = input.sides.flatMap(({ id }) => id ?? []);
+  if (new Set(known).size < known.length || !known.every(isId)) {
+    throw badInput('Each side has its own id');
+  }
+  const sides = input.sides.map(({ id, name, won }, position) => ({
+    ...{ position, won, side_id: id ?? randomUUID(), name: text('side.name', name, 1, 200) },
   }));
   const members = await Promise.all(
     input.sides.flatMap(({ members }, side) =>
@@ -945,6 +1002,115 @@ export async function saveWarChange(
         .execute();
     },
   );
+}
+
+const MAX_MOVEMENTS = 100;
+const MAX_CAMPAIGN_EVENTS = 200;
+
+export async function saveCampaignChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: CampaignChangeInput,
+): Promise<CampaignChange> {
+  const { holds, calendar, approximate } = input;
+  const first = toDate(input.first);
+  const dating = { first, last: input.last ? toDate(input.last) : first, approximate, calendar };
+  if (!input.movements.length || input.movements.length > MAX_MOVEMENTS) {
+    throw badInput(`A campaign has from 1 to ${MAX_MOVEMENTS} movements`);
+  }
+  if (input.events.length > MAX_CAMPAIGN_EVENTS) {
+    throw badInput(`A campaign has up to ${MAX_CAMPAIGN_EVENTS} events`);
+  }
+  const row = {
+    ...{ holds, calendar, valid: toDays(dating), dated: toEdtf(dating) },
+    name_es: text('name', input.name, 1, 200),
+    name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+    leaders: input.leaders?.trim() ? text('leaders', input.leaders, 1, 300) : null,
+    result: input.result?.trim() ? text('result', input.result, 1, 500) : null,
+    ...(input.war
+      ? await findSide(database, input.war, input.side ?? '')
+      : { war_id: null, side_id: null, side_name: text('army', input.army ?? '', 1, 200) }),
+  };
+  const ways = input.movements.map((movement) => {
+    const departed = toDate(movement.departed);
+    return { departed, arrived: movement.arrived ? toDate(movement.arrived) : departed };
+  });
+  try {
+    scheduleMovements(dating, ways);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    throw badInput(`The dates of a movement are wrong: ${error.message}`);
+  }
+  const write = (date: HistoricalDate) =>
+    toEdtf({ ...dating, first: date, last: date, approximate: false });
+  const movements = input.movements.map(({ name, line, source }, position) => ({
+    position,
+    name: name?.trim() ? text('movement.name', name, 1, 200) : null,
+    geom: sql<string>`ST_GeomFromGeoJSON(${JSON.stringify(readLine(line))})`,
+    departed: write(ways[position]?.departed ?? first),
+    arrived: write(ways[position]?.arrived ?? first),
+    source_title: source ? text('movement.source.title', source.title, 1, 300) : null,
+    source_url: source ? readUrl(source.url) || null : null,
+    locator: source ? text('movement.source.locator', source.locator, 0, 300) : null,
+  }));
+  const events = await Promise.all(
+    [...new Set(input.events)].map((slug) => findEventId(database, slug, 'events')),
+  );
+  const entity = input.slug
+    ? { ...NOT_NEW, entity_id: await findCampaignId(database, input.slug) }
+    : { ...NOT_NEW, entity_id: null, new_name_es: row.name_es, new_name_en: row.name_en };
+  return save(
+    database,
+    viewer,
+    id,
+    'campaign',
+    { ...input, from: dating.first.year, to: dating.last.year },
+    entity,
+    undefined,
+    async (transaction, change_id) => {
+      await transaction
+        .insertInto('change_campaign')
+        .values({ change_id, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+      for (const table of ['change_campaign_movement', 'change_campaign_event'] as const) {
+        await transaction.deleteFrom(table).where('change_id', '=', change_id).execute();
+      }
+      await transaction
+        .insertInto('change_campaign_movement')
+        .values(movements.map((movement) => ({ change_id, ...movement })))
+        .execute();
+      if (!events.length) return;
+      await transaction
+        .insertInto('change_campaign_event')
+        .values(events.map((event_id) => ({ change_id, event_id })))
+        .execute();
+    },
+  );
+}
+
+/** One of the sides that a war has now. */
+async function findSide(database: Database, war: string, side: string) {
+  const war_id = await findWarId(database, war, 'war');
+  const { rows } = await sql<{ name: string }>`
+    SELECT side.name FROM war JOIN war_side side USING (version_id)
+    WHERE war.id = ${war_id} AND side.side_id::text = ${side}
+  `.execute(database);
+  if (!rows[0]) throw badInput(`The war "${war}" has no such side`, { column: 'side' });
+  return { war_id, side_id: side, side_name: rows[0].name };
+}
+
+async function findCampaignId(database: Database, slug: string): Promise<string> {
+  const found = await database
+    .selectFrom('campaign')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  if (!found) {
+    throw badInput(`There is no campaign "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+  }
+  return found.id;
 }
 
 /** When a member came in and went out, which has to be during the war. */
@@ -1010,14 +1176,14 @@ function toDays(dating: Dating): string {
   }
 }
 
-async function findEventId(database: Database, slug: string): Promise<string> {
+async function findEventId(database: Database, slug: string, column = 'slug'): Promise<string> {
   const found = await database
     .selectFrom('event')
     .select('id')
     .where('slug', '=', slug)
     .executeTakeFirst();
   if (!found) {
-    throw badInput(`There is no event "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+    throw badInput(`There is no event "${slug}"`, { column, problem: 'not_on_map' });
   }
   return found.id;
 }

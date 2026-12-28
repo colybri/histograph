@@ -1,5 +1,5 @@
 import type { EventKind } from './data.ts';
-import { EVENT_INK, PAPER } from './style.ts';
+import { EVENT_INK, PAPER, wayColour } from './style.ts';
 
 /** Each drawing fits in a square of 24, so that the kinds can be told without the colour. */
 const DRAWINGS: Record<EventKind, { lines?: string; shape?: string }> = {
@@ -52,4 +52,20 @@ export function eventIcon(kind: EventKind): ImageData {
   if (shape) context.fill(new Path2D(shape));
   if (lines) context.stroke(new Path2D(lines));
   return context.getImageData(0, 0, width, height);
+}
+
+/** The head of the arrow of an army, which points to the north. Drawn at twice its size. */
+export function arrowIcon(side: number): ImageData {
+  const size = 48;
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('The browser cannot draw');
+  const head = new Path2D('M24 8 L41 42 L24 34 L7 42 Z');
+  context.lineJoin = 'round';
+  context.lineWidth = 7;
+  context.strokeStyle = PAPER;
+  context.stroke(head);
+  context.fillStyle = wayColour(side);
+  context.fill(head);
+  return context.getImageData(0, 0, size, size);
 }

@@ -47,11 +47,13 @@ export const colourOf = (hue: number, shade: number): string => {
 };
 
 /** The most sides that a war has. */
-const MAX_SIDES = 10;
+export const MAX_SIDES = 10;
 /** Of the sides of a war, while it is open. Its card says which is which. */
 const SIDES = ['#2b6496', '#b23a24', '#4f7a34', '#7b4f93', '#b07a1c', '#3f7f7c'];
 /** Counting from 1. */
 export const sideColour = (side: number): string => SIDES[(side - 1) % SIDES.length] ?? INK;
+/** Of the way of an army: the one of its side, or the ink if it has none, which is 0. */
+export const wayColour = (side: number): string => (side > 0 ? sideColour(side) : INK);
 
 /** Reads `hue` and `shade` from the tiles. */
 export const territoryColour = [

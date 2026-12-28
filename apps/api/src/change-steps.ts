@@ -112,7 +112,8 @@ async function requireEntities(database: Database, id: string): Promise<void> {
         OR EXISTS (SELECT FROM place_name_version WHERE place_name_id = entity_id)
         OR EXISTS (SELECT FROM route_version WHERE route_id = entity_id)
         OR EXISTS (SELECT FROM event_version WHERE event_id = entity_id)
-        OR EXISTS (SELECT FROM war_version WHERE war_id = entity_id))
+        OR EXISTS (SELECT FROM war_version WHERE war_id = entity_id)
+        OR EXISTS (SELECT FROM campaign_version WHERE campaign_id = entity_id))
       AND (object_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = object_id))
       AND (into_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = into_id))
       AND (used_by_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = used_by_id))
@@ -138,7 +139,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
         n.valid AS named, n.is_general, n.name_es, n.name_en, h.change_id IS NOT NULL AS is_colour,
         d.change_id IS NOT NULL AS is_dispute, p.change_id IS NOT NULL AS is_place_name,
         w.change_id IS NOT NULL AS is_route, v.change_id IS NOT NULL AS is_event,
-        z.change_id IS NOT NULL AS is_war, k.change_id IS NOT NULL AS is_kind, g.change_id IS NOT NULL AS is_stages
+        z.change_id IS NOT NULL AS is_war, a.change_id IS NOT NULL AS is_campaign, k.change_id IS NOT NULL AS is_kind, g.change_id IS NOT NULL AS is_stages
       FROM change c
       LEFT JOIN change_territory t ON t.change_id = c.id
       LEFT JOIN change_city y ON y.change_id = c.id
@@ -151,6 +152,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
       LEFT JOIN change_route w ON w.change_id = c.id
       LEFT JOIN change_dated_event v ON v.change_id = c.id
       LEFT JOIN change_war z ON z.change_id = c.id
+      LEFT JOIN change_campaign a ON a.change_id = c.id
       LEFT JOIN change_stages g ON g.change_id = c.id
       LEFT JOIN relation_type ON code = r.type
       WHERE c.status = 'published'
@@ -164,6 +166,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
       WHEN own.is_route THEN later.is_route AND later.entity = own.entity
       WHEN own.is_event THEN later.is_event AND later.entity = own.entity
       WHEN own.is_war THEN later.is_war AND later.entity = own.entity
+      WHEN own.is_campaign THEN later.is_campaign AND later.entity = own.entity
       WHEN own.is_stages THEN later.is_stages AND later.entity = own.entity
       WHEN own.is_kind THEN later.is_kind AND later.entity = own.entity
       WHEN own.is_colour THEN later.is_colour AND later.entity = own.entity
