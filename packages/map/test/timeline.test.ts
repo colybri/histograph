@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OFF_AT_FIRST, readHidden, readYear, writeHidden, writeYear } from '../src/address.ts';
-import { formatPeriod, formatYear } from '../src/text.ts';
+import { formatDating, formatPeriod, formatYear } from '../src/text.ts';
 import { Timeline } from '../src/timeline.ts';
 
 const timeline = new Timeline([
@@ -40,8 +40,8 @@ it('keeps in the address the layers that are off', () => {
   ]);
   expect(writeHidden('?year=117&without=cities', OFF_AT_FIRST)).toBe('?year=117');
   // The ones that start off are in the address when they are on.
-  expect(readHidden('?with=toponyms')).toEqual(['ethnonyms', 'routes']);
-  expect(writeHidden('?year=117', ['cities', 'ethnonyms', 'routes'])).toBe(
+  expect(readHidden('?with=toponyms')).toEqual(['ethnonyms', 'routes', 'events']);
+  expect(writeHidden('?year=117', ['cities', 'ethnonyms', 'routes', 'events'])).toBe(
     '?year=117&without=cities&with=toponyms',
   );
   expect(writeHidden('?with=toponyms', OFF_AT_FIRST)).toBe('?');
@@ -73,4 +73,23 @@ it('writes years and periods as people do', () => {
   expect(formatPeriod(-26, 14)).toBe('27 a. C. – 14 d. C.');
   expect(formatPeriod(100, 200)).toBe('100 – 200');
   expect(formatPeriod(1918, 1918)).toBe('1918');
+});
+
+describe('dates of events', () => {
+  const on = (year: number, month: number | null = null, day: number | null = null) => ({
+    ...{ year, month, day },
+  });
+  const [cannae, siege] = [on(-215, 8, 2), on(1453, 4, 6)];
+  it.each([
+    [cannae, cannae, false, '2 de agosto de 216 a. C.'],
+    [cannae, cannae, true, 'hacia el 2 de agosto de 216 a. C.'],
+    [on(1200), on(1200), true, 'hacia 1200'],
+    [on(-26), on(14), false, '27 a. C. – 14 d. C.'],
+    [on(1453, 5), on(1453, 5), false, 'mayo de 1453'],
+    [siege, on(1453, 5, 29), false, '6 de abril – 29 de mayo de 1453'],
+    [siege, on(1454, 1), false, '6 de abril de 1453 – enero de 1454'],
+    [siege, on(1453), false, '6 de abril de 1453 – 1453'],
+  ])('says as much as the source: %j to %j', (first, last, approximate, text) => {
+    expect(formatDating({ first, last, approximate, calendar: 'julian' })).toBe(text);
+  });
 });

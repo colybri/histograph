@@ -678,6 +678,109 @@ it('keeps a route, with its legs and its states', async () => {
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
 });
 
+it('keeps an event, with its date and who took part', async () => {
+  const send = (change: object, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: EventChangeInput!) {
+        saveEventChange(id: $id, change: $change) {
+          id slug name from to
+          ... on EventChange {
+            eventKind eventName eventEnglishName holds longitude latitude citySlug result
+            first { year month day } last { year month day } approximate calendar
+            participants { role name slug leaders won }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change },
+    );
+  // In the Gregorian calendar it was in the next year.
+  const date = { year: 1065, month: 12, day: 30 };
+  const attacker = {
+    role: 'ATTACKER',
+    name: 'Roma',
+    slug: 'rome',
+    leaders: 'Un cónsul',
+    won: true,
+  };
+  const battle = {
+    ...{ kind: 'BATTLE', name: 'Batalla de Roma', englishName: 'Battle of Rome', holds: true },
+    ...{ first: date, approximate: false, calendar: 'JULIAN', longitude: 12.5, latitude: 41.9 },
+    ...{ city: 'rome-city', result: 'Victoria romana', source: draft.source },
+    participants: [attacker, { role: 'DEFENDER', name: 'Los galos', won: false }],
+  };
+  const { id, ...saved } = (await send(battle)).data.saveEventChange;
+  expect(saved).toEqual({
+    ...{ slug: null, name: 'Batalla de Roma', from: 1065, to: 1065, eventKind: 'BATTLE' },
+    ...{ eventName: 'Batalla de Roma', eventEnglishName: 'Battle of Rome', holds: true },
+    ...{ first: date, last: date, approximate: false, calendar: 'JULIAN' },
+    ...{ longitude: 12.5, latitude: 41.9, citySlug: 'rome-city', result: 'Victoria romana' },
+    participants: [
+      attacker,
+      { role: 'DEFENDER', name: 'Los galos', slug: null, leaders: null, won: false },
+    ],
+  });
+  // Only the kind, the name, the date and the point are needed.
+  const { englishName, city, result, ...least } = battle;
+  const siege = { ...least, kind: 'SIEGE', first: { year: 1 }, last: { year: 2, month: 3 } };
+  const again = (await send({ ...siege, participants: [] }, id)).data.saveEventChange;
+  expect(again).toMatchObject({
+    ...{ from: 1, to: 2, citySlug: null, result: null, participants: [] },
+    first: { year: 1, month: null, day: null },
+    last: { year: 2, month: 3, day: null },
+  });
+  await send(battle, id);
+  for (const wrong of [
+    { first: { year: 1065, month: 13 } },
+    { first: { year: 1065, day: 3 } },
+    { first: { year: 1500, month: 2, day: 29 }, calendar: 'GREGORIAN' },
+    { last: { year: 1064 } },
+    { last: { ...date, day: 29 } },
+    { first: { year: -5000 } },
+    { latitude: 91 },
+    { name: ' ' },
+    { city: 'rome' },
+    { participants: [{ ...attacker, slug: 'rome-city' }] },
+    { participants: [{ ...attacker, name: '' }] },
+    { slug: 'nowhere' },
+  ]) {
+    expect(code(await send({ ...battle, ...wrong }))).toBe('BAD_INPUT');
+  }
+
+  // The worker does this.
+  await step('emma', id, 'SUBMIT');
+  await step('admin', id, 'PUBLISH');
+  await sql`
+    WITH version AS (
+      INSERT INTO event_version (id, event_id, slug, kind, name_es, name_en, valid, dated, calendar,
+        location, place_id, result, layer, current, holds, change_id)
+      SELECT change_id, change_id, 'battle-of-rome', kind, name_es, name_en, valid, dated, calendar,
+        location, place_id, result, 1, true, holds, change_id
+      FROM change_dated_event WHERE change_id = ${id} RETURNING id
+    )
+    INSERT INTO event_party SELECT p.* FROM version JOIN change_dated_event_party p ON change_id = id
+  `.execute(panel.database);
+  const { data } = await panel.ask(
+    '{ events { slug kind name first { year } } event(slug: "battle-of-rome") { last { day } citySlug participants { slug } } }',
+  );
+  expect(data.events).toEqual([
+    { slug: 'battle-of-rome', kind: 'BATTLE', name: 'Batalla de Roma', first: { year: 1065 } },
+  ]);
+  expect(data.event).toEqual({
+    ...{ last: { day: 30 }, citySlug: 'rome-city' },
+    participants: [{ slug: 'rome' }, { slug: null }],
+  });
+
+  const gone = (await send({ ...battle, slug: 'battle-of-rome', holds: false })).data
+    .saveEventChange;
+  expect(gone).toMatchObject({ slug: 'battle-of-rome', name: 'Batalla de Roma', holds: false });
+  await step('emma', gone.id, 'SUBMIT');
+  expect(await step('admin', gone.id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
+  // The later one needs what this one added.
+  expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
+});
+
 it('keeps the stages of a state', async () => {
   const send = (stages: object[], id?: string) =>
     panel.ask(

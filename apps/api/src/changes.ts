@@ -1,10 +1,21 @@
 import type { Database } from '@histograph/db';
-import { FIRST_YEAR, hasRole, toPostgresRange } from '@histograph/domain';
+import {
+  type Calendar,
+  type Dating,
+  FIRST_YEAR,
+  fromEdtf,
+  type HistoricalDate,
+  hasRole,
+  toEdtf,
+  toPostgresDays,
+  toPostgresRange,
+} from '@histograph/domain';
 import { type RawBuilder, sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type MultiPolygon, readMultiPolygon } from './borders.ts';
 import type { City, Entity } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
+import type { EventKind, EventParty } from './events.ts';
 import { isId } from './members.ts';
 import { type Period, toPeriod, years } from './period.ts';
 import type { PlaceName } from './place-names.ts';
@@ -114,6 +125,19 @@ export interface RouteChange extends Common {
   routeEnglishName: string | null;
   routeHolds: boolean;
 }
+/** It happened on that date, or it never did. */
+export interface EventChange extends Common, Dating {
+  kind: 'event';
+  eventKind: EventKind;
+  eventName: string;
+  eventEnglishName: string | null;
+  longitude: number;
+  latitude: number;
+  eventPlaceSlug: string | null;
+  eventPlaceName: string | null;
+  result: string | null;
+  eventHolds: boolean;
+}
 /** All the stages of a state. */
 export interface StagesChange extends Common {
   kind: 'stages';
@@ -134,6 +158,7 @@ export type Change =
   | DisputeChange
   | PlaceNameChange
   | RouteChange
+  | EventChange
   | StagesChange
   | MergeChange;
 
@@ -224,6 +249,35 @@ export interface RouteChangeInput extends CommonInput {
   legs: (SomeYears & { line?: unknown })[];
   states: (SomeYears & { slug: string })[];
 }
+interface DateInput {
+  year: number;
+  month?: number | null | undefined;
+  day?: number | null | undefined;
+}
+export interface EventChangeInput extends Omit<CommonInput, 'from' | 'to'> {
+  /** Nothing for a new one. */
+  slug?: Text;
+  kind: EventKind;
+  name: string;
+  englishName?: Text;
+  first: DateInput;
+  /** Nothing if it was over at once. */
+  last?: DateInput | null | undefined;
+  approximate: boolean;
+  calendar: Calendar;
+  longitude: number;
+  latitude: number;
+  city?: Text;
+  result?: Text;
+  holds: boolean;
+  participants: {
+    role: EventParty['role'];
+    name: string;
+    slug?: Text;
+    leaders?: Text;
+    won: boolean;
+  }[];
+}
 export interface StagesChangeInput {
   slug: string;
   stages: StageInput[];
@@ -262,10 +316,10 @@ const select = sql`
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
-    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug) AS slug,
-    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
+    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug) AS slug,
+    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, g.valid, j.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, g.valid, j.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -275,12 +329,13 @@ const select = sql`
       WHEN d.change_id IS NOT NULL THEN 'dispute'
       WHEN p.change_id IS NOT NULL THEN 'placeName'
       WHEN w.change_id IS NOT NULL THEN 'route'
+      WHEN v.change_id IS NOT NULL THEN 'event'
       WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
-    ST_X(coalesce(y.location, p.location)) AS longitude,
-    ST_Y(coalesce(y.location, p.location)) AS latitude, y.since,
+    ST_X(coalesce(y.location, p.location, v.location)) AS longitude,
+    ST_Y(coalesce(y.location, p.location, v.location)) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", n.is_general AS "isGeneral", h.hue, h.shade,
     x.kind AS "newKind", i.slug AS "intoSlug", coalesce(${nameOf(sql`i.id`)}, i.slug, '') AS "intoName",
     d.name_es AS "disputeName", d.name_en AS "disputeEnglishName", d.holds AS "disputeHolds",
@@ -289,6 +344,9 @@ const select = sql`
     f.slug AS "refersToSlug", coalesce(${nameOf(sql`f.id`)}, f.slug) AS "refersToName",
     w.kind AS "routeKind", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
     w.holds AS "routeHolds",
+    v.kind AS "eventKind", v.name_es AS "eventName", v.name_en AS "eventEnglishName", v.dated,
+    v.calendar, v.result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
+    coalesce(${nameOf(sql`l.id`)}, l.slug) AS "eventPlaceName",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
@@ -302,6 +360,8 @@ const select = sql`
   LEFT JOIN change_dispute d ON d.change_id = c.id
   LEFT JOIN change_place_name p ON p.change_id = c.id
   LEFT JOIN change_route w ON w.change_id = c.id
+  LEFT JOIN change_dated_event v ON v.change_id = c.id
+  LEFT JOIN entity l ON l.id = current_entity(v.place_id)
   LEFT JOIN entity u ON u.id = p.used_by_id
   LEFT JOIN entity f ON f.id = p.refers_to_id
   LEFT JOIN change_stages g ON g.change_id = c.id
@@ -310,6 +370,7 @@ const select = sql`
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
   LEFT JOIN place_name_version pv ON pv.place_name_id = c.entity_id AND pv.current
   LEFT JOIN route_version wv ON wv.route_id = c.entity_id AND wv.current
+  LEFT JOIN event_version vv ON vv.event_id = c.entity_id AND vv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
@@ -327,13 +388,21 @@ export async function listChanges(
     ${select} WHERE c.batch_id IS NOT DISTINCT FROM ${batch}::uuid
     ORDER BY c.batch_row, c.updated_at DESC, c.id LIMIT ${first} OFFSET ${skip}
   `.execute(database);
-  return rows.map(toPeriod);
+  return rows.map(toChange);
 }
 
 export async function findChange(database: Database, id: string): Promise<Change | null> {
   if (!isId(id)) return null;
   const { rows } = await sql<Change>`${select} WHERE c.id = ${id}`.execute(database);
-  return rows[0] ? toPeriod(rows[0]) : null;
+  return rows[0] ? toChange(rows[0]) : null;
+}
+
+/** The years of an event are the ones of its source, which can be in another calendar. */
+function toChange(row: Change): Change {
+  const change = toPeriod(row);
+  if (change.kind !== 'event') return change;
+  const dating = fromEdtf((row as unknown as { dated: string }).dated, change.calendar);
+  return { ...change, ...dating, from: dating.first.year, to: dating.last.year };
 }
 
 export async function bordersOfChange(database: Database, id: string): Promise<MultiPolygon> {
@@ -676,6 +745,90 @@ export async function saveRouteChange(
         .execute();
     },
   );
+}
+
+const MAX_EVENT_PARTIES = 30;
+
+export async function saveEventChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: EventChangeInput,
+): Promise<EventChange> {
+  const { kind, holds, calendar, approximate, city } = input;
+  const first = toDate(input.first);
+  const dating = { first, last: input.last ? toDate(input.last) : first, approximate, calendar };
+  if (input.participants.length > MAX_EVENT_PARTIES) {
+    throw badInput(`An event has up to ${MAX_EVENT_PARTIES} parties`);
+  }
+  const row = {
+    ...{ kind, holds, calendar, location: toPoint(input) },
+    ...{ valid: toDays(dating), dated: toEdtf(dating) },
+    name_es: text('name', input.name, 1, 200),
+    name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+    place_id: city ? await findId(database, city, 'city', 'city') : null,
+    result: input.result?.trim() ? text('result', input.result, 1, 500) : null,
+  };
+  const parties = await Promise.all(
+    input.participants.map(async ({ role, name, slug, leaders, won }, position) => ({
+      ...{ position, role, won, name: text('party.name', name, 1, 200) },
+      entity_id: slug ? await findId(database, slug, ['polity', 'region']) : null,
+      leaders: leaders?.trim() ? text('party.leaders', leaders, 1, 300) : null,
+    })),
+  );
+  const entity = input.slug
+    ? { ...NOT_NEW, entity_id: await findEventId(database, input.slug) }
+    : { ...NOT_NEW, entity_id: null, new_name_es: row.name_es, new_name_en: row.name_en };
+  return save(
+    database,
+    viewer,
+    id,
+    'event',
+    { ...input, from: dating.first.year, to: dating.last.year },
+    entity,
+    undefined,
+    async (transaction, change_id) => {
+      await transaction
+        .insertInto('change_dated_event')
+        .values({ change_id, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+      await transaction
+        .deleteFrom('change_dated_event_party')
+        .where('change_id', '=', change_id)
+        .execute();
+      if (!parties.length) return;
+      await transaction
+        .insertInto('change_dated_event_party')
+        .values(parties.map((party) => ({ change_id, ...party })))
+        .execute();
+    },
+  );
+}
+
+const toDate = ({ year, month, day }: DateInput): HistoricalDate => ({
+  ...{ year, month: month ?? null, day: day ?? null },
+});
+
+function toDays(dating: Dating): string {
+  try {
+    return toPostgresDays(dating);
+  } catch (error) {
+    if (error instanceof RangeError) throw badInput(`A date is wrong: ${error.message}`);
+    throw error;
+  }
+}
+
+async function findEventId(database: Database, slug: string): Promise<string> {
+  const found = await database
+    .selectFrom('event')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  if (!found) {
+    throw badInput(`There is no event "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+  }
+  return found.id;
 }
 
 async function findRouteId(database: Database, slug: string): Promise<string> {

@@ -1,4 +1,4 @@
-import { FIRST_YEAR } from '@histograph/domain';
+import { FIRST_YEAR, type HistoricalDate } from '@histograph/domain';
 import { type ApiKey, createApiKey, listApiKeys, revokeApiKey } from './api-keys.ts';
 import type { RowError } from './batch-file.ts';
 import { type Batch, batchStepsOf, findBatch, listBatches, stepBatch } from './batches.ts';
@@ -14,6 +14,7 @@ import {
   canEdit,
   type DisputeChange,
   deleteChange,
+  type EventChange,
   findChange,
   type KindChange,
   listChanges,
@@ -27,6 +28,7 @@ import {
   saveCityChange,
   saveColourChange,
   saveDisputeChange,
+  saveEventChange,
   saveKindChange,
   saveMergeChange,
   saveNameChange,
@@ -58,6 +60,14 @@ import {
   type Territory,
 } from './entities.ts';
 import { badInput } from './errors.ts';
+import {
+  type EventParty,
+  findEvent,
+  type HistoricalEvent,
+  listEvents,
+  partiesOfEvent,
+  partiesOfEventChange,
+} from './events.ts';
 import {
   addMember,
   changeMember,
@@ -486,7 +496,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
       ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
-      ...{ placeName: 'PlaceNameChange', route: 'RouteChange' },
+      ...{ placeName: 'PlaceNameChange', route: 'RouteChange', event: 'EventChange' },
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -780,6 +790,117 @@ builder.objectRef<RouteChange>('RouteChange').implement({
   }),
 });
 
+const CalendarType = builder.enumType('Calendar', {
+  values: { JULIAN: { value: 'julian' }, GREGORIAN: { value: 'gregorian' } },
+} as const);
+const EventKindType = builder.enumType('EventKind', {
+  values: {
+    BATTLE: { value: 'battle' },
+    SIEGE: { value: 'siege' },
+    TREATY: { value: 'treaty' },
+    OTHER: { value: 'other' },
+  },
+} as const);
+const EventRoleType = builder.enumType('EventRole', {
+  values: {
+    ATTACKER: { value: 'attacker' },
+    DEFENDER: { value: 'defender' },
+    SIGNATORY: { value: 'signatory' },
+    MEDIATOR: { value: 'mediator' },
+    OTHER: { value: 'other' },
+  },
+} as const);
+const MONTH = 'From 1 to 12. Nothing if the source only gives the year.';
+const EventDateType = builder.objectRef<HistoricalDate>('EventDate').implement({
+  description: `As exact as its source. ${YEAR}`,
+  fields: (t) => ({
+    year: t.exposeInt('year'),
+    month: t.exposeInt('month', { nullable: true, description: MONTH }),
+    day: t.exposeInt('day', { nullable: true }),
+  }),
+});
+const EventPartyType = builder.objectRef<EventParty>('EventParty').implement({
+  fields: (t) => ({
+    role: t.field({ type: EventRoleType, resolve: ({ role }) => role }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    slug: t.exposeString('slug', {
+      nullable: true,
+      description: 'Its state or its region on the map. Nothing if it is not one.',
+    }),
+    leaders: t.exposeString('leaders', { nullable: true, description: 'Who led it, in Spanish.' }),
+    won: t.exposeBoolean('won'),
+  }),
+});
+const LAST_DATE = 'The same as the first one if it was over at once.';
+const APPROXIMATE = 'It was around that date.';
+const SOURCE_CALENDAR = 'The one of the source.';
+const EVENT_PLACE = 'The slug of the city where it happened, if it is on the map.';
+const EventType = builder.objectRef<HistoricalEvent>('Event').implement({
+  description: 'What happened in a place on a date, such as a battle.',
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    kind: t.field({ type: EventKindType, resolve: ({ kind }) => kind }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    englishName: t.exposeString('englishName', { nullable: true }),
+    first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
+    last: t.field({
+      type: EventDateType,
+      description: LAST_DATE,
+      resolve: ({ last }) => last,
+    }),
+    approximate: t.exposeBoolean('approximate', { description: APPROXIMATE }),
+    calendar: t.field({
+      type: CalendarType,
+      description: SOURCE_CALENDAR,
+      resolve: ({ calendar }) => calendar,
+    }),
+    longitude: t.exposeFloat('longitude'),
+    latitude: t.exposeFloat('latitude'),
+    citySlug: t.exposeString('placeSlug', { nullable: true, description: EVENT_PLACE }),
+    cityName: t.exposeString('placeName', { nullable: true, description: 'In Spanish.' }),
+    result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
+    participants: t.field({
+      type: [EventPartyType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => partiesOfEvent(database, id),
+    }),
+  }),
+});
+builder.objectRef<EventChange>('EventChange').implement({
+  description: 'It happened on that date. It replaces all that the map has of it.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    eventKind: t.field({ type: EventKindType, resolve: ({ eventKind }) => eventKind }),
+    eventName: t.exposeString('eventName', { description: 'In Spanish.' }),
+    eventEnglishName: t.exposeString('eventEnglishName', { nullable: true }),
+    first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
+    last: t.field({
+      type: EventDateType,
+      description: LAST_DATE,
+      resolve: ({ last }) => last,
+    }),
+    approximate: t.exposeBoolean('approximate', { description: APPROXIMATE }),
+    calendar: t.field({
+      type: CalendarType,
+      description: SOURCE_CALENDAR,
+      resolve: ({ calendar }) => calendar,
+    }),
+    longitude: t.exposeFloat('longitude'),
+    latitude: t.exposeFloat('latitude'),
+    citySlug: t.exposeString('eventPlaceSlug', { nullable: true, description: EVENT_PLACE }),
+    cityName: t.exposeString('eventPlaceName', { nullable: true, description: 'In Spanish.' }),
+    result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
+    holds: t.exposeBoolean('eventHolds', {
+      description: 'False to take the event from the map.',
+    }),
+    participants: t.field({
+      type: [EventPartyType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => partiesOfEventChange(database, id),
+    }),
+  }),
+});
+
 const DisputeRole = builder.enumType('DisputeRole', {
   values: { CONTROLS: { value: 'controls' }, CLAIMS: { value: 'claims' } },
 } as const);
@@ -1023,6 +1144,45 @@ const RouteChangeInput = builder.inputType('RouteChangeInput', {
       required: true,
       description: 'The ones that it belonged to, or that used it. Only a river can have none.',
     }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
+const EventDateInput = builder.inputType('EventDateInput', {
+  description: `As exact as its source. ${YEAR}`,
+  fields: (t) => ({
+    year: t.int({ required: true }),
+    month: t.int({ description: MONTH }),
+    day: t.int({ description: 'Only with a month.' }),
+  }),
+});
+const EventPartyInput = builder.inputType('EventPartyInput', {
+  fields: (t) => ({
+    role: t.field({ type: EventRoleType, required: true }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    slug: t.string({ description: 'Its state or its region on the map, if it is one.' }),
+    leaders: t.string({ description: 'Who led it, in Spanish.' }),
+    won: t.boolean({ required: true }),
+  }),
+});
+const EventChangeInput = builder.inputType('EventChangeInput', {
+  description: 'All that the map will have of the event.',
+  fields: (t) => ({
+    slug: t.string({ description: 'Nothing for a new one.' }),
+    kind: t.field({ type: EventKindType, required: true }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string(),
+    holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
+    first: t.field({ type: EventDateInput, required: true }),
+    last: t.field({ type: EventDateInput, description: 'Nothing if it was over at once.' }),
+    approximate: t.boolean({ required: true, description: APPROXIMATE }),
+    calendar: t.field({ type: CalendarType, required: true, description: SOURCE_CALENDAR }),
+    longitude: t.float({ required: true }),
+    latitude: t.float({ required: true }),
+    city: t.string({ description: EVENT_PLACE }),
+    result: t.string({ description: 'In Spanish.' }),
+    participants: t.field({ type: [EventPartyInput], required: true }),
     source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),
@@ -1343,6 +1503,18 @@ builder.queryType({
       args: { slug: t.arg.string({ required: true }) },
       resolve: (_root, { slug }, { database }) => findRoute(database, slug),
     }),
+    events: t.field({
+      type: [EventType],
+      description: 'Of all the years, by name.',
+      complexity: { field: 1, multiplier: 50 },
+      resolve: (_root, _args, { database }) => listEvents(database),
+    }),
+    event: t.field({
+      type: EventType,
+      nullable: true,
+      args: { slug: t.arg.string({ required: true }) },
+      resolve: (_root, { slug }, { database }) => findEvent(database, slug),
+    }),
     relationTypes: t.field({
       type: [RelationKinds],
       resolve: (_root, _args, { database }) => listRelationTypes(database),
@@ -1524,6 +1696,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: RouteChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveRouteChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveEventChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: EventChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveEventChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveStagesChange: t.field({
       type: ChangeType,

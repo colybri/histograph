@@ -4,6 +4,7 @@ import { type BaseFiles, buildBase } from './base.ts';
 import { buildCities } from './cities.ts';
 import { buildDisputes } from './disputes.ts';
 import { overlap, type Period, planEpochs } from './epochs.ts';
+import { buildEvents } from './events.ts';
 import { buildPlaceNames } from './place-names.ts';
 import { buildRoutes } from './routes.ts';
 import type { Storage } from './storage.ts';
@@ -18,6 +19,7 @@ export interface Manifest {
   toponyms: string;
   ethnonyms: string;
   routes: string;
+  events: string;
   /** In order, and without gaps. Without files, there is no data for those years. */
   epochs: { from: number; to: number; files: { tiles: string; index: string } | null }[];
   sources: { title: string; url: string; license: string; attribution: string }[];
@@ -73,6 +75,7 @@ async function publish(
   const toponyms = await upload.json('toponyms', await buildPlaceNames(database, 'toponym'));
   const ethnonyms = await upload.json('ethnonyms', await buildPlaceNames(database, 'ethnonym'));
   const routes = await upload.json('routes', await buildRoutes(database));
+  const events = await upload.json('events', await buildEvents(database));
 
   // One connection, because the prepared territories live in a temporary table. Tippecanoe
   // already uses every processor, so building several epochs at once would not be faster.
@@ -115,7 +118,7 @@ async function publish(
     .orderBy('code')
     .execute();
   await upload.manifest({
-    ...{ base, cities, disputes, toponyms, ethnonyms, routes },
+    ...{ base, cities, disputes, toponyms, ethnonyms, routes, events },
     ...{ epochs, sources },
   });
   return { epochs: built, bytes: upload.bytes, heaviestTile: upload.heaviestTile };

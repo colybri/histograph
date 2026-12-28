@@ -86,6 +86,36 @@ query Change($id: ID!) {
         to
       }
     }
+    ... on EventChange {
+      eventKind
+      eventName
+      eventEnglishName
+      holds
+      longitude
+      latitude
+      citySlug
+      cityName
+      first {
+        year
+        month
+        day
+      }
+      last {
+        year
+        month
+        day
+      }
+      approximate
+      calendar
+      result
+      participants {
+        role
+        name
+        slug
+        leaders
+        won
+      }
+    }
     ... on KindChange {
       isRegion
     }

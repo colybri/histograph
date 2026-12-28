@@ -170,6 +170,10 @@
   cursor: pointer;
 }
 
+.atlas-panel li [aria-current="true"] {
+  font-weight: 700;
+}
+
 .atlas-search form {
   display: grid;
   gap: 0.25rem;

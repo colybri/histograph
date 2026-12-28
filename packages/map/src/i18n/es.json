@@ -48,6 +48,7 @@
     "toponyms": "Topónimos",
     "ethnonyms": "Etnónimos",
     "routes": "Rutas",
+    "events": "Sucesos",
     "relief": "Relieve"
   },
   "border": "De dónde sale esta frontera",
@@ -65,6 +66,40 @@
   },
   "routeStates": "Estados",
   "approximateRoute": "El trazado es aproximado.",
+  "months": [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+  ],
+  "around": "hacia",
+  "julian": "La fecha es del calendario juliano, el de su época.",
+  "eventKind": {
+    "battle": "Batalla",
+    "siege": "Asedio",
+    "treaty": "Tratado",
+    "other": "Suceso"
+  },
+  "eventRole": {
+    "attacker": "Atacante",
+    "defender": "Defensor",
+    "signatory": "Firmante",
+    "mediator": "Mediador",
+    "other": "También participó"
+  },
+  "won": "venció",
+  "ledBy": "Al mando:",
+  "result": "Resultado",
+  "eventPlace": "Lugar",
+  "allEvents": "Sucesos de todos los años",
   "usedBy": "Lo usaba",
   "refersTo": "Se refiere a",
   "approximatePoint": "El punto es aproximado.",

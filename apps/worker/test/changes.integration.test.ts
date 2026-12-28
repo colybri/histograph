@@ -1,6 +1,6 @@
 import { createDatabase, type Database, migrate } from '@histograph/db';
 import { startPostgis } from '@histograph/db/testing';
-import { toPostgresRange } from '@histograph/domain';
+import { toEdtf, toPostgresDays, toPostgresRange } from '@histograph/domain';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { importOnce, needsUpdate, updateMap } from '../src/changes/update-map.ts';
@@ -9,6 +9,7 @@ import { importCliopatria } from '../src/import/import-cliopatria.ts';
 import { importSpanishNames } from '../src/import/names.ts';
 import { buildCities } from '../src/tiles/cities.ts';
 import { buildDisputes } from '../src/tiles/disputes.ts';
+import { buildEvents } from '../src/tiles/events.ts';
 import { buildPlaceNames } from '../src/tiles/place-names.ts';
 import { buildRoutes } from '../src/tiles/routes.ts';
 import type { Storage } from '../src/tiles/storage.ts';
@@ -787,6 +788,105 @@ it('waits for the state of a road', async () => {
   expect(await problemOf(id)).toBe('no_entity');
   expect(await buildRoutes(database)).toEqual([]);
   await undo(id);
+});
+
+/** A change of a battle in 100, on a day of the Julian calendar. Without `event`, a new one. */
+async function publishEvent(
+  name: string,
+  {
+    event,
+    holds = true,
+    year = 100,
+    place = null,
+  }: {
+    event?: string;
+    holds?: boolean;
+    year?: number;
+    place?: string | null;
+  } = {},
+): Promise<string> {
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      ...{ author_id: author, entity_id: event ?? null, new_wikidata_id: null },
+      ...{ new_name_es: event ? null : name, new_name_en: null },
+      ...{ source_title: 'Annals', source_url: null, locator: 'p. 4' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const date = { year, month: 5, day: 3 };
+  const dating = { first: date, last: date, approximate: true, calendar: 'julian' as const };
+  await database
+    .insertInto('change_dated_event')
+    .values({
+      ...{ change_id: id, kind: 'battle', name_es: name, name_en: null, holds },
+      ...{ valid: toPostgresDays(dating), dated: toEdtf(dating), calendar: 'julian' },
+      ...{ location: 'SRID=4326;POINT(5 5)', place_id: place, result: 'Victoria imperial' },
+    })
+    .execute();
+  await database
+    .insertInto('change_dated_event_party')
+    .values([
+      {
+        ...{ change_id: id, position: 0, role: 'attacker', name: 'Imperio', won: true },
+        ...{ entity_id: await idOf('empire'), leaders: 'Un cónsul' },
+      },
+      {
+        ...{ change_id: id, position: 1, role: 'defender', name: 'Rebeldes', won: false },
+        ...{ entity_id: null, leaders: null },
+      },
+    ])
+    .execute();
+  return id;
+}
+
+it('adds a battle, changes it, takes it away, and gives back each version', async () => {
+  const before = await everything();
+  const added = await publishEvent('Batalla del Valle', { place: await idOf('enclave-city') });
+  // One that a change that is gone added does not matter.
+  const second = await publishEvent('Batalla del Alto', {
+    ...{ year: 90, place: '00000000-0000-4000-8000-0000000000e1' },
+  });
+  const late = await publishEvent('Batalla futura', { year: 300 });
+  await updateMap(database, storage);
+  const date = { year: 100, month: 5, day: 3 };
+  const first = {
+    ...{ slug: 'batalla-del-valle', name: 'Batalla del Valle', kind: 'battle', point: [5, 5] },
+    ...{ first: date, last: date, approximate: true, calendar: 'julian', from: 100, to: 100 },
+    ...{ place: { slug: 'enclave-city', name: 'Enclave' }, result: 'Victoria imperial' },
+    parties: [
+      {
+        ...{ role: 'attacker', name: 'Imperio', state: 'empire' },
+        ...{ leaders: 'Un cónsul', won: true },
+      },
+      { role: 'defender', name: 'Rebeldes', state: null, leaders: null, won: false },
+    ],
+    ...{ source: 'Annals', reference: null },
+  };
+  // In order, and without the one after the end of the map.
+  const all = await buildEvents(database);
+  expect(all).toMatchObject([{ slug: 'batalla-del-alto', from: 90, place: null }, first]);
+  expect(all[1]).toEqual(first);
+  expect(await problemOf(late)).toBe('no_years');
+  await undo(late);
+  await undo(second);
+
+  const changed = await publishEvent('Batalla del Río', { event: added });
+  await updateMap(database, storage);
+  expect(await buildEvents(database)).toMatchObject([
+    { slug: 'batalla-del-valle', name: 'Batalla del Río' },
+  ]);
+  const removed = await publishEvent('Batalla del Río', { event: added, holds: false });
+  await updateMap(database, storage);
+  expect(await buildEvents(database)).toEqual([]);
+
+  await undo(changed);
+  expect(await buildEvents(database)).toEqual([]);
+  await undo(removed);
+  expect(await buildEvents(database)).toEqual([first]);
+  await undo(added);
+  expect(await everything()).toEqual(before);
 });
 
 it('keeps an island in dispute that is too small for the sea of the map', async () => {
