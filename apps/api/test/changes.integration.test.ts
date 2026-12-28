@@ -117,6 +117,39 @@ it('proposes a region, which is not a state', async () => {
   expect(await isRegion()).toBe(false);
 });
 
+it('turns a state into a region, unless it is made of others', async () => {
+  const turn = (change: object) =>
+    panel.ask(
+      `mutation ($change: KindChangeInput!) {
+        saveKindChange(change: $change) { slug from to ... on KindChange { isRegion } }
+      }`,
+      people.emma.cookie,
+      {},
+      { change },
+    );
+  const { data } = await turn({ slug: 'rome', isRegion: true });
+  expect(data.saveKindChange).toEqual({ slug: 'rome', from: -26, to: 100, isRegion: true });
+  expect(code(await turn({ slug: 'rome', isRegion: false }))).toBe('SAME_KIND');
+  expect(code(await turn({ slug: 'rome-city', isRegion: true }))).toBe('BAD_INPUT');
+
+  const idOf = (slug: string) =>
+    panel.database
+      .selectFrom('entity')
+      .select('id')
+      .where('slug', '=', slug)
+      .executeTakeFirstOrThrow();
+  const { id } = await panel.database
+    .insertInto('entity_relation')
+    .values({
+      ...{ subject_id: (await idOf('greece')).id, object_id: (await idOf('rome')).id },
+      ...{ type: 'part_of', valid: '[0001-01-01,0002-01-01)' },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  expect(code(await turn({ slug: 'rome', isRegion: true }))).toBe('HAS_PARTS');
+  await panel.database.deleteFrom('entity_relation').where('id', '=', id).execute();
+});
+
 it('leaves each draft to its author and to administrators', async () => {
   const { id } = (await save('emma', draft)).data.saveStateChange;
   expect(code(await save('reader', draft))).toBe('FORBIDDEN');

@@ -229,7 +229,7 @@ function PartyFields({ title, party, all, onEdit, onRemove }: PartyFieldsProps) 
         onChange={({ target }) => onEdit({ name: target.value })}
       />
       <EntityPicker
-        kind="POLITY"
+        kinds={['POLITY']}
         label={t.partyState}
         hint={t.partyStateHint}
         entity={slug ? { slug, name: name || slug } : null}

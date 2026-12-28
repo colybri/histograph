@@ -2,9 +2,10 @@ import type { Database, Schema } from '@histograph/db';
 import { type RawBuilder, sql, type Transaction } from 'kysely';
 import { toSlug } from '../import/cliopatria.ts';
 import { colour } from '../import/contributions.ts';
-import { affect, findAffected, locateCities } from './city-states.ts';
+import { affect, findAffected, HOLDING, locateCities } from './city-states.ts';
 import {
   stackColours,
+  stackKinds,
   stackNames,
   stackRelations,
   stackTerritories,
@@ -24,7 +25,7 @@ class CannotApply extends Error {
 
 interface Published {
   id: string;
-  kind: 'state' | 'city' | 'relation' | 'name' | 'colour' | 'dispute' | 'stages';
+  kind: 'state' | 'city' | 'relation' | 'name' | 'colour' | 'dispute' | 'stages' | 'kind';
   entityId: string | null;
   nameEs: string | null;
   nameEn: string | null;
@@ -37,7 +38,7 @@ interface Published {
   type: string | null;
   objectId: string | null;
   holds: boolean | null;
-  /** Without the years after the end of the map. A colour has no years, and here it is ''. */
+  /** Without the years after the end of the map. A colour and a kind have none, and here it is ''. */
   valid: string;
 }
 
@@ -87,6 +88,7 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
         WHEN y.change_id IS NOT NULL THEN 'city'
         WHEN n.change_id IS NOT NULL THEN 'name'
         WHEN h.change_id IS NOT NULL THEN 'colour'
+        WHEN k.change_id IS NOT NULL THEN 'kind'
         WHEN d.change_id IS NOT NULL THEN 'dispute'
         WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
       coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, g.valid) * daterange(NULL, (
@@ -98,6 +100,7 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
     LEFT JOIN change_relation r ON r.change_id = c.id
     LEFT JOIN change_name n ON n.change_id = c.id
     LEFT JOIN change_colour h ON h.change_id = c.id
+    LEFT JOIN change_kind k ON k.change_id = c.id
     LEFT JOIN change_dispute d ON d.change_id = c.id
     LEFT JOIN change_stages g ON g.change_id = c.id
     WHERE ${which}
@@ -130,7 +133,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
   const how = {
     ...{ state: applyBorders, city: applyCity, relation: applyRelation },
     ...{ name: applyName, colour: applyColour, dispute: applyDispute },
-    stages: applyStages,
+    ...{ stages: applyStages, kind: applyKind },
   };
   await how[change.kind](tx, change, entity, layer);
   await redraw(tx, change, entity);
@@ -140,7 +143,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
 const TABLES = [
   ...(['territory_version', 'entity_relation', 'city_version'] as const),
   ...(['dispute_version', 'stage_version'] as const),
-  ...(['name_version', 'colour_version', 'entity'] as const),
+  ...(['name_version', 'colour_version', 'kind_version', 'entity'] as const),
 ] as const;
 
 /** The versions that the change covered show again, except where a later one covers them. */
@@ -163,6 +166,8 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackNames(tx, entity);
   } else if (kind === 'colour') {
     await stackColours(tx, entity);
+  } else if (kind === 'kind') {
+    await settleKind(tx, entity);
   } else if (kind === 'stages') {
     await stackWhole(tx, 'stage_version', entity);
   } else if (kind === 'dispute') {
@@ -188,11 +193,6 @@ async function forgetSources(tx: Transaction<Schema>): Promise<void> {
   `.execute(tx);
 }
 
-/** The relations that say which colour the map gives to a state or to a region. */
-const COLOURING = [
-  ...['part_of', 'region_part_of', 'region_vassal_of', 'region_held_by', 'region_inside'],
-];
-
 /** Which years of the map have to be drawn again. */
 async function redraw(
   tx: Transaction<Schema>,
@@ -201,7 +201,7 @@ async function redraw(
 ): Promise<void> {
   // The map draws the borders, and gives the members of an empire and the regions its colour.
   const drawn =
-    kind === 'state' || (type !== null && COLOURING.includes(type))
+    kind === 'state' || (type !== null && HOLDING.includes(type))
       ? sql`${valid}::daterange::datemultirange`
       : null;
   const life = sql`(
@@ -209,7 +209,7 @@ async function redraw(
     WHERE entity_id = ${entity} OR (${kind === 'colour'} AND ${entity} IN (realm_id, painted_as))
   )`;
   const years =
-    kind === 'colour'
+    kind === 'colour' || kind === 'kind'
       ? life
       : kind === 'name'
         ? sql`${life} * (SELECT range_agg(valid) FROM name_version WHERE change_id = ${id})`
@@ -448,6 +448,33 @@ async function applyColour(
   await stackColours(tx, entity);
 }
 
+/** Its borders and its links stay as they are. Only what they mean changes. */
+async function applyKind(
+  tx: Transaction<Schema>,
+  { id }: Published,
+  entity: string,
+  layer: string,
+): Promise<void> {
+  // The one that it had before the first change, to give it back.
+  await sql`
+    INSERT INTO kind_version (entity_id, layer, kind)
+    SELECT id, 0, kind FROM entity WHERE id = ${entity}
+    ON CONFLICT DO NOTHING
+  `.execute(tx);
+  await sql`
+    INSERT INTO kind_version (entity_id, layer, kind, change_id)
+    SELECT ${entity}, ${layer}, kind, ${id} FROM change_kind WHERE change_id = ${id}
+  `.execute(tx);
+  await settleKind(tx, entity);
+}
+
+/** The cities belong to the states, also the ones of a region. */
+async function settleKind(tx: Transaction<Schema>, entity: string): Promise<void> {
+  await stackKinds(tx, entity);
+  await findAffected(tx, entity, '(,)');
+  await locateCities(tx);
+}
+
 async function applyRelation(
   tx: Transaction<Schema>,
   change: Published,
@@ -485,6 +512,13 @@ async function settleRelation(
     sql`r.type = ${type} AND ((r.subject_id = ${subject} AND r.object_id = ${objectId})
       OR (r.subject_id = ${objectId} AND r.object_id = ${subject}))`,
   );
+  // The cities of a region go with it to another state.
+  const { rows } = await sql`
+    SELECT FROM entity WHERE id = ${subject} AND kind = 'region'
+  `.execute(tx);
+  if (!rows.length || type === null || !HOLDING.includes(type)) return;
+  await findAffected(tx, subject, '(,)');
+  await locateCities(tx);
 }
 
 const cite = (

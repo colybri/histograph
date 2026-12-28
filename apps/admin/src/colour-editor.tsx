@@ -33,7 +33,7 @@ export function ColourEditor({ change }: { change: ChangeOf<'ColourChange'> | nu
     >
       <ErrorMessage>{error}</ErrorMessage>
       <EntityPicker
-        kind="POLITY"
+        kinds={['POLITY']}
         label={t.kinds.POLITY.find}
         entity={state}
         onChoose={(chosen) => {

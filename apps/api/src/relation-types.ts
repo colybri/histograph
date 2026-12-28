@@ -10,6 +10,8 @@ export interface RelationKind {
   inverse: string;
   both_ways: boolean;
   custom: boolean;
+  /** Whether a region can also be its subject, instead of a state. */
+  regions: boolean;
 }
 
 export const listRelationTypes = (database: Database): Promise<RelationKind[]> =>

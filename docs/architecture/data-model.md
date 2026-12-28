@@ -145,15 +145,17 @@ Una región es una entidad de clase `region`, con sus nombres y sus versiones de
 
 | Tipo | Va a | Se lee |
 | --- | --- | --- |
-| `region_part_of` | un estado | Parte del estado |
-| `region_vassal_of` | un estado | Región vasalla de |
 | `region_held_by` | un estado | Controlada de hecho por |
+| `part_of` | un estado | Parte de |
+| `vassal_of`, `nominal_vassal_of` | un estado | Vasallo de, Vasallo nominal de |
 | `region_inside` | otra región | Dentro de la región |
 | `gives_rise_to` | un estado | Da lugar a |
 
-- El mapa la pinta del color de quien la controla de hecho o, si no hay nadie, del estado del que es parte o, por último, vasalla. Sin vínculo propio sigue a la región que la contiene, y sin ninguno tiene su color.
+Los tipos que tienen `regions` en `relation_type` salen de un estado o de una región. Por eso un estado puede pasar a ser región, o al revés, sin tocar sus vínculos. Un imperio formado por otros no puede, porque el mapa lo dibuja como la suma de sus partes.
+
+- El mapa pinta la región del color del primer estado que encuentre, en el orden de la tabla. Sin estado propio sigue a la región de la que depende, y sin ninguno tiene su color.
 - `map_territory` da ese estado en `painted_as`, y parte los años de unas fronteras cada vez que cambia. Lo mismo hace con un estado cuando entra en un imperio o sale de él. Las fronteras guardadas siguen siendo una sola versión.
-- Las ciudades se deducen solo de las fronteras de los estados.
+- Una ciudad que no está dentro de ningún estado pertenece al que tiene la región que la rodea. Hace falta en los imperios compuestos, que no cuentan como terreno propio.
 
 ## Etapas
 
@@ -205,6 +207,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_name`: cómo se llamó un estado o una ciudad, en español, en inglés o en los dos.
 - `change_stages`: todas las etapas que tendrá un estado, que están en `change_stage`.
 - `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
+- `change_kind`: si una entidad es un estado o una región. Tampoco cita una fuente.
 - `change_colour`: el color de un estado y su tono dentro de un imperio. No cita ninguna fuente, porque es una decisión de quien edita el mapa.
 
 El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0014](../adr/0014-own-data-model.md).
@@ -229,7 +232,7 @@ El worker aplica los cambios en el orden en que se publicaron:
 - Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
 - De una ciudad, de una zona en disputa o de las etapas de un estado solo cuenta la última versión entera, la que tiene `current`.
 - Un nombre que llega a un extremo de la vida de lo que nombra no tiene límite por ese lado. Así sigue siendo el último, y vale también para los años que se añadan después. El `slug` no cambia con el nombre, para que las direcciones sigan funcionando.
-- Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación.
+- Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación. Lo mismo hace `kind_version` con la clase, estado o región.
 - Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.
 - Un `located_in` tapa cualquier otro de esa ciudad en esos años, porque solo puede estar en un estado. Lo que dice una persona tapa siempre lo deducido de las fronteras.
 - El estado deducido de una ciudad no tiene versiones: se calcula otra vez cuando cambian las fronteras de su alrededor. Si un cambio mete la ciudad en un estado donde no estaba, sale de los demás.

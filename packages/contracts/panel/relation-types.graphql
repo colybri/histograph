@@ -6,5 +6,6 @@ query RelationTypes {
     custom
     subject
     object
+    regions
   }
 }

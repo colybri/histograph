@@ -37,12 +37,13 @@ export function RelationTypes() {
             </tr>
           </thead>
           <tbody>
-            {types.map(({ code, name, inverse, subject, object, custom }) => (
+            {types.map(({ code, name, inverse, subject, object, regions, custom }) => (
               <tr key={code}>
                 <th scope="row">{name}</th>
                 <td>{inverse}</td>
                 <td>
-                  {t.kinds[subject].name} → {t.kinds[object].name}
+                  {t.kinds[subject].name}
+                  {regions && ` / ${t.kinds.REGION.name}`} → {t.kinds[object].name}
                 </td>
                 <td>
                   <code>{code}</code>

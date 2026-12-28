@@ -15,6 +15,7 @@ import {
   type DisputeChange,
   deleteChange,
   findChange,
+  type KindChange,
   listChanges,
   type NameChange,
   type RelationChange,
@@ -23,6 +24,7 @@ import {
   saveCityChange,
   saveColourChange,
   saveDisputeChange,
+  saveKindChange,
   saveNameChange,
   saveRelationChange,
   saveStagesChange,
@@ -450,7 +452,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
     ({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
-      stages: 'StagesChange',
+      ...{ stages: 'StagesChange', kind: 'KindChange' },
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -571,6 +573,13 @@ builder.objectRef<NameChange>('NameChange').implement({
     newEnglishName: t.exposeString('newEnglishName', { nullable: true }),
   }),
 });
+builder.objectRef<KindChange>('KindChange').implement({
+  description: 'It is a region and not a state, or the other way round, in all its years.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    isRegion: t.boolean({ resolve: ({ newKind }) => newKind === 'region' }),
+  }),
+});
 builder.objectRef<ColourChange>('ColourChange').implement({
   description: 'The colour of a state in all its years, which are the ones of the change.',
   interfaces: [ChangeType],
@@ -667,6 +676,9 @@ const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement
       type: EntityKind,
       resolve: ({ subject_kind }) => subject_kind as Entity['kind'],
     }),
+    regions: t.exposeBoolean('regions', {
+      description: 'Whether it can also go from a region, instead of from `subject`.',
+    }),
     object: t.field({
       type: EntityKind,
       resolve: ({ object_kind }) => object_kind as Entity['kind'],
@@ -750,6 +762,13 @@ const NameChangeInput = builder.inputType('NameChangeInput', {
     from: t.int({ required: true }),
     to: t.int({ required: true }),
     source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+const KindChangeInput = builder.inputType('KindChangeInput', {
+  fields: (t) => ({
+    slug: t.string({ required: true }),
+    isRegion: t.boolean({ required: true, description: 'If not, it is a state.' }),
     note: t.string(),
   }),
 });
@@ -1153,6 +1172,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: NameChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveNameChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveKindChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: KindChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveKindChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveColourChange: t.field({
       type: ChangeType,

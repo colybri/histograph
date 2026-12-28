@@ -18,6 +18,9 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
     ... on StateChange {
       isRegion
     }
+    ... on KindChange {
+      isRegion
+    }
     ... on NameChange {
       newName
       newEnglishName

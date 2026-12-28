@@ -17,18 +17,20 @@ export type EntityKind = Found[number]['kind'];
 const PAUSE_MS = 250;
 
 interface Props {
-  /** Without it, any of them. */
-  kind?: EntityKind;
+  /** Without them, any of them. */
+  kinds?: readonly EntityKind[];
   label: string;
   hint?: string;
   entity: Entity | null;
-  onChoose: (entity: Entity) => void;
+  onChoose: (entity: Entity & { kind: EntityKind }) => void;
 }
-export function EntityPicker({ kind, label, hint, entity, onChoose }: Props) {
+export function EntityPicker({ kinds, label, hint, entity, onChoose }: Props) {
   const [text, setText] = useState('');
   const [found, setFound] = useState<Found>();
   const [error, setError] = useState('');
   const query = text.trim();
+  /** As a text, because the list is another one each time. */
+  const wanted = kinds?.join();
 
   useEffect(() => {
     setError('');
@@ -36,7 +38,7 @@ export function EntityPicker({ kind, label, hint, entity, onChoose }: Props) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       ask(operations.FindEntities, { text: query }, controller.signal).then(
-        ({ search }) => setFound(search.filter((one) => !kind || one.kind === kind)),
+        ({ search }) => setFound(search.filter((one) => !wanted || wanted.includes(one.kind))),
         (problem) => {
           if (!controller.signal.aborted) setError(errorText(problem));
         },
@@ -46,7 +48,7 @@ export function EntityPicker({ kind, label, hint, entity, onChoose }: Props) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, kind]);
+  }, [query, wanted]);
 
   return (
     <div className="field">
@@ -71,13 +73,13 @@ export function EntityPicker({ kind, label, hint, entity, onChoose }: Props) {
       </p>
       {found && found.length > 0 && (
         <ul className="found">
-          {found.map(({ slug, name, firstYear, lastYear }) => (
+          {found.map(({ slug, name, kind, firstYear, lastYear }) => (
             <li key={slug}>
               <button
                 type="button"
                 className="secondary"
                 onClick={() => {
-                  onChoose({ slug, name });
+                  onChoose({ slug, name, kind });
                   setText('');
                 }}
               >

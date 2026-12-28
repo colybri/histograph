@@ -86,7 +86,12 @@ export function StagesEditor({ change }: { change: ChangeOf<'StagesChange'> | nu
       }}
     >
       <ErrorMessage>{error}</ErrorMessage>
-      <EntityPicker kind="POLITY" label={t.kinds.POLITY.find} entity={state} onChoose={choose} />
+      <EntityPicker
+        kinds={['POLITY']}
+        label={t.kinds.POLITY.find}
+        entity={state}
+        onChoose={choose}
+      />
       <p>{t.stagesHint}</p>
       {stages.map((stage, i) => (
         <StageFields
