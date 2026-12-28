@@ -30,7 +30,9 @@ export interface Schema {
     kind: string;
     slug: string;
     wikidata_id: string | null;
-    status: Status;
+    status: Status | 'merged';
+    /** The one that has its years on the map now. */
+    merged_into: Generated<string | null>;
     hue: Generated<number>;
     shade: Generated<number>;
     change_id: Generated<string | null>;
@@ -245,7 +247,7 @@ export interface Schema {
   change_batch: {
     id: Generated<string>;
     name: string;
-    format: 'geojson' | 'csv' | 'transfer';
+    format: 'geojson' | 'csv' | 'transfer' | 'merge';
     content: Buffer | null;
     status: Generated<'waiting' | 'done' | 'failed'>;
     errors: Generated<string>;
@@ -278,6 +280,11 @@ export interface Schema {
     border_precision: 'approximate' | 'moderate' | 'legal';
     /** The outline of an empire. Its members have the land. */
     composed: Generated<boolean>;
+  };
+  change_merge: {
+    change_id: string;
+    valid: string;
+    into_id: string;
   };
   change_city: {
     change_id: string;

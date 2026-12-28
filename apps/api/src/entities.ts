@@ -50,7 +50,10 @@ const entityColumns = sql`
 
 export async function findEntity(database: Database, slug: string): Promise<Entity | undefined> {
   const { rows } = await sql<Entity>`
-    SELECT ${entityColumns} FROM entity e WHERE e.slug = ${slug} AND e.status = 'published'
+    SELECT ${entityColumns} FROM entity e
+    -- The address of one that was merged leads to the one that took it.
+    WHERE e.id = (SELECT current_entity(id) FROM entity WHERE slug = ${slug})
+      AND e.status = 'published'
   `.execute(database);
   return rows[0];
 }

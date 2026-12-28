@@ -129,12 +129,15 @@ export async function locateCities(tx: Transaction<Schema>): Promise<void> {
   // A composed empire is not among the pieces, so its regions are what says where it is.
   await sql`
     CREATE TEMP TABLE regional ON COMMIT DROP AS
-    WITH around AS MATERIALIZED (
-      SELECT city_id, t.entity_id AS region_id, alone.years, period
-      FROM alone JOIN territory_version t ON ST_Intersects(t.geom, location)
-        AND t.hypothesis = 'main' AND t.status = 'published'
-      JOIN entity e ON e.id = t.entity_id AND e.kind = 'region' AND e.status = 'published'
-      CROSS JOIN LATERAL unnest(t.shown) AS period
+    -- The regions first, because they are few, and looking for a city in borders is slow.
+    WITH region AS MATERIALIZED (
+      SELECT entity_id, shown, geom FROM territory_version t JOIN entity e ON e.id = entity_id
+      WHERE hypothesis = 'main' AND t.status = 'published'
+        AND e.kind = 'region' AND e.status = 'published'
+    ), around AS MATERIALIZED (
+      SELECT city_id, entity_id AS region_id, alone.years, period
+      FROM alone JOIN region ON ST_Intersects(geom, location)
+      CROSS JOIN LATERAL unnest(shown) AS period
       WHERE alone.years && period
     )
     SELECT city_id, holder_id AS state_id, region_id, years * datemultirange(valid) AS years

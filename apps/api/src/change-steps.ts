@@ -1,6 +1,6 @@
 import type { Database } from '@histograph/db';
 import { hasRole } from '@histograph/domain';
-import { sql } from 'kysely';
+import { type RawBuilder, sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type Change, findChange } from './changes.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
@@ -94,14 +94,23 @@ export async function historyOf(database: Database, id: string): Promise<ChangeE
     .execute();
 }
 
+/** A published merge that takes one of these off the map, even if the map does not know it yet. */
+const mergeOf = (entities: RawBuilder<unknown>) => sql`
+  SELECT FROM change_merge merge JOIN change merging ON merging.id = merge.change_id
+  WHERE merging.status = 'published' AND merging.id <> c.id AND merging.entity_id IN (${entities})
+`;
+
 /** Undoing the change that added them can have removed them since the draft was saved. */
 async function requireEntities(database: Database, id: string): Promise<void> {
   const { rows } = await sql`
     SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id
+    LEFT JOIN change_merge m ON m.change_id = c.id
     WHERE c.id = ${id}
       AND (entity_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = entity_id)
         OR EXISTS (SELECT FROM dispute_version WHERE dispute_id = entity_id))
       AND (object_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = object_id))
+      AND (into_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = into_id))
+      AND NOT EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id`)})
   `.execute(database);
   if (!rows.length) throw fail('NOT_ON_MAP', 'What it changes is no longer on the map');
 }
@@ -148,11 +157,17 @@ export async function countLater(database: Database, change: Change): Promise<nu
   return rows[0]?.total ?? 0;
 }
 
-/** A state that a change adds takes its id. Others can change it afterwards. */
+/**
+ * A state that a change adds takes its id. Others can change it afterwards. And what a merge has
+ * copied from a state does not change with it, so the merge goes first.
+ */
 async function requireUnused(database: Database, id: string): Promise<void> {
   const { rows } = await sql`
     SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id
-    WHERE status = 'published' AND (entity_id = ${id} OR object_id = ${id}) LIMIT 1
+    LEFT JOIN change_merge m ON m.change_id = c.id
+    WHERE (status = 'published' AND ${id}::uuid IN (entity_id, object_id, into_id))
+      OR (c.id = ${id} AND EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id`)}))
+    LIMIT 1
   `.execute(database);
   if (rows.length) throw fail('IN_USE', 'Undo first the later changes to what it added');
 }

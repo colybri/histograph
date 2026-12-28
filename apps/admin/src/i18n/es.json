@@ -77,10 +77,12 @@
     "SAME_STATE": "Ya tiene ese vínculo con ese estado en todos esos años.",
     "REGION_NOT_DRAWN": "La región no tiene fronteras en esos años.",
     "TOO_MANY_BORDERS": "Las fronteras cambian demasiadas veces en esos años. Hazlo por partes.",
+    "NOT_SEVERAL": "Elige el estado que se queda y al menos otro.",
+    "MERGED_WITH_ITSELF": "El estado que se queda está también entre los que se unen a él.",
     "NOT_BOTH": "Elige los dos extremos de la relación.",
     "NO_REASON": "Escribe por qué lo rechazas.",
     "NOT_ON_MAP": "Lo que cambia ya no está en el mapa. Devuélvelo a borrador y elígelo de nuevo.",
-    "IN_USE": "Otros cambios publicados dependen de lo que este añadió. Deshaz antes esos.",
+    "IN_USE": "Otros cambios publicados dependen de este, como la unión con otro estado. Deshaz antes esos.",
     "TOO_BIG": "El fichero es demasiado grande: el máximo son 20 MB.",
     "TYPE_EXISTS": "Ya hay un tipo de relación con ese nombre.",
     "TYPE_IN_USE": "Hay cambios que usan este tipo, así que no se puede borrar.",
@@ -156,6 +158,7 @@
     "estado": "Cambiar un estado",
     "region": "Cambiar una región",
     "traspaso": "Pasar una región a otro estado",
+    "union": "Unir varios estados en uno",
     "clase": "Convertir un estado en región, o al revés",
     "etapas": "Cambiar las etapas de un estado",
     "ciudad": "Cambiar una ciudad",
@@ -207,11 +210,17 @@
   "toRegion": "Pasa a ser región",
   "toState": "Pasa a ser estado",
   "transferHint": "Prepara a la vez el final de los vínculos que tenía, el nuevo, y las fronteras de los estados que la pierden y la ganan. Se guardan como borradores, para que los revises antes de enviarlos.",
-  "prepareTransfer": "Preparar los cambios",
+  "prepareChanges": "Preparar los cambios",
   "newHolder": "Buscar el estado al que pasa",
   "newHold": "Vínculo con ese estado",
   "newHoldHint": "«Controlada de hecho por» no termina los demás vínculos: puede seguir siendo parte de otro estado.",
-  "transferReady": "Abre cada borrador para ver las fronteras calculadas, corregirlas o borrarlo. Cuando estén bien, envíalos todos a revisión.",
+  "mergeHint": "Uno se queda, y recibe las fronteras, los nombres y los vínculos de los demás en los años en que él no estaba. Cada uno pasa a ser una etapa de su historia. Se guarda todo como borradores.",
+  "mergeInto": "Buscar el estado que se queda",
+  "mergeOthers": "Buscar los que se unen a él",
+  "mergedOnes": "Se unen a él",
+  "mergeLeaves": "Buscar el que se une a otro",
+  "leaveOut": "Quitar de la lista",
+  "mergesInto": "Se une a",
   "mismatches": "No coincide con las regiones del mapa:",
   "mismatchProblems": {
     "LEFT_OUT": "Deja fuera terreno de su región {name}.",
@@ -348,7 +357,7 @@
     "365": "Un año"
   },
   "withKey": "Con la clave",
-  "files": "Ficheros y traspasos",
+  "files": "Ficheros, traspasos y uniones",
   "file": "Fichero",
   "upload": "Subir un fichero",
   "send": "Enviar",
@@ -382,8 +391,21 @@
   "uploadAgain": "Subirlo corregido",
   "fileNotFound": "Este fichero ya no existe.",
   "more": "Ver más",
-  "wholeFileSteps": "Todo el fichero a la vez",
-  "wholeTransferSteps": "Todo el traspaso a la vez",
+  "batchKinds": {
+    "FILE": {
+      "steps": "Todo el fichero a la vez"
+    },
+    "TRANSFER": {
+      "name": "Pasar una región a otro estado",
+      "ready": "Abre cada borrador para ver las fronteras calculadas, corregirlas o borrarlo. Cuando estén bien, envíalos todos a revisión.",
+      "steps": "Todo el traspaso a la vez"
+    },
+    "MERGE": {
+      "name": "Unir estados en uno",
+      "ready": "Abre el borrador de las etapas para ajustar sus nombres y sus años. Cuando todo esté bien, envíalo a revisión.",
+      "steps": "Toda la unión a la vez"
+    }
+  },
   "batchSteps": {
     "SUBMIT": "Enviar todos a revisión",
     "PUBLISH": "Publicar todos",

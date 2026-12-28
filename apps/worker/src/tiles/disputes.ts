@@ -50,7 +50,7 @@ export async function buildDisputes(database: Database): Promise<DisputesFile> {
           'from', extract(year FROM lower(p.valid))::int,
           'to', extract(year FROM upper(p.valid) - 1)::int
         ) ORDER BY position), '[]')
-        FROM dispute_party p LEFT JOIN entity e ON e.id = p.entity_id WHERE p.version_id = d.version_id
+        FROM dispute_party p LEFT JOIN entity e ON e.id = current_entity(p.entity_id) WHERE p.version_id = d.version_id
       ) AS parties
     -- The large ones go first, so that the small ones end up on top.
     FROM dispute d

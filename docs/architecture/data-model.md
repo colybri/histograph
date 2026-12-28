@@ -28,7 +28,8 @@ erDiagram
     text kind "polity, city, region, person..."
     text slug UK
     text wikidata_id
-    text status "draft, review, published"
+    text status "draft, review, published, merged"
+    uuid merged_into "el estado que lo tiene ahora"
     int hue "color en el mapa"
     int shade "tono dentro de un imperio"
   }
@@ -173,6 +174,16 @@ Una etapa es un nombre con sus años en la historia de un estado, como la Repúb
 
 `stage_version` es una versión de todas las etapas de un estado, y `stage`, cada una de ellas. Se editan juntas, en un solo cambio, para que siempre encajen: mover el límite entre dos toca las dos a la vez. Cada etapa guarda su fuente, y conserva la que tenía si el cambio no la toca.
 
+## Unir estados
+
+Algunos estados llegan de las fuentes repartidos en varios, uno por etapa, o repetidos. Al unirlos, uno se queda y los demás salen del mapa: su `entity` pasa a `merged`, y `merged_into` dice quién lo tiene ahora. Su dirección lleva al que se queda.
+
+El que se queda recibe una copia de las fronteras, con sus fuentes, y de los nombres en los años en que no tenía fronteras. En los años que comparten mandan las suyas. También recibe las relaciones, salvo de qué era parte o vasallo en los años que comparten.
+
+El otro conserva todo lo suyo, así que deshacer es quitar las copias y volver a mostrarlo. Mientras siga publicada, la unión impide publicar otros cambios sobre el que salió y deshacer aquellos de los que depende.
+
+La mutación `mergeStates` prepara de una vez, como borradores de un `change_batch` de formato `merge`, una unión por cada estado que sale y las etapas del que se queda: una por cada estado, con su nombre, y dentro las que ya tuviera. Dos regiones también se pueden unir, una a una, con `saveMergeChange`.
+
 ## Disputas
 
 Una zona en disputa no es de nadie en el modelo: `dispute_version` guarda su forma y sus años, y `dispute_party`, quién la controla (`controls`) y quién la reclama (`claims`), cada uno con sus años. Una parte puede no ser un estado del mapa, como Palestina, y entonces solo tiene nombre.
@@ -218,13 +229,14 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_stages`: todas las etapas que tendrá un estado, que están en `change_stage`.
 - `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
 - `change_kind`: si una entidad es un estado o una región. Tampoco cita una fuente.
+- `change_merge`: el estado o la región que recibe lo de otro, que sale del mapa.
 - `change_colour`: el color de un estado y su tono dentro de un imperio. No cita ninguna fuente, porque es una decisión de quien edita el mapa.
 
 El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0014](../adr/0014-own-data-model.md).
 
 `api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
 
-`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila. También agrupa los cambios de un [traspaso](#pasar-una-región-a-otro-estado).
+`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila. También agrupa los cambios de un [traspaso](#pasar-una-región-a-otro-estado) y de una [unión](#unir-estados).
 
 `change_event` guarda el historial: cada paso, con quién lo dio, cuándo y su comentario.
 

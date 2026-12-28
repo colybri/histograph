@@ -26,6 +26,10 @@ query Change($id: ID!) {
       latitude
       since
     }
+    ... on MergeChange {
+      intoSlug
+      intoName
+    }
     ... on NameChange {
       newName
       newEnglishName

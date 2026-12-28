@@ -2,7 +2,7 @@ import type { Database } from '@histograph/db';
 import { toPostgresRange } from '@histograph/domain';
 import { sql } from 'kysely';
 import type { Viewer } from './auth.ts';
-import { type Batch, findBatch } from './batches.ts';
+import { type Batch, findBatch, openBatch } from './batches.ts';
 import {
   type CommonInput,
   findId,
@@ -64,16 +64,7 @@ export async function transferRegion(
     if (!drawn) throw fail('REGION_NOT_DRAWN', `"${region}" has no borders in those years`);
     if (same) throw fail('SAME_STATE', `"${region}" already has that link with "${state}"`);
 
-    const { id } = await transaction
-      .insertInto('change_batch')
-      .values({
-        ...{ name, format: 'transfer', status: 'done', content: null, member_id: viewer.id },
-        ...{ api_key_id: null, idempotency_key: null },
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    let row = 0;
-    const origin = () => ({ apiKeyId: null, batch: { id, row: ++row } });
+    const { id, origin } = await openBatch(transaction, viewer, 'transfer', name);
 
     // Everything is read before saving, although drafts do not change the map.
     const links = await linksToEnd(transaction, regionId, stateId, type, valid);

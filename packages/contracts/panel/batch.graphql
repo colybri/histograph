@@ -3,7 +3,7 @@ query Batch($id: ID!) {
     name
     author
     apiKey
-    isTransfer
+    kind
     createdAt
     status
     total

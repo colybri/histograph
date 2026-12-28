@@ -21,6 +21,9 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
     ... on KindChange {
       isRegion
     }
+    ... on MergeChange {
+      intoName
+    }
     ... on NameChange {
       newName
       newEnglishName

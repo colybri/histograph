@@ -1,0 +1,5 @@
+mutation MergeStates($merge: StateMergeInput!) {
+  mergeStates(merge: $merge) {
+    id
+  }
+}

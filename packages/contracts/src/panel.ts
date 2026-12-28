@@ -4,6 +4,15 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> =
   T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+/** What its changes have in common. */
+export type BatchKind =
+  /** Someone sent them in a file. */
+  | 'FILE'
+  /** Several states become one. */
+  | 'MERGE'
+  /** A region goes to another state. */
+  | 'TRANSFER';
+
 export type BatchStatus =
   /** All its changes are saved. */
   | 'DONE'
@@ -147,6 +156,15 @@ export type MemberRole =
   /** Sees the panel. */
   | 'READER';
 
+export type MergeChangeInput = {
+  /** The slug of the one that takes its years. */
+  into: string;
+  note: string | null | undefined;
+  /** The one that leaves the map. */
+  slug: string;
+  source: SourceInput;
+};
+
 export type MismatchProblem =
   /** The state has the region, but not all its land. */
   | 'LEFT_OUT'
@@ -286,6 +304,15 @@ export type StateChangeInput = {
   to: number;
 };
 
+export type StateMergeInput = {
+  note: string | null | undefined;
+  /** The slugs of the ones that it takes. */
+  others: Array<string>;
+  source: SourceInput;
+  /** The slug of the one that stays. */
+  state: string;
+};
+
 export type AddMemberMutationVariables = Exact<{
   name: string;
   email: string;
@@ -328,7 +355,7 @@ export type BatchQuery = {
     name: string;
     author: string;
     apiKey: string | null;
-    isTransfer: boolean;
+    kind: BatchKind;
     createdAt: string;
     status: BatchStatus;
     total: number;
@@ -353,7 +380,7 @@ export type BatchesQuery = {
     name: string;
     author: string;
     apiKey: string | null;
-    isTransfer: boolean;
+    kind: BatchKind;
     createdAt: string;
     status: BatchStatus;
     total: number;
@@ -440,6 +467,22 @@ export type ChangeQuery = {
     | {
         __typename: 'KindChange';
         isRegion: boolean;
+        id: string;
+        editable: boolean;
+        batchId: string | null;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+      }
+    | {
+        __typename: 'MergeChange';
+        intoSlug: string | null;
+        intoName: string;
         id: string;
         editable: boolean;
         batchId: string | null;
@@ -592,6 +635,24 @@ export type ChangesQuery = {
     | {
         __typename: 'KindChange';
         isRegion: boolean;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'MergeChange';
+        intoName: string;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -779,6 +840,12 @@ export type MembersQuery = {
   members: Array<{ id: string; name: string; email: string; role: MemberRole; active: boolean }>;
 };
 
+export type MergeStatesMutationVariables = Exact<{
+  merge: StateMergeInput;
+}>;
+
+export type MergeStatesMutation = { mergeStates: { id: string } };
+
 export type NamesQueryVariables = Exact<{
   slug: string;
 }>;
@@ -841,6 +908,15 @@ export type ReviewQuery = {
       }
     | {
         __typename: 'KindChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'MergeChange';
         status: ChangeStatus;
         steps: Array<ChangeStep>;
         updating: boolean;
@@ -922,6 +998,13 @@ export type SaveKindChangeMutationVariables = Exact<{
 }>;
 
 export type SaveKindChangeMutation = { saveKindChange: { id: string } };
+
+export type SaveMergeChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: MergeChangeInput;
+}>;
+
+export type SaveMergeChangeMutation = { saveMergeChange: { id: string } };
 
 export type SaveNameChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -1031,12 +1114,12 @@ export const operations = {
       ApiKeysQueryVariables
     >,
   Batch:
-    'query Batch($id:ID!){batch(id:$id){name author apiKey isTransfer createdAt status total drafts inReview published steps errors{row column problem message}}}' as Operation<
+    'query Batch($id:ID!){batch(id:$id){name author apiKey kind createdAt status total drafts inReview published steps errors{row column problem message}}}' as Operation<
       BatchQuery,
       BatchQueryVariables
     >,
   Batches:
-    'query Batches{batches(first:20){id name author apiKey isTransfer createdAt status total drafts inReview published}}' as Operation<
+    'query Batches{batches(first:20){id name author apiKey kind createdAt status total drafts inReview published}}' as Operation<
       BatchesQuery,
       BatchesQueryVariables
     >,
@@ -1046,12 +1129,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on NameChange{newName newEnglishName}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -1100,6 +1183,11 @@ export const operations = {
     MembersQuery,
     MembersQueryVariables
   >,
+  MergeStates:
+    'mutation MergeStates($merge:StateMergeInput!){mergeStates(merge:$merge){id}}' as Operation<
+      MergeStatesMutation,
+      MergeStatesMutationVariables
+    >,
   Names:
     'query Names($slug:String!){entity(slug:$slug){name englishName firstYear lastYear}}' as Operation<
       NamesQuery,
@@ -1138,6 +1226,11 @@ export const operations = {
     'mutation SaveKindChange($id:ID$change:KindChangeInput!){saveKindChange(id:$id change:$change){id}}' as Operation<
       SaveKindChangeMutation,
       SaveKindChangeMutationVariables
+    >,
+  SaveMergeChange:
+    'mutation SaveMergeChange($id:ID$change:MergeChangeInput!){saveMergeChange(id:$id change:$change){id}}' as Operation<
+      SaveMergeChangeMutation,
+      SaveMergeChangeMutationVariables
     >,
   SaveNameChange:
     'mutation SaveNameChange($id:ID$change:NameChangeInput!){saveNameChange(id:$id change:$change){id}}' as Operation<

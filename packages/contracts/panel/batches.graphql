@@ -4,7 +4,7 @@ query Batches {
     name
     author
     apiKey
-    isTransfer
+    kind
     createdAt
     status
     total

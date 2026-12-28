@@ -96,6 +96,7 @@ async function publish(
     | { es?: string; en?: string }
     | { hue: number; shade: number }
     | { kind: 'polity' | 'region' }
+    | { into: string }
   ),
 ): Promise<string> {
   const { entity, name = null, years = [1, 200] } = what;
@@ -124,6 +125,11 @@ async function publish(
     await database
       .insertInto('change_city')
       .values({ change_id: id, valid, location, since: 'recorded' })
+      .execute();
+  } else if ('into' in what) {
+    await database
+      .insertInto('change_merge')
+      .values({ change_id: id, valid, into_id: await idOf(what.into) })
       .execute();
   } else if ('kind' in what) {
     await database
@@ -757,4 +763,48 @@ it('keeps an empire as an outline when a region leaves it', async () => {
   expect(await outlined()).toEqual(['1-50 t', '51-100 t', '101-150 f', '151-200 t']);
   await undo(calculated);
   await outline(false);
+});
+
+it('merges a state into another, which takes the years that it did not have, and back', async () => {
+  const duchy: [number, number] = [150, 250];
+  await publish({ name: 'Duchy', box: [0, 0, 10, 10], years: duchy });
+  await publish({ entity: 'empire', type: 'allied_with', object: 'neighbour', years: [20, 30] });
+  await publish({ entity: 'neighbour', type: 'vassal_of', object: 'empire', years: [40, 60] });
+  await updateMap(database, storage);
+  await publish({ name: 'March', region: true, box: [1, 1, 3, 3] });
+  await updateMap(database, storage);
+  await publish({ entity: 'march', type: 'part_of', object: 'empire', years: [10, 90] });
+  await updateMap(database, storage);
+  const before = await everything();
+
+  const merge = await publish({ entity: 'empire', into: 'duchy' });
+  await updateMap(database, storage);
+  expect(await problemOf(merge)).toBeNull();
+  expect(await drawn('empire')).toEqual([]);
+  // The years that both had are of the one that stays.
+  expect(await drawn('duchy')).toEqual(['1-149 0 0 10 10', '150-200 0 0 10 10']);
+  expect(await labels('duchy')).toMatchObject([
+    expect.stringMatching(/^Empire 1-149/),
+    expect.stringMatching(/^Duchy 150-200/),
+  ]);
+  expect(await relations('duchy', 'allied_with')).toEqual(['neighbour 20-30']);
+  expect(await relations('neighbour', 'vassal_of')).toContain('duchy 40-60');
+  expect(await painted('march')).toEqual(['march 1-9', 'duchy 10-90', 'march 91-200']);
+  expect(await relations('west-city')).toEqual(['duchy 1-200']);
+  // The borders still come from where they came.
+  expect(
+    await list(sql`
+      SELECT DISTINCT s.code AS row FROM citation c JOIN source s ON s.id = c.source_id
+      JOIN territory_version t ON t.id = territory_version_id
+      WHERE t.entity_id = ${await idOf('duchy')} AND t.change_id = ${merge}
+    `),
+  ).toEqual(['borders']);
+
+  // Nothing else can be said of the one that left.
+  const late = await publish({ entity: 'empire', es: 'Otro' });
+  await updateMap(database, storage);
+  expect(await problemOf(late)).toBe('no_entity');
+
+  await undo(merge);
+  expect(await everything()).toEqual(before);
 });
