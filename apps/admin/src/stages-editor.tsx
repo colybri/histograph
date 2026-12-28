@@ -4,10 +4,10 @@ import { ApiError, ask } from './api.ts';
 import type { ChangeOf } from './change.ts';
 import { ChangeForm } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction, YearField } from './form.tsx';
+import { ErrorMessage, Field, Fold, useAction, YearField } from './form.tsx';
 import t from './i18n/es.json';
 import { type Start, useStart } from './start.ts';
-import { formatYear } from './years.ts';
+import { formatPeriod, formatYear } from './years.ts';
 
 /** One of the forms, with a key because they come and go. */
 interface Stage {
@@ -150,8 +150,7 @@ interface StageFieldsProps {
 function StageFields({ title, stage, outer, onEdit, onRemove }: StageFieldsProps) {
   const { key, name, englishName, from, to, parent } = stage;
   return (
-    <fieldset>
-      <legend>{title}</legend>
+    <Fold title={title} summary={name && `${name}, ${formatPeriod(from, to)}`} open={!name}>
       <Field
         label={t.spanishName}
         name={`name${key}`}
@@ -166,8 +165,10 @@ function StageFields({ title, stage, outer, onEdit, onRemove }: StageFieldsProps
         value={englishName}
         onChange={({ target }) => onEdit({ englishName: target.value })}
       />
-      <YearField label={t.from} value={from} onChange={(year) => onEdit({ from: year })} />
-      <YearField label={t.to} value={to} onChange={(year) => onEdit({ to: year })} />
+      <div className="pair">
+        <YearField label={t.from} value={from} onChange={(year) => onEdit({ from: year })} />
+        <YearField label={t.to} value={to} onChange={(year) => onEdit({ to: year })} />
+      </div>
       <label className="field">
         {t.insideOf}
         <select
@@ -187,6 +188,6 @@ function StageFields({ title, stage, outer, onEdit, onRemove }: StageFieldsProps
       <button type="button" className="secondary" onClick={onRemove}>
         {t.removeStage} {title.toLowerCase()}
       </button>
-    </fieldset>
+    </Fold>
   );
 }

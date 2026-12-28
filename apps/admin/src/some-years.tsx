@@ -31,14 +31,14 @@ export const SomeYears = ({ label, years, whole, onYears }: Props) => (
       {label}
     </label>
     {years && (
-      <>
+      <div className="pair">
         <YearField
           label={t.from}
           value={years.from}
           onChange={(from) => onYears({ ...years, from })}
         />
         <YearField label={t.to} value={years.to} onChange={(to) => onYears({ ...years, to })} />
-      </>
+      </div>
     )}
   </>
 );

@@ -15,11 +15,11 @@ import { ChangeForm, TILES_URL } from './change-form.tsx';
 import { DateField } from './date-field.tsx';
 import { DatingFields, readDate, useDating } from './dating-fields.tsx';
 import type { Entity } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction } from './form.tsx';
+import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { PasteGeojson } from './shape-fields.tsx';
 import { useWars, WarDates, WarPicker } from './war-picker.tsx';
-import { formatYear } from './years.ts';
+import { formatPeriod, formatYear } from './years.ts';
 
 interface Source {
   title: string;
@@ -290,8 +290,7 @@ export function CampaignEditor({ change }: { change: ChangeOf<'CampaignChange'> 
             onRemove={() => setMovements((all) => all.filter(({ key }) => key !== movement.key))}
           />
         ))}
-        <fieldset>
-          <legend>{t.campaignEvents}</legend>
+        <Fold title={t.campaignEvents} summary={events.map((event) => event.name).join(', ')}>
           <label className="field">
             {t.addCampaignEvent}
             <select
@@ -324,14 +323,13 @@ export function CampaignEditor({ change }: { change: ChangeOf<'CampaignChange'> 
               </button>
             </p>
           ))}
-          {outside.length > 0 && (
-            <output className="warning">
-              {t.outOfCampaign.replace('{events}', outside.map((event) => event.name).join(', '))}
-            </output>
-          )}
-        </fieldset>
-        <fieldset>
-          <legend>{t.result}</legend>
+        </Fold>
+        {outside.length > 0 && (
+          <output className="warning">
+            {t.outOfCampaign.replace('{events}', outside.map((event) => event.name).join(', '))}
+          </output>
+        )}
+        <Fold title={t.result} summary={result}>
           <Field
             label={t.howItEnded}
             name="result"
@@ -340,7 +338,7 @@ export function CampaignEditor({ change }: { change: ChangeOf<'CampaignChange'> 
             value={result}
             onChange={({ target }) => setResult(target.value)}
           />
-        </fieldset>
+        </Fold>
       </ChangeForm>
 
       <section className="map-column" aria-label={t.movements}>
@@ -375,8 +373,10 @@ function MovementFields({ title, movement, onEdit, onEarlier, onRemove }: Moveme
   const which = title.toLowerCase();
   const reverse = () => onEdit({ line: { ...line, coordinates: line.coordinates.toReversed() } });
   return (
-    <fieldset>
-      <legend>{title}</legend>
+    <Fold
+      title={title}
+      summary={[name, formatPeriod(departed.year, arrived.year)].filter(Boolean).join(', ')}
+    >
       <Field
         label={t.movementName}
         name={`movement${key}`}
@@ -441,6 +441,6 @@ function MovementFields({ title, movement, onEdit, onEarlier, onRemove }: Moveme
       <button type="button" className="secondary" onClick={onRemove}>
         {`${t.remove} ${which}`}
       </button>
-    </fieldset>
+    </Fold>
   );
 }

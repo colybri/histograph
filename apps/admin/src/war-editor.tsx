@@ -7,7 +7,7 @@ import { ChangeForm } from './change-form.tsx';
 import { DateField } from './date-field.tsx';
 import { DatingFields, readDate, requireDates, useDating } from './dating-fields.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction } from './form.tsx';
+import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { useWars, WarDates, WarPicker } from './war-picker.tsx';
 
@@ -167,6 +167,9 @@ export function WarEditor({ change }: { change: ChangeOf<'WarChange'> | null }) 
           value={englishName}
           onChange={({ target }) => setEnglishName(target.value)}
         />
+      </fieldset>
+      <DatingFields value={when} />
+      <Fold title={t.largerWarShort} summary={parent?.name}>
         <WarPicker
           label={t.largerWar}
           none={t.noLargerWar}
@@ -174,9 +177,8 @@ export function WarEditor({ change }: { change: ChangeOf<'WarChange'> | null }) 
           war={parent}
           onChoose={setParent}
         />
-        <WarDates wars={wars} war={parent} from={when.from} to={when.to} />
-      </fieldset>
-      <DatingFields value={when} />
+      </Fold>
+      <WarDates wars={wars} war={parent} from={when.from} to={when.to} />
       {sides.map((side, i) => (
         <SideFields
           key={side.key}
@@ -194,8 +196,7 @@ export function WarEditor({ change }: { change: ChangeOf<'WarChange'> | null }) 
       >
         {t.addSide}
       </button>
-      <fieldset>
-        <legend>{t.result}</legend>
+      <Fold title={t.result} summary={result}>
         <Field
           label={t.howItEnded}
           name="result"
@@ -205,7 +206,7 @@ export function WarEditor({ change }: { change: ChangeOf<'WarChange'> | null }) 
           value={result}
           onChange={({ target }) => setResult(target.value)}
         />
-      </fieldset>
+      </Fold>
     </ChangeForm>
   );
 }
@@ -221,8 +222,11 @@ interface SideFieldsProps {
 function SideFields({ number, side, whole, onEdit, onRemove }: SideFieldsProps) {
   const { key, name, won, members } = side;
   return (
-    <fieldset>
-      <legend>{`${t.side} ${number}`}</legend>
+    <Fold
+      title={`${t.side} ${number}`}
+      summary={[name, ...members.map((one) => one.name)].filter(Boolean).join(', ')}
+      open={!name}
+    >
       <Field
         label={t.sideName}
         name={`side${key}`}
@@ -258,7 +262,7 @@ function SideFields({ number, side, whole, onEdit, onRemove }: SideFieldsProps) 
       <button type="button" className="secondary" onClick={onRemove}>
         {`${t.remove} ${t.side.toLowerCase()} ${number}`}
       </button>
-    </fieldset>
+    </Fold>
   );
 }
 
@@ -272,8 +276,7 @@ interface MemberFieldsProps {
 function MemberFields({ title, member, whole, onEdit, onRemove }: MemberFieldsProps) {
   const { key, name, slug, joined, withdrew } = member;
   return (
-    <fieldset>
-      <legend>{title}</legend>
+    <Fold title={title} summary={name} open={!name}>
       <Field
         label={t.name}
         name={`member${key}`}
@@ -322,6 +325,6 @@ function MemberFields({ title, member, whole, onEdit, onRemove }: MemberFieldsPr
       <button type="button" className="secondary" onClick={onRemove}>
         {`${t.remove} ${title.toLowerCase()}`}
       </button>
-    </fieldset>
+    </Fold>
   );
 }

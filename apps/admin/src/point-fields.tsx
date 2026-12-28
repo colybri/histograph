@@ -27,7 +27,7 @@ interface Props {
   onPoint: (point: TypedPoint) => void;
 }
 export const PointFields = ({ point, onPoint }: Props) => (
-  <>
+  <div className="pair">
     <Field
       label={t.latitude}
       name="latitude"
@@ -48,7 +48,7 @@ export const PointFields = ({ point, onPoint }: Props) => (
       value={point.longitude}
       onChange={({ target }) => onPoint({ ...point, longitude: target.value })}
     />
-  </>
+  </div>
 );
 
 /** Nothing until both are typed and in the world. */

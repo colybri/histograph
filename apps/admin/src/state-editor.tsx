@@ -110,7 +110,13 @@ function BordersEditor({ change, isRegion, start }: Props & { isRegion: boolean 
           entity={state}
           onChoose={(chosen) => find(chosen)}
         />
-        <YearsFields from={from} to={to} onFrom={years.setFrom} onTo={years.setTo} />
+        <YearsFields
+          ref={years.fields}
+          from={from}
+          to={to}
+          onFrom={years.setFrom}
+          onTo={years.setTo}
+        />
         <fieldset>
           <legend>{t.bordersTitle}</legend>
           <small>{t.bordersHint}</small>
