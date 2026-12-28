@@ -429,3 +429,59 @@ test('publishes a city, sees it on the map, and takes it off', async ({ page }) 
   await expect(row(page, name)).toContainText('Deshecho');
   await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
 });
+
+test('publishes a name of a place, sees it on its layer, and takes it off', async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, 'Cambiar un topónimo o un etnónimo');
+  const name = `Bética ${Date.now().toString(36)}`;
+  await page.getByLabel('Nombre en español').fill(name);
+  await page.getByLabel('Primer año', { exact: true }).fill('100');
+  await page.getByLabel('Último año', { exact: true }).fill('200');
+  await page.getByLabel('Título').fill('Un atlas');
+  await map(page).click();
+  await expect(page.getByLabel('Latitud')).not.toHaveValue('');
+  await page.getByLabel('Latitud').fill('37.5');
+  await page.getByLabel('Longitud').fill('-5');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Elige el estado que usaba el nombre.');
+  await page.getByLabel('Buscar el estado que usaba').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await page.getByLabel('Buscar la ciudad o la región').fill('córdoba');
+  await page
+    .getByRole('button', { name: /^Córdoba/ })
+    .first()
+    .click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Longitud')).toHaveValue('-5');
+  await expect(page.getByText('Has elegido Imperio romano')).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(row(page, name)).toContainText('Topónimo nuevo');
+  const see = page.getByRole('link', { name: `Ver: ${name}` });
+  await see.click();
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(row(page, name)).toContainText('Publicado');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+
+  const reader = await page.context().newPage();
+  const site = process.env.MAP_URL ?? 'http://localhost:4321';
+  await reader.goto(`${site}/?year=150#6/37.5/-5`);
+  await reader.getByText('Capas').click();
+  await expect(reader.getByLabel('Topónimos')).not.toBeChecked();
+  await reader.getByLabel('Topónimos').check();
+  await expect(reader).toHaveURL(/with=toponyms/);
+  await reader.getByText(/^Estados en este año/).click();
+  await reader.getByRole('button', { name }).click();
+  await expect(reader.getByText('Topónimo, 100 – 200')).toBeVisible();
+  await expectAccessible(reader);
+  await reader.getByRole('button', { name: 'Imperio romano' }).first().click();
+  await expect(reader.getByRole('heading', { name: 'Imperio romano' })).toBeVisible();
+  await reader.close();
+
+  await see.click();
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(row(page, name)).toContainText('Deshecho');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+});

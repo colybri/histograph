@@ -45,17 +45,26 @@
   "layer": {
     "cities": "Ciudades",
     "disputes": "Zonas en disputa",
+    "toponyms": "Topónimos",
+    "ethnonyms": "Etnónimos",
     "relief": "Relieve"
   },
   "border": "De dónde sale esta frontera",
   "seeOnWikidata": "Ver en Wikidata",
   "dispute": "Zona en disputa",
   "disputes": "Zonas en disputa",
+  "placeNameKind": {
+    "toponyms": "Topónimo",
+    "ethnonyms": "Etnónimo"
+  },
+  "usedBy": "Lo usaba",
+  "refersTo": "Se refiere a",
+  "approximatePoint": "El punto es aproximado.",
   "since": "desde",
   "controls": "La controla",
   "claims": "La reclama",
   "disputeNeutral": "El rayado señala la disputa. El color de debajo es el del estado que da la fuente de las fronteras, y no indica a quién pertenece.",
-  "disputeEditedSource": "Fuente:",
+  "editedSource": "Fuente:",
   "disputeSource": "La forma es de Natural Earth. Las fechas y las partes, de",
   "city": "Ciudad",
   "region": "Región",

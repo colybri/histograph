@@ -1,6 +1,14 @@
 import { queries } from '@histograph/contracts';
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { LAYERS, type Layer, readHidden, readYear, writeHidden, writeYear } from './address.ts';
+import {
+  LAYERS,
+  type Layer,
+  OFF_AT_FIRST,
+  readHidden,
+  readYear,
+  writeHidden,
+  writeYear,
+} from './address.ts';
 import { ask } from './api.ts';
 import './atlas.css';
 import {
@@ -9,12 +17,15 @@ import {
   fetchManifest,
   inYear,
   type Manifest,
+  type PlaceName,
+  type PlaceNameKind,
   type Relief,
   type Territory,
 } from './data.ts';
 import { DisputeCard } from './dispute-card.tsx';
 import { Evolution, type Period } from './evolution.ts';
 import type { HistoryMap } from './history-map.ts';
+import { PlaceNameCard } from './place-name-card.tsx';
 import { StateSearch } from './state-search.tsx';
 import { formatArea, formatPeriod, t } from './text.ts';
 import { Timeline } from './timeline.ts';
@@ -52,7 +63,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const [playing, setPlaying] = useState(false);
   /** The state whose history plays, instead of all of it. */
   const [evolution, setEvolution] = useState<{ slug: string; path: Evolution }>();
-  const [hidden, setHidden] = useState<Layer[]>([]);
+  const [hidden, setHidden] = useState<readonly Layer[]>(OFF_AT_FIRST);
   const [territories, setTerritories] = useState<Territory[]>();
   /** Null when the place that was pressed is empty. */
   const [selected, setSelected] = useState<Territory | null>();
@@ -60,21 +71,46 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const [city, setCity] = useState<City>();
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [dispute, setDispute] = useState<Dispute>();
-  const selectState = useCallback((territory: Territory | null | undefined) => {
-    setCity(undefined);
-    setDispute(undefined);
-    setSelected(territory);
-  }, []);
-  const selectCity = useCallback((found: City | undefined) => {
-    setSelected(undefined);
-    setDispute(undefined);
-    setCity(found);
-  }, []);
-  const selectDispute = useCallback((found: Dispute) => {
+  const [placeNames, setPlaceNames] = useState<Record<PlaceNameKind, PlaceName[]>>({
+    toponyms: [],
+    ethnonyms: [],
+  });
+  const [placeName, setPlaceName] = useState<{ kind: PlaceNameKind; slug: string }>();
+  /** Only one card is open. */
+  const closeCards = useCallback(() => {
     setSelected(undefined);
     setCity(undefined);
-    setDispute(found);
+    setDispute(undefined);
+    setPlaceName(undefined);
   }, []);
+  const selectState = useCallback(
+    (territory: Territory | null | undefined) => {
+      closeCards();
+      setSelected(territory);
+    },
+    [closeCards],
+  );
+  const selectCity = useCallback(
+    (found: City | undefined) => {
+      closeCards();
+      setCity(found);
+    },
+    [closeCards],
+  );
+  const selectDispute = useCallback(
+    (found: Dispute) => {
+      closeCards();
+      setDispute(found);
+    },
+    [closeCards],
+  );
+  const selectPlaceName = useCallback(
+    (kind: PlaceNameKind, { slug }: PlaceName) => {
+      closeCards();
+      setPlaceName({ kind, slug });
+    },
+    [closeCards],
+  );
 
   /** The state to look at once its year is on the map. */
   const target = useRef<{ slug: string; otherwise?: number; still?: boolean } | null>(null);
@@ -123,7 +159,9 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         onSelect: (territory) => selectState(territory ?? null),
         onSelectCity: selectCity,
         onSelectDispute: selectDispute,
+        onSelectPlaceName: selectPlaceName,
         onDisputes: setDisputes,
+        onPlaceNames: (kind, all) => setPlaceNames((current) => ({ ...current, [kind]: all })),
         onRelief: setRelief,
         hidden: off,
       });
@@ -141,7 +179,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
       setLoaded(undefined);
       setReady(false);
     };
-  }, [tilesUrl, attempt, selectState, selectCity, selectDispute]);
+  }, [tilesUrl, attempt, selectState, selectCity, selectDispute, selectPlaceName]);
 
   useEffect(() => {
     if (!ready) return;
@@ -278,7 +316,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
       (found) => {
         if (!found) return;
         selectCity(found);
-        map.current?.focusCity(found);
+        map.current?.focusPoint(found);
       },
       (error) => console.error(error),
     );
@@ -317,6 +355,14 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const currentDisputes = hidden.includes('disputes') ? [] : inYear(disputes, year);
   // The panel closes when the dispute ends, and before it starts.
   const openDispute = dispute && currentDisputes.find(({ slug }) => slug === dispute.slug);
+
+  const currentPlaceNames = (['toponyms', 'ethnonyms'] as const).map((kind) => ({
+    kind,
+    placeNames: hidden.includes(kind) ? [] : inYear(placeNames[kind], year),
+  }));
+  const openPlaceName = currentPlaceNames
+    .find(({ kind }) => kind === placeName?.kind)
+    ?.placeNames.find(({ slug }) => slug === placeName?.slug);
 
   const notice = !territories
     ? undefined
@@ -357,6 +403,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             <p className="atlas-hidden">
               {city?.name ??
                 openDispute?.name ??
+                openPlaceName?.name ??
                 selected?.name ??
                 (selected === null && t.nothingHere)}
             </p>
@@ -389,6 +436,19 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               />
             </section>
           )}
+          {placeName && openPlaceName && territories && (
+            <section className="atlas-panel atlas-selection">
+              <CloseButton onClose={() => setPlaceName(undefined)} />
+              <PlaceNameCard
+                kind={placeName.kind}
+                placeName={openPlaceName}
+                year={year}
+                states={territories}
+                onGo={go}
+                onGoToCity={(slug) => goToCity(slug, year)}
+              />
+            </section>
+          )}
           {selected !== undefined && (
             <Selection territory={selected} onClose={() => setSelected(undefined)}>
               {selected && (
@@ -410,6 +470,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             <StateList
               territories={territories}
               disputes={currentDisputes}
+              placeNames={currentPlaceNames}
               onChoose={(territory) => {
                 selectState(territory);
                 map.current?.focus(territory);
@@ -417,6 +478,10 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               onChooseDispute={(chosen) => {
                 selectDispute(chosen);
                 map.current?.focusDispute(chosen);
+              }}
+              onChoosePlaceName={(kind, chosen) => {
+                selectPlaceName(kind, chosen);
+                map.current?.focusPoint(chosen);
               }}
             />
           )}
@@ -515,13 +580,17 @@ const byName = new Intl.Collator('es');
 function StateList({
   territories,
   disputes,
+  placeNames,
   onChoose,
   onChooseDispute,
+  onChoosePlaceName,
 }: {
   territories: Territory[];
   disputes: Dispute[];
+  placeNames: { kind: PlaceNameKind; placeNames: PlaceName[] }[];
   onChoose: (territory: Territory) => void;
   onChooseDispute: (dispute: Dispute) => void;
+  onChoosePlaceName: (kind: PlaceNameKind, placeName: PlaceName) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -545,22 +614,47 @@ function StateList({
             ))}
         </ul>
       )}
-      {open && disputes.length > 0 && (
+      {open && (
         <>
-          <h2>{t.disputes}</h2>
-          <ul>
-            {disputes
-              .toSorted((a, b) => byName.compare(a.name, b.name))
-              .map((dispute) => (
-                <li key={dispute.slug}>
-                  <button type="button" onClick={() => onChooseDispute(dispute)}>
-                    {dispute.name}
-                  </button>
-                </li>
-              ))}
-          </ul>
+          <NamedList title={t.disputes} all={disputes} onChoose={onChooseDispute} />
+          {placeNames.map(({ kind, placeNames: all }) => (
+            <NamedList
+              key={kind}
+              title={t.layer[kind]}
+              all={all}
+              onChoose={(chosen) => onChoosePlaceName(kind, chosen)}
+            />
+          ))}
         </>
       )}
     </details>
+  );
+}
+
+function NamedList<One extends { slug: string; name: string }>({
+  title,
+  all,
+  onChoose,
+}: {
+  title: string;
+  all: One[];
+  onChoose: (one: One) => void;
+}) {
+  if (!all.length) return null;
+  return (
+    <>
+      <h2>{title}</h2>
+      <ul>
+        {all
+          .toSorted((a, b) => byName.compare(a.name, b.name))
+          .map((one) => (
+            <li key={one.slug}>
+              <button type="button" onClick={() => onChoose(one)}>
+                {one.name}
+              </button>
+            </li>
+          ))}
+      </ul>
+    </>
   );
 }

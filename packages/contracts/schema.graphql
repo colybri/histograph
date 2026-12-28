@@ -806,6 +806,9 @@ type Mutation {
   saveNameChange(change: NameChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
+  savePlaceNameChange(change: PlaceNameChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
   saveRelationChange(change: RelationChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
@@ -946,6 +949,140 @@ input NewState {
   wikidataId: String
 }
 
+"""
+A name in an approximate point, without borders. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type PlaceName {
+  englishName: String
+  from: Int!
+  kind: PlaceNameKind!
+  latitude: Float!
+  longitude: Float!
+
+  """In Spanish."""
+  name: String!
+
+  """In Spanish."""
+  refersToName: String
+
+  """The slug of the city or the region that it refers to, if it is known."""
+  refersToSlug: String
+  slug: String!
+  to: Int!
+
+  """In Spanish."""
+  usedByName: String!
+
+  """The slug of the state that used the name."""
+  usedBySlug: String!
+}
+
+"""
+A place or a people was called so in those years. It replaces all that the map has of that name.
+"""
+type PlaceNameChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file or the transfer that it came in."""
+  batchId: ID
+  batchRow: Int
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+
+  """False to take the name from the map."""
+  holds: Boolean!
+  id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+  latitude: Float!
+
+  """The place inside the source."""
+  locator: String!
+  longitude: Float!
+  name: String!
+  note: String!
+  placeEnglishName: String
+  placeKind: PlaceNameKind!
+
+  """In Spanish."""
+  placeName: String!
+  problem: ChangeProblem
+
+  """In Spanish."""
+  refersToName: String
+
+  """The slug of the city or the region that it refers to, if it is known."""
+  refersToSlug: String
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+
+  """In Spanish."""
+  usedByName: String!
+
+  """
+  The slug of the state that used the name. Nothing if it is no longer on the map.
+  """
+  usedBySlug: String
+}
+
+"""
+All that the map will have of the name. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input PlaceNameChangeInput {
+  englishName: String
+  from: Int!
+
+  """False to take it from the map."""
+  holds: Boolean!
+  kind: PlaceNameKind!
+  latitude: Float!
+  longitude: Float!
+
+  """In Spanish."""
+  name: String!
+  note: String
+
+  """The slug of the city or the region that it refers to, if it is known."""
+  refersTo: String
+
+  """Nothing for a new one."""
+  slug: String
+  source: SourceInput!
+  to: Int!
+
+  """The slug of the state that used the name."""
+  usedBy: String!
+}
+
+enum PlaceNameKind {
+  """Of a people."""
+  ETHNONYM
+
+  """Of a place."""
+  TOPONYM
+}
+
 type Query {
   """Only for administrators."""
   apiKeys: [ApiKey!]!
@@ -965,6 +1102,10 @@ type Query {
 
   """Only for administrators."""
   members: [Member!]!
+  placeName(slug: String!): PlaceName
+
+  """Of places and of peoples, of all the years, by name."""
+  placeNames: [PlaceName!]!
 
   """Only for members, and for the program that sent it."""
   proposedChange(id: ID!): Change

@@ -60,7 +60,7 @@ Una región tiene su propio inicio, su final y sus fronteras, y conserva su hist
 
 ## Otras capas del mapa
 
-Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas. La dirección de la página guarda las apagadas, como en `?without=cities,relief`.
+Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos y los etnónimos, que empiezan apagados para no llenar el mapa de nombres. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
 
 | Pieza | Qué tiene | Con qué se vincula |
 | --- | --- | --- |

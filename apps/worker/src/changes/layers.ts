@@ -108,10 +108,11 @@ export async function stackRelations(
 const WHOLE = {
   city_version: sql`entity_id`,
   dispute_version: sql`dispute_id`,
+  place_name_version: sql`place_name_id`,
   stage_version: sql`entity_id`,
 };
 
-/** Works out which version counts of a city, of a dispute or of the stages of a state. */
+/** Works out which version counts of a city, of a dispute, of a place name or of the stages of a state. */
 export async function stackWhole(
   tx: Transaction<Schema>,
   table: keyof typeof WHOLE,

@@ -168,6 +168,39 @@ export interface Schema {
     entity_id: string | null;
     valid: string;
   };
+  /** The name of a place or of a people, which is not an entity. */
+  place_name_version: {
+    id: string;
+    place_name_id: string;
+    slug: string;
+    kind: 'toponym' | 'ethnonym';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    location: string;
+    used_by_id: string;
+    /** The city or the region that it refers to, if it is known. */
+    refers_to_id: string | null;
+    change_id: string;
+    layer: string;
+    /** The one that counts: each name has one. */
+    current: boolean;
+    /** False when it says that the name was never there. */
+    holds: boolean;
+  };
+  /** A view: the current version of each name. */
+  place_name: {
+    id: GeneratedAlways<string>;
+    version_id: GeneratedAlways<string>;
+    slug: GeneratedAlways<string>;
+    kind: GeneratedAlways<'toponym' | 'ethnonym'>;
+    name_es: GeneratedAlways<string>;
+    name_en: GeneratedAlways<string | null>;
+    valid: GeneratedAlways<string>;
+    location: GeneratedAlways<string>;
+    used_by_id: GeneratedAlways<string>;
+    refers_to_id: GeneratedAlways<string | null>;
+  };
   relation_type: {
     code: string;
     subject_kind: string;
@@ -208,6 +241,7 @@ export interface Schema {
     entity_relation_id: string | null;
     city_version_id: string | null;
     dispute_version_id: string | null;
+    place_name_version_id: string | null;
     locator: string;
   };
   member: {
@@ -359,6 +393,17 @@ export interface Schema {
     entity_id: string | null;
     /** Null for all the years of the dispute. */
     valid: string | null;
+  };
+  change_place_name: {
+    change_id: string;
+    kind: 'toponym' | 'ethnonym';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    location: string;
+    used_by_id: string;
+    refers_to_id: string | null;
+    holds: boolean;
   };
   change_kind: { change_id: string; valid: string; kind: 'polity' | 'region' };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };

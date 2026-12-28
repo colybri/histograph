@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readHidden, readYear, writeHidden, writeYear } from '../src/address.ts';
+import { OFF_AT_FIRST, readHidden, readYear, writeHidden, writeYear } from '../src/address.ts';
 import { formatPeriod, formatYear } from '../src/text.ts';
 import { Timeline } from '../src/timeline.ts';
 
@@ -30,9 +30,21 @@ describe('timeline', () => {
 });
 
 it('keeps in the address the layers that are off', () => {
-  expect(writeHidden('?year=117', ['cities', 'relief'])).toBe('?year=117&without=cities,relief');
-  expect(readHidden('?year=117&without=relief,other,cities')).toEqual(['cities', 'relief']);
-  expect(writeHidden('?year=117&without=cities', [])).toBe('?year=117');
+  expect(writeHidden('?year=117', ['cities', ...OFF_AT_FIRST, 'relief'])).toBe(
+    '?year=117&without=cities,relief',
+  );
+  expect(readHidden('?year=117&without=relief,other,cities')).toEqual([
+    'cities',
+    ...OFF_AT_FIRST,
+    'relief',
+  ]);
+  expect(writeHidden('?year=117&without=cities', OFF_AT_FIRST)).toBe('?year=117');
+  // The ones that start off are in the address when they are on.
+  expect(readHidden('?with=toponyms')).toEqual(['ethnonyms']);
+  expect(writeHidden('?year=117', ['cities', 'ethnonyms'])).toBe(
+    '?year=117&without=cities&with=toponyms',
+  );
+  expect(writeHidden('?with=toponyms', OFF_AT_FIRST)).toBe('?');
   expect(writeYear('?without=cities,relief', 5)).toBe('?without=cities,relief&year=5');
 });
 

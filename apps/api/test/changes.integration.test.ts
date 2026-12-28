@@ -528,6 +528,72 @@ it('keeps a dispute with its parties', async () => {
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
 });
 
+it('keeps a name of a place, and the state that used it', async () => {
+  const send = (change: object, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: PlaceNameChangeInput!) {
+        savePlaceNameChange(id: $id, change: $change) {
+          id slug name from to
+          ... on PlaceNameChange {
+            placeKind placeName placeEnglishName holds longitude latitude
+            usedBySlug refersToSlug refersToName
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change },
+    );
+  const latium = {
+    ...{ kind: 'TOPONYM', name: 'Lacio', englishName: 'Latium', holds: true, from: 1, to: 50 },
+    ...{ longitude: 12.5, latitude: 41.7, usedBy: 'rome', refersTo: 'rome-city' },
+    source: draft.source,
+  };
+  const { id, ...saved } = (await send(latium)).data.savePlaceNameChange;
+  expect(saved).toMatchObject({
+    ...{ slug: null, name: 'Lacio', from: 1, to: 50, holds: true, placeKind: 'TOPONYM' },
+    ...{ placeName: 'Lacio', placeEnglishName: 'Latium', longitude: 12.5, latitude: 41.7 },
+    ...{ usedBySlug: 'rome', refersToSlug: 'rome-city' },
+  });
+  // Only the name in Spanish and the state are needed.
+  const { englishName, refersTo, ...least } = latium;
+  const again = (await send({ ...least, kind: 'ETHNONYM' }, id)).data.savePlaceNameChange;
+  expect(again).toMatchObject({
+    ...{ placeKind: 'ETHNONYM', placeEnglishName: null, refersToSlug: null, refersToName: null },
+  });
+  await send(latium, id);
+  expect(code(await send({ ...latium, latitude: 91 }))).toBe('BAD_INPUT');
+  expect(code(await send({ ...latium, name: ' ' }))).toBe('BAD_INPUT');
+  expect(code(await send({ ...latium, usedBy: 'rome-city' }))).toBe('BAD_INPUT');
+  expect(code(await send({ ...latium, refersTo: 'rome' }))).toBe('BAD_INPUT');
+  expect(code(await send({ ...latium, slug: 'nowhere' }))).toBe('BAD_INPUT');
+
+  // The worker does this.
+  await step('emma', id, 'SUBMIT');
+  await step('admin', id, 'PUBLISH');
+  await sql`
+    INSERT INTO place_name_version (id, place_name_id, slug, kind, name_es, name_en, valid,
+      location, used_by_id, refers_to_id, layer, current, holds, change_id)
+    SELECT change_id, change_id, 'latium', kind, name_es, name_en, valid, location, used_by_id,
+      refers_to_id, 1, true, holds, change_id
+    FROM change_place_name WHERE change_id = ${id}
+  `.execute(panel.database);
+  const { data } = await panel.ask(
+    '{ placeNames { slug kind name } placeName(slug: "latium") { from to longitude usedBySlug refersToSlug } }',
+  );
+  expect(data.placeNames).toEqual([{ slug: 'latium', kind: 'TOPONYM', name: 'Lacio' }]);
+  expect(data.placeName).toEqual({
+    ...{ from: 1, to: 50, longitude: 12.5, usedBySlug: 'rome', refersToSlug: 'rome-city' },
+  });
+
+  const gone = (await send({ ...latium, slug: 'latium', holds: false })).data.savePlaceNameChange;
+  expect(gone).toMatchObject({ slug: 'latium', name: 'Lacio', holds: false });
+  await step('emma', gone.id, 'SUBMIT');
+  expect(await step('admin', gone.id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
+  // The later one needs what this one added.
+  expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
+});
+
 it('keeps the stages of a state', async () => {
   const send = (stages: object[], id?: string) =>
     panel.ask(

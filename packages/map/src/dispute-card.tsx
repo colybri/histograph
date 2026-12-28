@@ -48,7 +48,7 @@ export function DisputeCard({
       </dl>
       <p>{t.disputeNeutral}</p>
       <p>
-        {source ? t.disputeEditedSource : t.disputeSource}{' '}
+        {source ? t.editedSource : t.disputeSource}{' '}
         {reference ? <a href={reference}>{source ?? 'Wikipedia'}</a> : source}.
       </p>
     </>

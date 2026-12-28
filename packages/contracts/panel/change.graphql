@@ -57,6 +57,18 @@ query Change($id: ID!) {
         to
       }
     }
+    ... on PlaceNameChange {
+      placeKind
+      placeName
+      placeEnglishName
+      longitude
+      latitude
+      usedBySlug
+      usedByName
+      refersToSlug
+      refersToName
+      holds
+    }
     ... on KindChange {
       isRegion
     }

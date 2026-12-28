@@ -7,6 +7,7 @@ import type { City, Entity } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
 import { type Period, toPeriod, years } from './period.ts';
+import type { PlaceName } from './place-names.ts';
 import { readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 
@@ -90,6 +91,20 @@ export interface DisputeChange extends Common {
   disputeEnglishName: string;
   disputeHolds: boolean;
 }
+/** A place or a people was called so in those years, or that name was never there. */
+export interface PlaceNameChange extends Common {
+  kind: 'placeName';
+  placeKind: PlaceName['kind'];
+  placeName: string;
+  placeEnglishName: string | null;
+  longitude: number;
+  latitude: number;
+  placeHolds: boolean;
+  usedBySlug: string | null;
+  usedByName: string;
+  refersToSlug: string | null;
+  refersToName: string | null;
+}
 /** All the stages of a state. */
 export interface StagesChange extends Common {
   kind: 'stages';
@@ -108,6 +123,7 @@ export type Change =
   | ColourChange
   | KindChange
   | DisputeChange
+  | PlaceNameChange
   | StagesChange
   | MergeChange;
 
@@ -168,6 +184,20 @@ export interface DisputeChangeInput extends CommonInput {
     to?: number | null | undefined;
   }[];
 }
+export interface PlaceNameChangeInput extends CommonInput {
+  /** Nothing for a new one. */
+  slug?: Text;
+  kind: PlaceName['kind'];
+  name: string;
+  englishName?: Text;
+  longitude: number;
+  latitude: number;
+  /** A state. */
+  usedBy: string;
+  /** A city or a region. */
+  refersTo?: Text;
+  holds: boolean;
+}
 export interface StagesChangeInput {
   slug: string;
   stages: StageInput[];
@@ -206,10 +236,10 @@ const select = sql`
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
-    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug) AS slug,
-    coalesce(c.new_name_es, dv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
+    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug) AS slug,
+    coalesce(c.new_name_es, dv.name_es, pv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, g.valid, j.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, g.valid, j.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -217,14 +247,19 @@ const select = sql`
       WHEN h.change_id IS NOT NULL THEN 'colour'
       WHEN x.change_id IS NOT NULL THEN 'kind'
       WHEN d.change_id IS NOT NULL THEN 'dispute'
+      WHEN p.change_id IS NOT NULL THEN 'placeName'
       WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
-    ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
+    ST_X(coalesce(y.location, p.location)) AS longitude,
+    ST_Y(coalesce(y.location, p.location)) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", n.is_general AS "isGeneral", h.hue, h.shade,
     x.kind AS "newKind", i.slug AS "intoSlug", coalesce(${nameOf(sql`i.id`)}, i.slug, '') AS "intoName",
     d.name_es AS "disputeName", d.name_en AS "disputeEnglishName", d.holds AS "disputeHolds",
+    p.kind AS "placeKind", p.name_es AS "placeName", p.name_en AS "placeEnglishName",
+    p.holds AS "placeHolds", u.slug AS "usedBySlug", coalesce(${nameOf(sql`u.id`)}, u.slug, '') AS "usedByName",
+    f.slug AS "refersToSlug", coalesce(${nameOf(sql`f.id`)}, f.slug) AS "refersToName",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
@@ -236,10 +271,14 @@ const select = sql`
   LEFT JOIN change_colour h ON h.change_id = c.id
   LEFT JOIN change_kind x ON x.change_id = c.id
   LEFT JOIN change_dispute d ON d.change_id = c.id
+  LEFT JOIN change_place_name p ON p.change_id = c.id
+  LEFT JOIN entity u ON u.id = p.used_by_id
+  LEFT JOIN entity f ON f.id = p.refers_to_id
   LEFT JOIN change_stages g ON g.change_id = c.id
   LEFT JOIN change_merge j ON j.change_id = c.id
   LEFT JOIN entity i ON i.id = j.into_id
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
+  LEFT JOIN place_name_version pv ON pv.place_name_id = c.entity_id AND pv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
@@ -332,10 +371,7 @@ export async function saveCityChange(
   input: CityChangeInput,
   origin?: Origin,
 ): Promise<CityChange> {
-  const { longitude, latitude, since } = input;
-  if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90) {
-    throw badInput('The city is out of the world');
-  }
+  const location = toPoint(input);
   const entity = await readEntity(database, input.slug, input.newCity, ['city']);
   return save(
     database,
@@ -346,7 +382,7 @@ export async function saveCityChange(
     entity,
     origin,
     async (transaction, changeId, valid) => {
-      const row = { valid, since, location: `SRID=4326;POINT(${longitude} ${latitude})` };
+      const row = { valid, since: input.since, location };
       await transaction
         .insertInto('change_city')
         .values({ change_id: changeId, ...row })
@@ -354,6 +390,13 @@ export async function saveCityChange(
         .execute();
     },
   );
+}
+
+function toPoint({ longitude, latitude }: { longitude: number; latitude: number }): string {
+  if (!(Math.abs(longitude) <= 180 && Math.abs(latitude) <= 90)) {
+    throw badInput('The point is out of the world');
+  }
+  return `SRID=4326;POINT(${longitude} ${latitude})`;
 }
 
 export async function saveRelationChange(
@@ -494,6 +537,55 @@ export async function saveDisputeChange(
         .execute();
     },
   );
+}
+
+export async function savePlaceNameChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: PlaceNameChangeInput,
+): Promise<PlaceNameChange> {
+  const { kind, usedBy, refersTo, holds } = input;
+  const row = {
+    ...{ kind, holds, location: toPoint(input) },
+    name_es: text('name', input.name, 1, 200),
+    name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+    used_by_id: await findId(database, usedBy, 'polity', 'usedBy'),
+    refers_to_id: refersTo
+      ? await findId(database, refersTo, ['city', 'region'], 'refersTo')
+      : null,
+  };
+  const entity = input.slug
+    ? { ...NOT_NEW, entity_id: await findPlaceNameId(database, input.slug) }
+    : { ...NOT_NEW, entity_id: null, new_name_es: row.name_es, new_name_en: row.name_en };
+  return save(
+    database,
+    viewer,
+    id,
+    'placeName',
+    input,
+    entity,
+    undefined,
+    async (transaction, changeId, valid) => {
+      await transaction
+        .insertInto('change_place_name')
+        .values({ change_id: changeId, valid, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet({ valid, ...row }))
+        .execute();
+    },
+  );
+}
+
+async function findPlaceNameId(database: Database, slug: string): Promise<string> {
+  const found = await database
+    .selectFrom('place_name')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  if (!found) {
+    throw badInput(`There is no name "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+  }
+  return found.id;
 }
 
 async function findDisputeId(database: Database, slug: string): Promise<string> {
@@ -677,6 +769,15 @@ export async function saveMergeChange(
   );
 }
 
+/** What a change is about: what is on the map, or the names of what is not there yet. */
+interface Subject {
+  entity_id: string | null;
+  new_name_es: string | null;
+  new_name_en: string | null;
+  new_wikidata_id: string | null;
+  new_region?: boolean;
+}
+
 /** Creates a draft, or replaces the content of one. `write` saves what is particular of its kind. */
 async function save<Kind extends Change['kind']>(
   database: Database,
@@ -684,7 +785,7 @@ async function save<Kind extends Change['kind']>(
   id: string | null,
   kind: Kind,
   input: CommonInput,
-  entity: Awaited<ReturnType<typeof readEntity>> & { new_region?: boolean },
+  entity: Subject,
   origin: Origin | undefined,
   write: (transaction: Database, changeId: string, valid: string) => Promise<void>,
 ): Promise<Extract<Change, { kind: Kind }>> {

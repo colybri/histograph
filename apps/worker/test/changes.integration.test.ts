@@ -9,6 +9,7 @@ import { importCliopatria } from '../src/import/import-cliopatria.ts';
 import { importSpanishNames } from '../src/import/names.ts';
 import { buildCities } from '../src/tiles/cities.ts';
 import { buildDisputes } from '../src/tiles/disputes.ts';
+import { buildPlaceNames } from '../src/tiles/place-names.ts';
 import type { Storage } from '../src/tiles/storage.ts';
 import { prepareTerritories } from '../src/tiles/territories.ts';
 import { sourceFile } from './source-file.ts';
@@ -599,6 +600,93 @@ it('adds a dispute, changes it, takes it away, and gives back each version', asy
   expect(await disputes()).toEqual([first]);
   await undo(added);
   expect(await disputes()).toEqual([]);
+});
+
+/** A change of a name used by a state. Without `placeName`, it adds a new one. */
+async function publishPlaceName(
+  name: string,
+  usedBy: string,
+  {
+    placeName,
+    kind = 'toponym',
+    refersTo = null,
+    holds = true,
+    years: of = [150, 300],
+  }: {
+    placeName?: string;
+    kind?: 'toponym' | 'ethnonym';
+    refersTo?: string | null;
+    holds?: boolean;
+    years?: [number, number];
+  } = {},
+): Promise<string> {
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      ...{ author_id: author, entity_id: placeName ?? null, new_wikidata_id: null },
+      ...{ new_name_es: placeName ? null : name, new_name_en: null },
+      ...{ source_title: 'A chronicle', source_url: null, locator: 'p. 2' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await database
+    .insertInto('change_place_name')
+    .values({
+      ...{ change_id: id, kind, name_es: name, name_en: null, holds },
+      ...{ valid: toPostgresRange(...of), location: 'SRID=4326;POINT(1.5 2.5)' },
+      ...{ used_by_id: usedBy, refers_to_id: refersTo },
+    })
+    .execute();
+  return id;
+}
+
+it('adds the name of a place, changes it, takes it away, and gives back each version', async () => {
+  const before = await everything();
+  const empire = await idOf('empire');
+  const added = await publishPlaceName('Tierra Alta', empire);
+  await updateMap(database, storage);
+  // Until the end of the map.
+  const first = {
+    ...{ slug: 'tierra-alta', name: 'Tierra Alta', point: [1.5, 2.5], from: 150, to: 200 },
+    ...{ usedBy: { slug: 'empire', name: 'Empire' }, refersTo: null },
+    ...{ source: 'A chronicle', reference: null },
+  };
+  expect(await buildPlaceNames(database, 'toponym')).toEqual([first]);
+  expect(await buildPlaceNames(database, 'ethnonym')).toEqual([]);
+
+  // Two can be called the same.
+  const twin = await publishPlaceName('Tierra Alta', empire, { kind: 'ethnonym' });
+  const changed = await publishPlaceName('Tierra Baja', empire, { placeName: added });
+  await updateMap(database, storage);
+  expect(await buildPlaceNames(database, 'toponym')).toMatchObject([
+    { slug: 'tierra-alta', name: 'Tierra Baja' },
+  ]);
+  expect(await buildPlaceNames(database, 'ethnonym')).toMatchObject([
+    { slug: `tierra-alta-${twin.slice(0, 8)}`, name: 'Tierra Alta' },
+  ]);
+  const removed = await publishPlaceName('Tierra Baja', empire, {
+    ...{ placeName: added, holds: false },
+  });
+  await updateMap(database, storage);
+  expect(await buildPlaceNames(database, 'toponym')).toEqual([]);
+
+  await undo(changed);
+  expect(await buildPlaceNames(database, 'toponym')).toEqual([]);
+  await undo(removed);
+  expect(await buildPlaceNames(database, 'toponym')).toEqual([first]);
+  await undo(added);
+  await undo(twin);
+  expect(await everything()).toEqual(before);
+});
+
+it('waits for the state that used a name', async () => {
+  const missing = '00000000-0000-4000-8000-0000000000e1';
+  const id = await publishPlaceName('Tierra Alta', missing);
+  await updateMap(database, storage);
+  expect(await problemOf(id)).toBe('no_entity');
+  expect(await buildPlaceNames(database, 'toponym')).toEqual([]);
+  await undo(id);
 });
 
 it('keeps an island in dispute that is too small for the sea of the map', async () => {
