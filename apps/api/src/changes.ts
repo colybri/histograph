@@ -140,6 +140,8 @@ export interface RouteChange extends Common {
   routeKind: RouteKind;
   routeName: string;
   routeEnglishName: string | null;
+  routeDescription: string | null;
+  resource: string | null;
   routeHolds: boolean;
 }
 /** It happened on that date, or it never did. */
@@ -298,9 +300,13 @@ export interface RouteChangeInput extends CommonInput {
   kind: RouteKind;
   name: string;
   englishName?: Text;
+  description?: Text;
+  /** The main thing that was taken along it. */
+  resource?: Text;
   holds: boolean;
   /** The line is GeoJSON, still to be checked. */
   legs: (SomeYears & { line?: unknown })[];
+  /** With the id of the change that adds it, if it is not on the map yet. */
   states: (SomeYears & { slug: string })[];
 }
 interface DateInput {
@@ -474,7 +480,7 @@ const select = sql`
     p.holds AS "placeHolds", u.slug AS "usedBySlug", coalesce(${nameOf(sql`u.id`)}, u.slug, '') AS "usedByName",
     f.slug AS "refersToSlug", coalesce(${nameOf(sql`f.id`)}, f.slug) AS "refersToName",
     w.kind AS "routeKind", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
-    w.holds AS "routeHolds",
+    w.holds AS "routeHolds", w.description AS "routeDescription", w.resource,
     v.kind AS "eventKind", v.forms, v.name_es AS "eventName", v.name_en AS "eventEnglishName",
     coalesce(v.dated, z.dated, a.dated) AS dated, coalesce(v.calendar, z.calendar, a.calendar) AS calendar,
     coalesce(v.result, z.result, a.result) AS result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
@@ -886,11 +892,14 @@ export async function saveRouteChange(
   viewer: Viewer,
   id: string | null,
   input: RouteChangeInput,
+  origin?: Origin,
 ): Promise<RouteChange> {
   const { kind, holds } = input;
   const row = {
     ...{ kind, holds, name_es: text('name', input.name, 1, 200) },
     name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+    description: text('description', input.description ?? '', 0, MAX_DESCRIPTION) || null,
+    resource: text('resource', input.resource ?? '', 0, 300) || null,
   };
   if (!input.legs.length || input.legs.length > MAX_LEGS) {
     throw badInput(`A route has from 1 to ${MAX_LEGS} legs`);
@@ -907,7 +916,7 @@ export async function saveRouteChange(
   const states = await Promise.all(
     input.states.map(async ({ slug, ...years }, position) => ({
       ...{ position, valid: toPart(input, years) },
-      entity_id: await findId(database, slug, 'polity', 'states'),
+      entity_id: await findOwn(database, slug, ['polity'], 'states'),
     })),
   );
   const entity = input.slug
@@ -920,7 +929,7 @@ export async function saveRouteChange(
     'route',
     input,
     entity,
-    undefined,
+    origin,
     async (transaction, changeId, valid) => {
       const change_id = changeId;
       await transaction
@@ -1592,13 +1601,12 @@ export async function deleteChange(
   if (!canDelete(viewer, await requireDraft(database, viewer, id))) {
     throw fail(FORBIDDEN, 'It has been on the map, so it stays in the history');
   }
-  const used = await database
-    .selectFrom('change')
-    .select('id')
-    .where('entity_id', '=', id)
-    .limit(1)
-    .executeTakeFirst();
-  if (used) throw fail('IN_USE', 'Delete first the other changes to what it adds');
+  const { rows: used } = await sql`
+    SELECT FROM change WHERE entity_id = ${id}
+    UNION ALL SELECT FROM change_route_state WHERE entity_id = ${id}
+    LIMIT 1
+  `.execute(database);
+  if (used.length) throw fail('IN_USE', 'Delete first the other changes to what it adds');
   await database.deleteFrom('change').where('id', '=', id).where('status', '=', 'draft').execute();
   return id;
 }
@@ -1635,6 +1643,7 @@ async function findOwn(
   database: Database,
   slug: string,
   kinds: readonly Entity['kind'][],
+  column = 'slug',
 ): Promise<string> {
   if (isId(slug)) {
     const { rows } = await sql<{ kind: Entity['kind'] }>`
@@ -1648,7 +1657,7 @@ async function findOwn(
     `.execute(database);
     if (rows[0] && kinds.includes(rows[0].kind)) return slug;
   }
-  return findId(database, slug, kinds);
+  return findId(database, slug, kinds, column);
 }
 
 export async function findId(

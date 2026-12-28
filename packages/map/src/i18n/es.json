@@ -66,6 +66,7 @@
     "trade": "Ruta comercial"
   },
   "routeStates": "Estados",
+  "routeResource": "Recurso principal",
   "approximateRoute": "El trazado es aproximado.",
   "months": [
     "enero",

@@ -7,6 +7,9 @@ export type RoutesFile = (Years & {
   slug: string;
   name: string;
   kind: 'road' | 'river' | 'trade';
+  description: string | null;
+  /** The main thing that was taken along it. */
+  resource: string | null;
   /** Longitude and latitude of each point, in degrees. */
   legs: (Years & { line: [number, number][] })[];
   /** The ones that it belonged to, or that used it. */
@@ -25,7 +28,7 @@ const TOLERANCE = 0.003;
 
 export async function buildRoutes(database: Database): Promise<RoutesFile> {
   const { rows } = await sql<RoutesFile[number]>`
-    SELECT r.slug, name_es AS name, kind,
+    SELECT r.slug, name_es AS name, kind, description, resource,
       extract(year FROM lower(r.valid))::int AS "from",
       extract(year FROM upper(r.valid) - 1)::int AS "to",
       (

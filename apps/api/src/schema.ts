@@ -857,6 +857,11 @@ const RouteStateType = builder.objectRef<RouteState>('RouteState').implement({
       nullable: true,
       description: 'Nothing if it is no longer on the map.',
     }),
+    addedBy: t.exposeID('addedBy', {
+      nullable: true,
+      description:
+        'The change that adds it, if it is not on the map yet. It goes instead of its slug.',
+    }),
     name: t.exposeString('name', { description: 'In Spanish.' }),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
@@ -869,6 +874,11 @@ const RouteType = builder.objectRef<Route>('Route').implement({
     kind: t.field({ type: RouteKindType, resolve: ({ kind }) => kind }),
     name: t.exposeString('name', { description: 'In Spanish.' }),
     englishName: t.exposeString('englishName', { nullable: true }),
+    description: t.exposeString('description', { nullable: true, description: 'In Spanish.' }),
+    resource: t.exposeString('resource', {
+      nullable: true,
+      description: 'The main thing that was taken along it, in Spanish.',
+    }),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
     legs: t.field({
@@ -890,6 +900,14 @@ builder.objectRef<RouteChange>('RouteChange').implement({
     routeKind: t.field({ type: RouteKindType, resolve: ({ routeKind }) => routeKind }),
     routeName: t.exposeString('routeName', { description: 'In Spanish.' }),
     routeEnglishName: t.exposeString('routeEnglishName', { nullable: true }),
+    routeDescription: t.exposeString('routeDescription', {
+      nullable: true,
+      description: 'In Spanish.',
+    }),
+    resource: t.exposeString('resource', {
+      nullable: true,
+      description: 'The main thing that was taken along it, in Spanish.',
+    }),
     holds: t.exposeBoolean('routeHolds', {
       description: 'False to take the route from the map.',
     }),
@@ -1494,6 +1512,8 @@ const RouteChangeInput = builder.inputType('RouteChangeInput', {
     kind: t.field({ type: RouteKindType, required: true }),
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string(),
+    description: t.string({ description: 'In Spanish.' }),
+    resource: t.string({ description: 'The main thing that was taken along it, in Spanish.' }),
     holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
     from: t.int({ required: true }),
     to: t.int({ required: true }),

@@ -219,7 +219,9 @@
       "text": "Una vía, un río o una ruta comercial.",
       "columns": {
         "route_id": "La ruta, que es la misma en todas sus versiones.",
-        "kind": "Qué es: vía, río o ruta comercial."
+        "kind": "Qué es: vía, río o ruta comercial.",
+        "description": "Lo que dice su ficha, en español.",
+        "resource": "Lo que más se llevaba por ella, en español."
       }
     },
     "route_leg": { "group": "rutas", "text": "Un tramo de una ruta: una línea con sus años." },
@@ -230,7 +232,11 @@
     "route": {
       "group": "rutas",
       "text": "La versión actual de cada ruta.",
-      "columns": { "kind": "Qué es." }
+      "columns": {
+        "kind": "Qué es.",
+        "description": "Lo que dice su ficha.",
+        "resource": "Lo que más se llevaba por ella."
+      }
     },
     "war_version": {
       "group": "guerras",
@@ -509,7 +515,11 @@
     "change_route": {
       "group": "cambios",
       "text": "Todo lo que el mapa tendrá de una ruta.",
-      "columns": { "kind": "Vía, río o ruta comercial." }
+      "columns": {
+        "kind": "Vía, río o ruta comercial.",
+        "description": "Lo que dirá su ficha.",
+        "resource": "Lo que más se llevaba por ella."
+      }
     },
     "change_route_leg": {
       "group": "cambios",

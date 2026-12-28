@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import { useBefore } from './before.ts';
 import type { ChangeOf } from './change.ts';
-import { ChangeForm, TILES_URL, YearsFields } from './change-form.tsx';
+import { ChangeForm, DescriptionField, TILES_URL, YearsFields } from './change-form.tsx';
 import { EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -39,10 +39,11 @@ const newLeg = (line: Line, years: Years | null = null): Leg => ({ key: ++lastKe
 const readLegs = (route: Found): Leg[] =>
   route.legs.map(({ line, ...years }) => newLeg(line, toSome(years, route)));
 const readStates = (route: Found): State[] =>
-  route.states.flatMap(({ slug, name, ...years }) =>
+  route.states.flatMap(({ slug, addedBy, name, ...years }) => {
+    const own = slug ?? addedBy;
     // One that is no longer on the map cannot be saved again.
-    slug ? [{ slug, name, years: toSome(years, route) }] : [],
-  );
+    return own ? [{ slug: own, name, years: toSome(years, route) }] : [];
+  });
 const toInput = (years: Years | null) => years ?? { from: null, to: null };
 
 /** A road, a river or a trade route: one or several lines with their years, and its states. */
@@ -55,6 +56,8 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
   const [kind, setKind] = useState<RouteKind>(change?.routeKind ?? 'ROAD');
   const [name, setName] = useState(change?.routeName ?? '');
   const [englishName, setEnglishName] = useState(change?.routeEnglishName ?? '');
+  const [description, setDescription] = useState(change?.routeDescription ?? '');
+  const [resource, setResource] = useState(change?.resource ?? '');
   const [holds, setHolds] = useState(change?.holds ?? true);
   const [from, setFrom] = useState(change?.from ?? 1);
   const [to, setTo] = useState(change?.to ?? 100);
@@ -80,6 +83,8 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
       setKind(route.kind);
       setName(route.name);
       setEnglishName(route.englishName ?? '');
+      setDescription(route.description ?? '');
+      setResource(route.resource ?? '');
       setFrom(route.from);
       setTo(route.to);
       setLegs(readLegs(route));
@@ -105,7 +110,7 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
             throw new ApiError('ROUTE_YEARS', 'Years out of the route');
           const input = {
             ...common,
-            ...{ slug: slug || null, kind, name, englishName, holds },
+            ...{ slug: slug || null, kind, name, englishName, description, resource, holds },
             legs: legs.map(({ line, years }) => ({ line, ...toInput(years) })),
             states: states.map(({ slug, years }) => ({ slug, ...toInput(years) })),
           };
@@ -166,6 +171,18 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
             required={false}
             value={englishName}
             onChange={({ target }) => setEnglishName(target.value)}
+          />
+          <Field
+            label={t.optionalResource}
+            name="resource"
+            maxLength={300}
+            required={false}
+            value={resource}
+            onChange={({ target }) => setResource(target.value)}
+          />
+          <DescriptionField
+            value={description}
+            onChange={({ target }) => setDescription(target.value)}
           />
         </fieldset>
         <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />

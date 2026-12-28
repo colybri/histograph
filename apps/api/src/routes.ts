@@ -13,6 +13,8 @@ export interface Route extends Period {
   kind: RouteKind;
   name: string;
   englishName: string | null;
+  description: string | null;
+  resource: string | null;
 }
 
 /** GeoJSON, in degrees. */
@@ -26,11 +28,14 @@ export interface RouteLeg extends Period {
 export interface RouteState extends Period {
   /** Nothing if it is no longer on the map. */
   slug: string | null;
+  /** The change that adds it, if it is not on the map yet. */
+  addedBy: string | null;
   name: string;
 }
 
 const select = sql`
-  SELECT version_id AS id, slug, kind, name_es AS name, name_en AS "englishName", ${years(sql`valid`)}
+  SELECT version_id AS id, slug, kind, name_es AS name, name_en AS "englishName", description, resource,
+    ${years(sql`valid`)}
   FROM route
 `;
 
@@ -79,11 +84,18 @@ async function states(
   from: RawBuilder<unknown>,
 ): Promise<RouteState[]> {
   const { rows } = await sql<RouteState>`
-    SELECT e.slug, coalesce(name_of(e.id, 'es'), name_of(e.id, 'en'), e.slug, '') AS name, linked.*
-    FROM (SELECT position, current_entity(s.entity_id) AS entity, ${years(valid)} FROM ${from}) AS linked
-    LEFT JOIN entity e ON e.id = linked.entity ORDER BY position
+    SELECT e.slug, adding.id AS "addedBy",
+      coalesce(name_of(e.id, 'es'), name_of(e.id, 'en'), e.slug, adding.new_name_es, '') AS name, linked.*
+    FROM (SELECT position, s.entity_id AS own, current_entity(s.entity_id) AS entity, ${years(valid)} FROM ${from}) AS linked
+    LEFT JOIN entity e ON e.id = linked.entity
+    -- What a change adds takes its id.
+    LEFT JOIN change adding ON adding.id = linked.own AND e.id IS NULL
+      AND adding.new_name_es IS NOT NULL
+    ORDER BY position
   `.execute(database);
-  return rows.map(({ slug, name, from: first, to }) => toPeriod({ slug, name, from: first, to }));
+  return rows.map(({ slug, addedBy, name, from: first, to }) =>
+    toPeriod({ slug, addedBy, name, from: first, to }),
+  );
 }
 
 /** For each leg. The longest river of the map of today has fewer. */

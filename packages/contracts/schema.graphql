@@ -2004,6 +2004,8 @@ enum RelationType {
 A road, a river or a trade route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 type Route {
+  """In Spanish."""
+  description: String
   englishName: String
   from: Int!
   kind: RouteKind!
@@ -2011,6 +2013,9 @@ type Route {
 
   """In Spanish."""
   name: String!
+
+  """The main thing that was taken along it, in Spanish."""
+  resource: String
   slug: String!
   states: [RouteState!]!
   to: Int!
@@ -2054,6 +2059,12 @@ type RouteChange implements Change {
   name: String!
   note: String!
   problem: ChangeProblem
+
+  """The main thing that was taken along it, in Spanish."""
+  resource: String
+
+  """In Spanish."""
+  routeDescription: String
   routeEnglishName: String
   routeKind: RouteKind!
 
@@ -2080,6 +2091,8 @@ type RouteChange implements Change {
 All that the map will have of the route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 input RouteChangeInput {
+  """In Spanish."""
+  description: String
   englishName: String
   from: Int!
 
@@ -2091,6 +2104,9 @@ input RouteChangeInput {
   """In Spanish."""
   name: String!
   note: String
+
+  """The main thing that was taken along it, in Spanish."""
+  resource: String
 
   """Nothing for a new one."""
   slug: String
@@ -2134,6 +2150,10 @@ input RouteLegInput {
 A state that the route belonged to, or that used it. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 type RouteState {
+  """
+  The change that adds it, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
   from: Int!
 
   """In Spanish."""

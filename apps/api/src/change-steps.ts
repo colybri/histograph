@@ -127,6 +127,10 @@ async function requireEntities(database: Database, id: string): Promise<void> {
       AND NOT EXISTS (
         SELECT FROM change_route_state s WHERE s.change_id = c.id AND (
           NOT EXISTS (SELECT FROM entity WHERE id = s.entity_id)
+            AND NOT EXISTS (
+              SELECT FROM change adding WHERE adding.id = s.entity_id
+                AND adding.status = 'published' AND adding.new_name_es IS NOT NULL
+            )
           OR EXISTS (${mergeOf(sql`s.entity_id`)})
         )
       )

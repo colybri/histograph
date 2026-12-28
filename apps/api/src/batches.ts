@@ -14,6 +14,7 @@ import {
   type StateChangeInput,
   saveCityChange,
   saveRelationChange,
+  saveRouteChange,
   saveStagesChange,
   saveStateChange,
 } from './changes.ts';
@@ -175,15 +176,31 @@ const readNext = (database: Database): Promise<boolean> =>
       const steps: Step[] = !api_key_id ? [] : can_publish ? ['submit', 'publish'] : ['submit'];
       const context = { transaction, member, steps, apiKeyId: api_key_id, batch: id };
       const added = new Map<string, string>();
+      const named = new Map<string, string>();
       const staged = new Map<string, Staged>();
-      for (const change of file.changes) {
+      // The routes can belong to the states that come after them.
+      const isRoute = ({ kind }: RowChange) => kind === 'route';
+      const ordered = [
+        ...file.changes.filter((change) => !isRoute(change)),
+        ...file.changes.filter(isRoute),
+      ];
+      for (const change of ordered) {
         if (errors.length >= MAX_ERRORS) break;
         const error = await saveRow(context, change.row, async (origin) => {
+          if (change.kind === 'route') {
+            const states = change.input.states.map(({ slug }) => ({
+              slug: named.get(slug) ?? slug,
+            }));
+            return saveRouteChange(transaction, member, null, { ...change.input, states }, origin);
+          }
           if (change.kind !== 'state') return saveInput(transaction, member, change, origin);
           const input = withAdded(change.input, added);
           const saved = await saveStateChange(transaction, member, null, input, origin);
           const slug = input.slug ?? saved.id;
-          if (input.newState) added.set(keyOf(input.newState), saved.id);
+          if (input.newState) {
+            added.set(keyOf(input.newState), saved.id);
+            if (!input.newState.isRegion) named.set(input.newState.name.trim(), saved.id);
+          }
           if (change.stage) {
             const { row } = change;
             const { source } = input;
@@ -279,7 +296,7 @@ async function saveRow(
 function saveInput(
   transaction: Database,
   member: Viewer,
-  { kind, input }: Exclude<RowChange, { kind: 'state' }>,
+  { kind, input }: Exclude<RowChange, { kind: 'state' | 'route' }>,
   origin: Origin,
 ): Promise<Change> {
   switch (kind) {
@@ -327,6 +344,8 @@ export async function stepBatch(
       .select('id')
       .where('batch_id', '=', id)
       .where('status', '=', BATCH_STEPS[step])
+      // A route can belong to the states that come with it.
+      .orderBy(sql`EXISTS (SELECT FROM change_route WHERE change_id = change.id)`)
       .orderBy('batch_row')
       // What adds a state goes before its stages.
       .orderBy(sql`entity_id IS NOT NULL`)

@@ -12,7 +12,9 @@ export interface Preview {
   geometry:
     | { type: 'Point'; coordinates: number[] }
     | { type: 'Polygon'; coordinates: number[][][] }
-    | { type: 'MultiPolygon'; coordinates: number[][][][] };
+    | { type: 'MultiPolygon'; coordinates: number[][][][] }
+    | { type: 'LineString'; coordinates: number[][] }
+    | { type: 'MultiLineString'; coordinates: number[][][] };
 }
 interface Props extends MapProps {
   /** The ones of this year. */
@@ -49,6 +51,14 @@ export function ImportMap({ shown, all, ...props }: Props) {
       paint: { 'line-color': PROPOSAL_COLOUR, 'line-width': 2.5 },
     });
     engine.addLayer({
+      id: `${PREVIEW}-route`,
+      type: 'line',
+      source: PREVIEW,
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-width': 2.5, 'line-dasharray': [2, 1.5] },
+    });
+    engine.addLayer({
       id: `${PREVIEW}-point`,
       type: 'circle',
       source: PREVIEW,
@@ -61,9 +71,24 @@ export function ImportMap({ shown, all, ...props }: Props) {
       },
     });
     engine.addLayer({
+      id: `${PREVIEW}-route-name`,
+      type: 'symbol',
+      source: PREVIEW,
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['get', 'title'],
+        'text-font': [FONT],
+        'text-size': 13,
+        'text-offset': [0, -0.9],
+      },
+      paint: { 'text-color': INK, 'text-halo-color': PAPER, 'text-halo-width': 2 },
+    });
+    engine.addLayer({
       id: `${PREVIEW}-name`,
       type: 'symbol',
       source: PREVIEW,
+      filter: ['!=', ['geometry-type'], 'LineString'],
       layout: {
         'text-field': ['get', 'title'],
         'text-font': [FONT],
@@ -91,7 +116,9 @@ export function ImportMap({ shown, all, ...props }: Props) {
     const bounds = new LngLatBounds();
     for (const { geometry } of all) {
       const points = geometry.coordinates.flat(
-        { Point: 0, Polygon: 1, MultiPolygon: 2 }[geometry.type] as 0,
+        { Point: 0, LineString: 0, MultiLineString: 1, Polygon: 1, MultiPolygon: 2 }[
+          geometry.type
+        ] as 0,
       ) as number[] | number[][];
       if (typeof points[0] === 'number') bounds.extend(points as [number, number]);
       else for (const point of points as [number, number][]) bounds.extend([point[0], point[1]]);

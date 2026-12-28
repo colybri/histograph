@@ -229,6 +229,10 @@ export interface Schema {
     current: boolean;
     /** False when it says that the route was never there. */
     holds: boolean;
+    /** In Spanish. */
+    description: string | null;
+    /** The main thing that was taken along it, in Spanish. */
+    resource: string | null;
   };
   /** A view: the current version of each route. */
   route: {
@@ -239,6 +243,8 @@ export interface Schema {
     name_es: GeneratedAlways<string>;
     name_en: GeneratedAlways<string | null>;
     valid: GeneratedAlways<string>;
+    description: GeneratedAlways<string | null>;
+    resource: GeneratedAlways<string | null>;
   };
   route_leg: { version_id: string; position: number; geom: string; valid: string };
   route_state: { version_id: string; position: number; entity_id: string; valid: string };
@@ -628,6 +634,8 @@ export interface Schema {
     name_en: string | null;
     valid: string;
     holds: boolean;
+    description: string | null;
+    resource: string | null;
   };
   /** The years are null for all the ones of the route, here and in its states. */
   change_route_leg: { change_id: string; position: number; geom: string; valid: string | null };

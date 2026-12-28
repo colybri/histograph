@@ -2,7 +2,7 @@ import { ImportMap } from '@histograph/map/editor';
 import { useEffect, useMemo, useState } from 'react';
 import { TILES_URL } from './change-form.tsx';
 import t from './i18n/es.json';
-import type { Item } from './import-rows.ts';
+import { type Item, isLand } from './import-rows.ts';
 import { formatPeriod, formatYear } from './years.ts';
 
 /** How long the whole time takes to play, and how often it moves. */
@@ -44,10 +44,11 @@ export default function ImportPreview({ items }: { items: Item[] }) {
     () => drawn.filter(({ from, to }) => from <= year && to >= year),
     [drawn, year],
   );
-  const lands = drawn.filter(({ geometry }) => geometry.type !== 'Point');
+  const lands = drawn.filter(({ geometry }) => isLand(geometry));
   const places = now.filter(({ geometry }) => geometry.type === 'Point').length;
+  const routes = now.filter(({ kind }) => kind === 'route').length;
   const here = now
-    .filter(({ geometry }) => geometry.type !== 'Point')
+    .filter(({ geometry }) => isLand(geometry))
     .map(({ title, stage, stageTo }) => (stage && stageTo >= year ? `${title}: ${stage}` : title));
 
   return (
@@ -78,6 +79,7 @@ export default function ImportPreview({ items }: { items: Item[] }) {
             {[
               ...here,
               ...(places ? [`${places} ${places === 1 ? texts.place : texts.places}`] : []),
+              ...(routes ? [`${routes} ${routes === 1 ? texts.route : texts.routes}`] : []),
             ].join(' · ') || texts.nothingYet}
           </span>
         </div>

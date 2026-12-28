@@ -100,7 +100,7 @@ it('reads the shapes that geographic programs save', () => {
     { type: 'Polygon', coordinates: [ring] },
     { type: 'MultiPolygon', coordinates: [[ring]] },
     { type: 'Point', coordinates: [12.5, 41.9, 20] },
-    { type: 'LineString', coordinates: ring },
+    { type: 'MultiPoint', coordinates: ring },
     null,
   ].map((geometry) => ({ type: 'Feature', properties, geometry }));
   const file = readBatchFile(
@@ -148,5 +148,50 @@ it('reads what is new, with its kind and its stage', () => {
   expect(problems(read({ ...names, kind: 'site' }))).toEqual([[1, 'kind', 'not_an_option']]);
   expect(problems(read({ slug: 'rome', description: 'A city.' }))).toEqual([
     [1, 'description', 'only_new'],
+  ]);
+});
+
+it('reads routes, with one or several legs and their states', () => {
+  const [south, north] = [
+    [
+      [1, 1, 200],
+      [2, 2, 210],
+    ],
+    [
+      [2, 2],
+      [3, 1],
+    ],
+  ];
+  const route = (type: string, coordinates: unknown, properties: object) => ({
+    properties: { ...{ from: 1, to: 9, sourceTitle: 'An atlas', name: 'Vía' }, ...properties },
+    geometry: { type, coordinates },
+  });
+  const features = [
+    route('LineString', south, { kind: 'trade', states: 'rome | Bética', resource: 'Sal' }),
+    route('MultiLineString', [south, north], { kind: 'river' }),
+    route('LineString', south, { kind: 'path' }),
+    route('LineString', south, { kind: 'road', slug: 'appian-way' }),
+  ];
+  const file = readBatchFile(
+    'geojson',
+    bytes(JSON.stringify({ type: 'FeatureCollection', features })),
+  );
+  const flat = [
+    [1, 1],
+    [2, 2],
+  ];
+  expect(file.changes).toMatchObject([
+    {
+      kind: 'route',
+      input: {
+        ...{ kind: 'trade', resource: 'Sal', states: [{ slug: 'rome' }, { slug: 'Bética' }] },
+        legs: [{ line: { type: 'LineString', coordinates: flat } }],
+      },
+    },
+    { input: { kind: 'river', states: [], legs: [{ line: { coordinates: flat } }, {}] } },
+  ]);
+  expect(problems(file)).toEqual([
+    [3, 'kind', 'not_an_option'],
+    [4, 'slug', 'only_new'],
   ]);
 });
