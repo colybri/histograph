@@ -1,0 +1,9 @@
+query Routes {
+  routes {
+    slug
+    kind
+    name
+    from
+    to
+  }
+}

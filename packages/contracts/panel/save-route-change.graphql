@@ -1,0 +1,5 @@
+mutation SaveRouteChange($id: ID, $change: RouteChangeInput!) {
+  saveRouteChange(id: $id, change: $change) {
+    id
+  }
+}

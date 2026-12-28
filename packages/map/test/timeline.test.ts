@@ -40,8 +40,8 @@ it('keeps in the address the layers that are off', () => {
   ]);
   expect(writeHidden('?year=117&without=cities', OFF_AT_FIRST)).toBe('?year=117');
   // The ones that start off are in the address when they are on.
-  expect(readHidden('?with=toponyms')).toEqual(['ethnonyms']);
-  expect(writeHidden('?year=117', ['cities', 'ethnonyms'])).toBe(
+  expect(readHidden('?with=toponyms')).toEqual(['ethnonyms', 'routes']);
+  expect(writeHidden('?year=117', ['cities', 'ethnonyms', 'routes'])).toBe(
     '?year=117&without=cities&with=toponyms',
   );
   expect(writeHidden('?with=toponyms', OFF_AT_FIRST)).toBe('?');

@@ -1,0 +1,20 @@
+query Route($slug: String!) {
+  route(slug: $slug) {
+    kind
+    name
+    englishName
+    from
+    to
+    legs {
+      line
+      from
+      to
+    }
+    states {
+      slug
+      name
+      from
+      to
+    }
+  }
+}

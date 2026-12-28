@@ -594,6 +594,90 @@ it('keeps a name of a place, and the state that used it', async () => {
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
 });
 
+it('keeps a route, with its legs and its states', async () => {
+  const send = (change: object, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: RouteChangeInput!) {
+        saveRouteChange(id: $id, change: $change) {
+          id slug name from to
+          ... on RouteChange {
+            routeKind routeName routeEnglishName holds
+            legs { line from to } states { slug from to }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change },
+    );
+  const line = (...coordinates: number[][]) => ({ type: 'LineString', coordinates });
+  const [south, north] = [line([12.5, 41.9], [14.2, 41.1]), line([14.2, 41.1], [17.9, 40.6])];
+  const appia = {
+    ...{ kind: 'ROAD', name: 'Vía Apia', englishName: 'Appian Way', holds: true },
+    ...{ from: 1, to: 50, source: draft.source, states: [{ slug: 'rome' }] },
+    legs: [{ line: south }, { line: north, from: 10, to: 40 }],
+  };
+  const { id, ...saved } = (await send(appia)).data.saveRouteChange;
+  expect(saved).toEqual({
+    ...{ slug: null, name: 'Vía Apia', from: 1, to: 50, routeKind: 'ROAD', holds: true },
+    ...{ routeName: 'Vía Apia', routeEnglishName: 'Appian Way' },
+    legs: [
+      { line: south, from: 1, to: 50 },
+      { line: north, from: 10, to: 40 },
+    ],
+    states: [{ slug: 'rome', from: 1, to: 50 }],
+  });
+  // A river can be of nobody, and a point that repeats does not count.
+  const river = { ...appia, kind: 'RIVER', states: [] };
+  const doubled = line([1, 1], [1, 1], [2, 2]);
+  const again = (await send({ ...river, legs: [{ line: doubled }] }, id)).data.saveRouteChange;
+  expect(again).toMatchObject({ routeKind: 'RIVER', states: [] });
+  expect(again.legs).toEqual([{ line: line([1, 1], [2, 2]), from: 1, to: 50 }]);
+  await send(appia, id);
+  for (const wrong of [
+    { states: [] },
+    { states: [{ slug: 'rome-city' }] },
+    { states: [{ slug: 'rome', from: 0 }] },
+    { legs: [] },
+    { legs: [{ line: line([1, 1], [1, 1]) }] },
+    { legs: [{ line: line([1, 1], [181, 1]) }] },
+    { legs: [{ line: { type: 'Point', coordinates: [1, 1] } }] },
+    { legs: [{ line: south, from: 40, to: 30 }] },
+    { legs: [{ line: south, to: 51 }] },
+    { slug: 'nowhere' },
+  ]) {
+    expect(code(await send({ ...appia, ...wrong }))).toBe('BAD_INPUT');
+  }
+
+  // The worker does this.
+  await step('emma', id, 'SUBMIT');
+  await step('admin', id, 'PUBLISH');
+  await sql`
+    WITH version AS (
+      INSERT INTO route_version (id, route_id, slug, kind, name_es, name_en, valid, layer, current, holds, change_id)
+      SELECT change_id, change_id, 'appian-way', kind, name_es, name_en, valid, 1, true, holds, change_id
+      FROM change_route WHERE change_id = ${id} RETURNING id, valid
+    ), legs AS (
+      INSERT INTO route_leg SELECT id, position, geom, coalesce(l.valid, version.valid)
+      FROM version JOIN change_route_leg l ON change_id = id
+    )
+    INSERT INTO route_state SELECT id, position, entity_id, coalesce(s.valid, version.valid)
+    FROM version JOIN change_route_state s ON change_id = id
+  `.execute(panel.database);
+  const { data } = await panel.ask(
+    '{ routes { slug kind name } route(slug: "appian-way") { from to legs { line from to } states { slug } } }',
+  );
+  expect(data.routes).toEqual([{ slug: 'appian-way', kind: 'ROAD', name: 'Vía Apia' }]);
+  expect(data.route).toEqual({ from: 1, to: 50, legs: saved.legs, states: [{ slug: 'rome' }] });
+
+  const gone = (await send({ ...appia, slug: 'appian-way', holds: false })).data.saveRouteChange;
+  expect(gone).toMatchObject({ slug: 'appian-way', name: 'Vía Apia', holds: false });
+  await step('emma', gone.id, 'SUBMIT');
+  expect(await step('admin', gone.id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
+  // The later one needs what this one added.
+  expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
+});
+
 it('keeps the stages of a state', async () => {
   const send = (stages: object[], id?: string) =>
     panel.ask(

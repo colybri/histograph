@@ -12,6 +12,7 @@ import { MergeEditor } from './merge.tsx';
 import { NameEditor } from './name-editor.tsx';
 import { PlaceNameEditor } from './place-name-editor.tsx';
 import { RelationEditor } from './relation-editor.tsx';
+import { RouteEditor } from './route-editor.tsx';
 import { StagesEditor } from './stages-editor.tsx';
 import { RegionEditor, StateEditor } from './state-editor.tsx';
 
@@ -25,6 +26,7 @@ const NEW = {
   nombre: { title: t.newChanges.nombre, Editor: NameEditor },
   color: { title: t.newChanges.color, Editor: ColourEditor },
   toponimo: { title: t.newChanges.toponimo, Editor: PlaceNameEditor },
+  ruta: { title: t.newChanges.ruta, Editor: RouteEditor },
   disputa: { title: t.newChanges.disputa, Editor: DisputeEditor },
 };
 
@@ -59,6 +61,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {change?.__typename === 'NameChange' && <NameEditor change={change} />}
       {change?.__typename === 'DisputeChange' && <DisputeEditor change={change} />}
       {change?.__typename === 'PlaceNameChange' && <PlaceNameEditor change={change} />}
+      {change?.__typename === 'RouteChange' && <RouteEditor change={change} />}
       {change?.__typename === 'KindChange' && <KindEditor change={change} />}
       {change?.__typename === 'MergeChange' && <MergeEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}

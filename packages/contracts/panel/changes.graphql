@@ -36,6 +36,10 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
       placeKind
       holds
     }
+    ... on RouteChange {
+      routeKind
+      holds
+    }
     ... on RelationChange {
       typeName
       holds

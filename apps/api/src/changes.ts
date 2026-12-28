@@ -8,6 +8,7 @@ import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
 import { type Period, toPeriod, years } from './period.ts';
 import type { PlaceName } from './place-names.ts';
+import { type RouteKind, readLine } from './routes.ts';
 import { readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 
@@ -105,6 +106,14 @@ export interface PlaceNameChange extends Common {
   refersToSlug: string | null;
   refersToName: string | null;
 }
+/** The route was there in those years, or it never was. */
+export interface RouteChange extends Common {
+  kind: 'route';
+  routeKind: RouteKind;
+  routeName: string;
+  routeEnglishName: string | null;
+  routeHolds: boolean;
+}
 /** All the stages of a state. */
 export interface StagesChange extends Common {
   kind: 'stages';
@@ -124,6 +133,7 @@ export type Change =
   | KindChange
   | DisputeChange
   | PlaceNameChange
+  | RouteChange
   | StagesChange
   | MergeChange;
 
@@ -198,6 +208,22 @@ export interface PlaceNameChangeInput extends CommonInput {
   refersTo?: Text;
   holds: boolean;
 }
+/** Nothing for the first or the last year of what it is part of. */
+interface SomeYears {
+  from?: number | null | undefined;
+  to?: number | null | undefined;
+}
+export interface RouteChangeInput extends CommonInput {
+  /** Nothing for a new one. */
+  slug?: Text;
+  kind: RouteKind;
+  name: string;
+  englishName?: Text;
+  holds: boolean;
+  /** The line is GeoJSON, still to be checked. */
+  legs: (SomeYears & { line?: unknown })[];
+  states: (SomeYears & { slug: string })[];
+}
 export interface StagesChangeInput {
   slug: string;
   stages: StageInput[];
@@ -236,10 +262,10 @@ const select = sql`
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
-    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug) AS slug,
-    coalesce(c.new_name_es, dv.name_es, pv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
+    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug) AS slug,
+    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, g.valid, j.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, g.valid, j.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -248,6 +274,7 @@ const select = sql`
       WHEN x.change_id IS NOT NULL THEN 'kind'
       WHEN d.change_id IS NOT NULL THEN 'dispute'
       WHEN p.change_id IS NOT NULL THEN 'placeName'
+      WHEN w.change_id IS NOT NULL THEN 'route'
       WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
@@ -260,6 +287,8 @@ const select = sql`
     p.kind AS "placeKind", p.name_es AS "placeName", p.name_en AS "placeEnglishName",
     p.holds AS "placeHolds", u.slug AS "usedBySlug", coalesce(${nameOf(sql`u.id`)}, u.slug, '') AS "usedByName",
     f.slug AS "refersToSlug", coalesce(${nameOf(sql`f.id`)}, f.slug) AS "refersToName",
+    w.kind AS "routeKind", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
+    w.holds AS "routeHolds",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
@@ -272,6 +301,7 @@ const select = sql`
   LEFT JOIN change_kind x ON x.change_id = c.id
   LEFT JOIN change_dispute d ON d.change_id = c.id
   LEFT JOIN change_place_name p ON p.change_id = c.id
+  LEFT JOIN change_route w ON w.change_id = c.id
   LEFT JOIN entity u ON u.id = p.used_by_id
   LEFT JOIN entity f ON f.id = p.refers_to_id
   LEFT JOIN change_stages g ON g.change_id = c.id
@@ -279,6 +309,7 @@ const select = sql`
   LEFT JOIN entity i ON i.id = j.into_id
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
   LEFT JOIN place_name_version pv ON pv.place_name_id = c.entity_id AND pv.current
+  LEFT JOIN route_version wv ON wv.route_id = c.entity_id AND wv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
@@ -475,6 +506,16 @@ export async function saveNameChange(
   );
 }
 
+/** Some of the years of a dispute or of a route. Null for all of them. */
+function toPart(whole: { from: number; to: number }, { from, to }: SomeYears): string | null {
+  const first = from ?? whole.from;
+  const last = to ?? whole.to;
+  if (first < whole.from || last > whole.to || last < first) {
+    throw badInput('The years of a part are out of the ones of the whole');
+  }
+  return first === whole.from && last === whole.to ? null : toPostgresRange(first, last);
+}
+
 const MAX_PARTIES = 30;
 
 export async function saveDisputeChange(
@@ -493,15 +534,10 @@ export async function saveDisputeChange(
   }
   const parties = await Promise.all(
     input.parties.map(async ({ role, name, slug, from, to }, position) => {
-      const first = from ?? input.from;
-      const last = to ?? input.to;
-      if (first < input.from || last > input.to || last < first) {
-        throw badInput('The years of a party are out of the ones of the dispute');
-      }
       return {
         ...{ position, role, name: text('party.name', name, 1, 200) },
         entity_id: slug ? await findId(database, slug, 'polity') : null,
-        valid: first === input.from && last === input.to ? null : toPostgresRange(first, last),
+        valid: toPart(input, { from, to }),
       };
     }),
   );
@@ -574,6 +610,84 @@ export async function savePlaceNameChange(
         .execute();
     },
   );
+}
+
+const MAX_LEGS = 100;
+const MAX_ROUTE_STATES = 30;
+
+export async function saveRouteChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: RouteChangeInput,
+): Promise<RouteChange> {
+  const { kind, holds } = input;
+  const row = {
+    ...{ kind, holds, name_es: text('name', input.name, 1, 200) },
+    name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+  };
+  if (!input.legs.length || input.legs.length > MAX_LEGS) {
+    throw badInput(`A route has from 1 to ${MAX_LEGS} legs`);
+  }
+  // A river can be of nobody.
+  const fewest = kind === 'river' ? 0 : 1;
+  if (input.states.length < fewest || input.states.length > MAX_ROUTE_STATES) {
+    throw badInput(`This route has from ${fewest} to ${MAX_ROUTE_STATES} states`);
+  }
+  const legs = input.legs.map(({ line, ...years }, position) => ({
+    ...{ position, valid: toPart(input, years) },
+    geom: sql<string>`ST_GeomFromGeoJSON(${JSON.stringify(readLine(line))})`,
+  }));
+  const states = await Promise.all(
+    input.states.map(async ({ slug, ...years }, position) => ({
+      ...{ position, valid: toPart(input, years) },
+      entity_id: await findId(database, slug, 'polity', 'states'),
+    })),
+  );
+  const entity = input.slug
+    ? { ...NOT_NEW, entity_id: await findRouteId(database, input.slug) }
+    : { ...NOT_NEW, entity_id: null, new_name_es: row.name_es, new_name_en: row.name_en };
+  return save(
+    database,
+    viewer,
+    id,
+    'route',
+    input,
+    entity,
+    undefined,
+    async (transaction, changeId, valid) => {
+      const change_id = changeId;
+      await transaction
+        .insertInto('change_route')
+        .values({ change_id, valid, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet({ valid, ...row }))
+        .execute();
+      for (const table of ['change_route_leg', 'change_route_state'] as const) {
+        await transaction.deleteFrom(table).where('change_id', '=', change_id).execute();
+      }
+      await transaction
+        .insertInto('change_route_leg')
+        .values(legs.map((leg) => ({ change_id, ...leg })))
+        .execute();
+      if (!states.length) return;
+      await transaction
+        .insertInto('change_route_state')
+        .values(states.map((state) => ({ change_id, ...state })))
+        .execute();
+    },
+  );
+}
+
+async function findRouteId(database: Database, slug: string): Promise<string> {
+  const found = await database
+    .selectFrom('route')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  if (!found) {
+    throw badInput(`There is no route "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+  }
+  return found.id;
 }
 
 async function findPlaceNameId(database: Database, slug: string): Promise<string> {

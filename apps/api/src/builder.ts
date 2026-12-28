@@ -6,6 +6,7 @@ import type { Auth, Viewer } from './auth.ts';
 import type { MultiPolygon } from './borders.ts';
 import type { Loaders } from './entities.ts';
 import { fail, TOO_EXPENSIVE } from './errors.ts';
+import type { LineString } from './routes.ts';
 
 /** Made anew for each request. */
 export interface Context {
@@ -41,7 +42,10 @@ export const createBuilder = () =>
     Context: Context;
     DefaultFieldNullability: false;
     // What a client sends is checked where it is used.
-    Scalars: { MultiPolygon: { Input: unknown; Output: MultiPolygon } };
+    Scalars: {
+      MultiPolygon: { Input: unknown; Output: MultiPolygon };
+      LineString: { Input: unknown; Output: LineString };
+    };
   }>({
     plugins: [ComplexityPlugin],
     complexity,

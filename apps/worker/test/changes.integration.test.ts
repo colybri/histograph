@@ -10,6 +10,7 @@ import { importSpanishNames } from '../src/import/names.ts';
 import { buildCities } from '../src/tiles/cities.ts';
 import { buildDisputes } from '../src/tiles/disputes.ts';
 import { buildPlaceNames } from '../src/tiles/place-names.ts';
+import { buildRoutes } from '../src/tiles/routes.ts';
 import type { Storage } from '../src/tiles/storage.ts';
 import { prepareTerritories } from '../src/tiles/territories.ts';
 import { sourceFile } from './source-file.ts';
@@ -686,6 +687,105 @@ it('waits for the state that used a name', async () => {
   await updateMap(database, storage);
   expect(await problemOf(id)).toBe('no_entity');
   expect(await buildPlaceNames(database, 'toponym')).toEqual([]);
+  await undo(id);
+});
+
+/** A change of a road with two legs, the second one only in some years. Without `route`, a new one. */
+async function publishRoute(
+  name: string,
+  state: string,
+  {
+    route,
+    holds = true,
+    years: of = [150, 300],
+  }: Partial<Record<'route', string>> & {
+    holds?: boolean;
+    years?: [number, number];
+  } = {},
+): Promise<string> {
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      ...{ author_id: author, entity_id: route ?? null, new_wikidata_id: null },
+      ...{ new_name_es: route ? null : name, new_name_en: null },
+      ...{ source_title: 'An itinerary', source_url: null, locator: 'p. 3' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await database
+    .insertInto('change_route')
+    .values({
+      ...{ change_id: id, kind: 'road', name_es: name, name_en: null, holds },
+      valid: toPostgresRange(...of),
+    })
+    .execute();
+  await database
+    .insertInto('change_route_leg')
+    .values(
+      [
+        { geom: 'SRID=4326;LINESTRING(1 1, 2 2, 5 2)', valid: null },
+        { geom: 'SRID=4326;LINESTRING(5 2, 8 4)', valid: toPostgresRange(160, 170) },
+        // After the end of the map.
+        { geom: 'SRID=4326;LINESTRING(8 4, 9 9)', valid: toPostgresRange(250, 260) },
+      ].map((leg, position) => ({ change_id: id, position, ...leg })),
+    )
+    .execute();
+  await database
+    .insertInto('change_route_state')
+    .values({ change_id: id, position: 0, entity_id: state, valid: null })
+    .execute();
+  return id;
+}
+
+it('adds a road, changes it, takes it away, and gives back each version', async () => {
+  const before = await everything();
+  const empire = await idOf('empire');
+  const added = await publishRoute('Vía Alta', empire);
+  await updateMap(database, storage);
+  const line = [
+    [1, 1],
+    [2, 2],
+    [5, 2],
+  ];
+  const first = {
+    ...{ slug: 'via-alta', name: 'Vía Alta', kind: 'road', from: 150, to: 200 },
+    legs: [
+      { line, from: 150, to: 200 },
+      {
+        line: [
+          [5, 2],
+          [8, 4],
+        ],
+        from: 160,
+        to: 170,
+      },
+    ],
+    states: [{ slug: 'empire', name: 'Empire', from: 150, to: 200 }],
+    ...{ source: 'An itinerary', reference: null },
+  };
+  expect(await buildRoutes(database)).toEqual([first]);
+
+  const changed = await publishRoute('Vía Baja', empire, { route: added });
+  await updateMap(database, storage);
+  expect(await buildRoutes(database)).toMatchObject([{ slug: 'via-alta', name: 'Vía Baja' }]);
+  const removed = await publishRoute('Vía Baja', empire, { route: added, holds: false });
+  await updateMap(database, storage);
+  expect(await buildRoutes(database)).toEqual([]);
+
+  await undo(changed);
+  expect(await buildRoutes(database)).toEqual([]);
+  await undo(removed);
+  expect(await buildRoutes(database)).toEqual([first]);
+  await undo(added);
+  expect(await everything()).toEqual(before);
+});
+
+it('waits for the state of a road', async () => {
+  const id = await publishRoute('Vía Alta', '00000000-0000-4000-8000-0000000000e1');
+  await updateMap(database, storage);
+  expect(await problemOf(id)).toBe('no_entity');
+  expect(await buildRoutes(database)).toEqual([]);
   await undo(id);
 });
 

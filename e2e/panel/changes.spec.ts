@@ -485,3 +485,81 @@ test('publishes a name of a place, sees it on its layer, and takes it off', asyn
   await expect(row(page, name)).toContainText('Deshecho');
   await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
 });
+
+test('publishes a road with two legs, sees it on its layer, and takes it off', async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, 'Cambiar una ruta');
+  const name = `Vía Apia ${Date.now().toString(36)}`;
+  await page.getByLabel('Nombre en español').fill(name);
+  await page.getByLabel('Primer año', { exact: true }).fill('100');
+  await page.getByLabel('Último año', { exact: true }).fill('200');
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Dibuja al menos un tramo en el mapa.');
+
+  await map(page).scrollIntoViewIfNeeded();
+  const box = await map(page).boundingBox();
+  if (!box) throw new Error('There is no map');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  // Pressing the last point again ends the line.
+  for (const [right, down] of [
+    [-60, 0],
+    [0, -40],
+    [60, 0],
+    [60, 0],
+  ] as const) {
+    await page.mouse.move(x + right, y + down);
+    await page.mouse.click(x + right, y + down);
+  }
+  await expect(page.getByText('Tramos dibujados: 1.')).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar tramo 1' }).click();
+  await expect(page.getByText('Todavía no hay tramos.')).toBeVisible();
+
+  await page.getByText('Pegar un GeoJSON').click();
+  const legs = '[[[12.5,41.9],[14.2,41.1]],[[14.2,41.1],[17.9,40.6]]]';
+  await page
+    .getByLabel('GeoJSON', { exact: true })
+    .fill(`{"type":"MultiLineString","coordinates":${legs}}`);
+  await page.getByRole('button', { name: 'Usar este GeoJSON' }).click();
+  await expect(page.getByText('Tramos dibujados: 2.')).toBeVisible();
+  const second = page.getByRole('group', { name: 'Tramo 2' });
+  await second.getByLabel('Durante todos los años').uncheck();
+  await second.getByLabel('Primer año', { exact: true }).fill('150');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toContainText('Añade al menos un estado.');
+  await page.getByLabel('Buscar un estado para añadirlo').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(second.getByLabel('Primer año', { exact: true })).toHaveValue('150');
+  await expect(page.getByRole('group', { name: 'Imperio romano' })).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(row(page, name)).toContainText('Vía (ruta nueva)');
+  const see = page.getByRole('link', { name: `Ver: ${name}` });
+  await see.click();
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(row(page, name)).toContainText('Publicado');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+
+  const reader = await page.context().newPage();
+  const site = process.env.MAP_URL ?? 'http://localhost:4321';
+  await reader.goto(`${site}/?year=160#6/41/15`);
+  await reader.getByText('Capas').click();
+  await expect(reader.getByLabel('Rutas')).not.toBeChecked();
+  await reader.getByLabel('Rutas').check();
+  await expect(reader).toHaveURL(/with=routes/);
+  await reader.getByText(/^Estados en este año/).click();
+  await reader.getByRole('button', { name }).click();
+  await expect(reader.getByText('Vía, 100 – 200')).toBeVisible();
+  await expectAccessible(reader);
+  await reader.getByRole('button', { name: 'Imperio romano' }).first().click();
+  await expect(reader.getByRole('heading', { name: 'Imperio romano' })).toBeVisible();
+  await reader.close();
+
+  await see.click();
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(row(page, name)).toContainText('Deshecho');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+});
