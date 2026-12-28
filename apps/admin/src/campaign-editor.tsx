@@ -9,7 +9,9 @@ import { type HistoricalDate, scheduleMovements } from '@histograph/domain';
 import { type Line, LineMap, readLines } from '@histograph/map/editor';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import { ChangeForm, type ChangeOf, TILES_URL } from './change-form.tsx';
+import { useBefore } from './before.ts';
+import type { ChangeOf } from './change.ts';
+import { ChangeForm, TILES_URL } from './change-form.tsx';
 import { DateField } from './date-field.tsx';
 import { DatingFields, readDate, useDating } from './dating-fields.tsx';
 import type { Entity } from './entity-picker.tsx';
@@ -56,6 +58,7 @@ const readSide = ({ sideId, sideName }: Found): Side | null =>
 /** The way of an army of one side: its movements on the map, one after the other, and its battles. */
 export function CampaignEditor({ change }: { change: ChangeOf<'CampaignChange'> | null }) {
   const readOnly = change !== null && !change.editable;
+  const before = useBefore();
   const [campaigns, setCampaigns] = useState<CampaignsQuery['campaigns']>([]);
   const [allEvents, setAllEvents] = useState<Event[]>([]);
   /** Nothing for a new one. */
@@ -344,6 +347,7 @@ export function CampaignEditor({ change }: { change: ChangeOf<'CampaignChange'> 
         <LineMap
           tilesUrl={TILES_URL}
           year={when.from}
+          before={before?.lines ?? null}
           lines={lines}
           directed
           readOnly={readOnly}

@@ -1,9 +1,13 @@
 import { operations, type ReviewQuery } from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
+import { Comparison } from './comparison.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { formatDate, formatYear } from './years.ts';
+
+/** The rest are on the map already, or were. */
+const COMPARED = new Set<Review['status']>(['DRAFT', 'REVIEW', 'REJECTED']);
 
 type Review = NonNullable<ReviewQuery['proposedChange']>;
 
@@ -43,6 +47,7 @@ export function ReviewSection({ id, unsaved }: Props) {
       <p>
         <strong>{t.statuses[status]}</strong> {statusNote(review)}
       </p>
+      {!unsaved && COMPARED.has(status) && <Comparison id={id} />}
       {mismatches.length > 0 && (
         <>
           <p>{t.mismatches}</p>

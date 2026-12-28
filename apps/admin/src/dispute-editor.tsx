@@ -7,7 +7,9 @@ import {
 import { BorderMap, type Shape, type Tool } from '@histograph/map/editor';
 import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import { ChangeForm, type ChangeOf, TILES_URL, Tools, YearsFields } from './change-form.tsx';
+import { useBefore } from './before.ts';
+import type { ChangeOf } from './change.ts';
+import { ChangeForm, TILES_URL, Tools, YearsFields } from './change-form.tsx';
 import { EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -37,6 +39,7 @@ const readParties = ({ from, to, parties }: Pick<Found, 'from' | 'to' | 'parties
 
 export function DisputeEditor({ change }: { change: ChangeOf<'DisputeChange'> | null }) {
   const readOnly = change !== null && !change.editable;
+  const before = useBefore();
   const [disputes, setDisputes] = useState<DisputesQuery['disputes']>([]);
   /** Nothing for a new one. */
   const [slug, setSlug] = useState(change?.slug ?? '');
@@ -182,6 +185,7 @@ export function DisputeEditor({ change }: { change: ChangeOf<'DisputeChange'> | 
         <BorderMap
           tilesUrl={TILES_URL}
           year={from}
+          before={before?.borders ?? null}
           shape={shape}
           tool={readOnly ? 'choose' : tool}
           onChoose={() => {}}

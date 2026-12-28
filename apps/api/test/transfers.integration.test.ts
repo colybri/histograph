@@ -201,6 +201,35 @@ it('says when the borders do not match the regions', async () => {
   ]);
 });
 
+it('says which land a state would gain and lose', async () => {
+  const query = `mutation ($id: ID, $change: StateChangeInput!) {
+    saveStateChange(id: $id, change: $change) {
+      now: landChange(year: 1100) { before gained lost gainedKm2 lostKm2 }
+      later: landChange(year: 1130) { gainedKm2 lostKm2 }
+      before: landChange(year: 900) { gainedKm2 }
+    }
+  }`;
+  const land = async ([x, y, right, top]: Box) => {
+    const ring = [[x, y], [right, y], [right, top], [x, top], [x, y]]; // biome-ignore format: a ring
+    const change = {
+      ...{ slug: 'east', from: 1100, to: 1150, borderPrecision: 'MODERATE', source: input.source },
+      borders: { type: 'MultiPolygon', coordinates: [[ring]] },
+    };
+    return (await panel.ask(query, people.emma.cookie, {}, { change })).data.saveStateChange;
+  };
+  // On the map it goes from 20 to 30 degrees until 1120, and to 40 from then on.
+  const { now, later, before } = await land([25, 0, 35, 10]);
+  expect(now.before.coordinates).toHaveLength(1);
+  expect(now.gained.type).toBe('MultiPolygon');
+  expect(now.gainedKm2).toBeGreaterThan(600_000);
+  expect(now.lostKm2).toBeCloseTo(now.gainedKm2, -3);
+  expect(later.gainedKm2).toBe(0);
+  expect(later.lostKm2).toBeCloseTo(2 * now.lostKm2, -3);
+  expect(before).toBeNull();
+  // The same land, but for what is rounded.
+  expect((await land([20.000001, 0, 30, 10])).now).toMatchObject({ gained: null, lost: null });
+});
+
 it('goes to the map as a whole, and stops being listed without changes', async () => {
   const { id } = (await transfer('emma')).data.transferRegion;
   const step = async (who: keyof typeof people, name: string) =>

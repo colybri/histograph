@@ -2,7 +2,7 @@ import { FIRST_YEAR, type HistoricalDate } from '@histograph/domain';
 import { type ApiKey, createApiKey, listApiKeys, revokeApiKey } from './api-keys.ts';
 import type { RowError } from './batch-file.ts';
 import { type Batch, batchStepsOf, findBatch, listBatches, stepBatch } from './batches.ts';
-import { bordersOf } from './borders.ts';
+import { bordersOf, type LandChange, landChangeOf } from './borders.ts';
 import { createBuilder } from './builder.ts';
 import {
   type Campaign,
@@ -607,6 +607,18 @@ const BorderMismatch = builder.objectRef<Mismatch>('BorderMismatch').implement({
   }),
 });
 
+const LandChangeType = builder.objectRef<LandChange>('LandChange').implement({
+  description:
+    'What some borders would do to the ones that the map has in a year. The sea is not taken off yet.',
+  fields: (t) => ({
+    before: t.field({ type: MultiPolygonType, resolve: ({ before }) => before }),
+    gained: t.field({ type: MultiPolygonType, nullable: true, resolve: ({ gained }) => gained }),
+    lost: t.field({ type: MultiPolygonType, nullable: true, resolve: ({ lost }) => lost }),
+    gainedKm2: t.exposeFloat('gainedKm2'),
+    lostKm2: t.exposeFloat('lostKm2'),
+  }),
+});
+
 const ONLY_NEW = 'Only if it is not on the map yet.';
 const StateChangeType = builder.objectRef<StateChange>('StateChange').implement({
   description: 'In those years, the state or the region had these borders.',
@@ -624,6 +636,16 @@ const StateChangeType = builder.objectRef<StateChange>('StateChange').implement(
       type: MultiPolygonType,
       complexity: 100,
       resolve: ({ id }, _args, { database }) => bordersOfChange(database, id),
+    }),
+    landChange: t.field({
+      type: LandChangeType,
+      nullable: true,
+      description:
+        'Against the borders that the map has now in a year. Nothing if it has none, or the change is already on the map.',
+      args: { year: t.arg.int({ required: true }) },
+      complexity: 100,
+      resolve: ({ id, applied }, { year }, { database }) =>
+        applied ? null : landChangeOf(database, id, checkYear(year)),
     }),
     mismatches: t.field({
       type: [BorderMismatch],

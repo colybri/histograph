@@ -2,9 +2,10 @@ import { type CitySince, operations } from '@histograph/contracts/panel';
 import { PlaceMap } from '@histograph/map/editor';
 import { useState } from 'react';
 import { ask } from './api.ts';
+import { useBefore } from './before.ts';
+import type { ChangeOf } from './change.ts';
 import {
   ChangeForm,
-  type ChangeOf,
   EntityFields,
   readEntity,
   TILES_URL,
@@ -25,6 +26,7 @@ interface Props {
 }
 export function CityEditor({ change, start }: Props) {
   const readOnly = change !== null && !change.editable;
+  const before = useBefore();
   const [isNew, setIsNew] = useState(change !== null && !change.slug);
   const [city, setCity] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
@@ -111,6 +113,7 @@ export function CityEditor({ change, start }: Props) {
         <PlaceMap
           tilesUrl={TILES_URL}
           year={from}
+          before={before?.place ?? null}
           place={toPlace(point)}
           tool={readOnly ? 'choose' : tool}
           onChoose={choose}

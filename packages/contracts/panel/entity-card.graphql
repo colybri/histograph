@@ -11,6 +11,11 @@ query EntityCard($slug: String!) {
       hue
       shade
     }
+    city {
+      longitude
+      latitude
+      since
+    }
     names {
       language
       name
@@ -19,6 +24,7 @@ query EntityCard($slug: String!) {
     }
     stages {
       name
+      englishName
       from
       to
       parent

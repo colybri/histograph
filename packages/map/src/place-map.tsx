@@ -1,6 +1,7 @@
 import { Marker } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { PROPOSAL_COLOUR } from './border-map.tsx';
+import { INK } from './style.ts';
 import { type MapProps, useHistoryMap } from './use-history-map.ts';
 
 /** Longitude and latitude, in degrees. */
@@ -8,6 +9,8 @@ export type Place = [longitude: number, latitude: number];
 
 interface Props extends MapProps {
   place: Place | null;
+  /** Where the map has it now, to compare them. */
+  before?: Place | null;
   /** What pressing the map does. */
   tool: 'choose' | 'place';
   onChoose: (city: { slug: string; name: string }) => void;
@@ -16,7 +19,7 @@ interface Props extends MapProps {
 
 /** The map of a year, to say where a city is. */
 export function PlaceMap(props: Props) {
-  const { place, tool, onChoose } = props;
+  const { place, before, tool, onChoose } = props;
   const latest = useRef(props);
   latest.current = props;
   /** Where the last press put the city, which is already in view. */
@@ -54,6 +57,16 @@ export function PlaceMap(props: Props) {
     }
     return () => void marker.remove();
   }, [map, longitude, latitude]);
+
+  const [longitudeBefore, latitudeBefore] = before ?? [];
+  useEffect(() => {
+    if (!map || longitudeBefore === undefined || latitudeBefore === undefined) return;
+    // Smaller, so that both can be seen if it has not moved.
+    const marker = new Marker({ color: INK, scale: 0.65 })
+      .setLngLat([longitudeBefore, latitudeBefore])
+      .addTo(map.engine);
+    return () => void marker.remove();
+  }, [map, longitudeBefore, latitudeBefore]);
 
   return <div className="editor-map" ref={container} data-ready={Boolean(map)} />;
 }

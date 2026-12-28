@@ -2,7 +2,8 @@ import { operations, type WarKind, type WarQuery } from '@histograph/contracts/p
 import type { HistoricalDate } from '@histograph/domain';
 import { useMemo, useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import { ChangeForm, type ChangeOf } from './change-form.tsx';
+import type { ChangeOf } from './change.ts';
+import { ChangeForm } from './change-form.tsx';
 import { DateField } from './date-field.tsx';
 import { DatingFields, readDate, requireDates, useDating } from './dating-fields.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
