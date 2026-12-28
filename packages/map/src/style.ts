@@ -46,9 +46,9 @@ export const colourOf = (hue: number, shade: number): string => {
   return `hsl(${h}, ${s}%, ${LIGHTNESS[shade] ?? 55}%)`;
 };
 
-/** Of the sides of a war, while it is open. Its card says which is which. */
-/** The most that a war has. */
+/** The most sides that a war has. */
 const MAX_SIDES = 10;
+/** Of the sides of a war, while it is open. Its card says which is which. */
 const SIDES = ['#2b6496', '#b23a24', '#4f7a34', '#7b4f93', '#b07a1c', '#3f7f7c'];
 /** Counting from 1. */
 export const sideColour = (side: number): string => SIDES[(side - 1) % SIDES.length] ?? INK;
