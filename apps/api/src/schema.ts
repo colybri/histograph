@@ -17,6 +17,7 @@ import {
   findChange,
   type KindChange,
   listChanges,
+  type MergeChange,
   type NameChange,
   type RelationChange,
   type StagesChange,
@@ -25,6 +26,7 @@ import {
   saveColourChange,
   saveDisputeChange,
   saveKindChange,
+  saveMergeChange,
   saveNameChange,
   saveRelationChange,
   saveStagesChange,
@@ -59,6 +61,7 @@ import {
   type Member,
   requireRole,
 } from './members.ts';
+import { mergeStates } from './merges.ts';
 import { type Mismatch, mismatchesOf } from './mismatches.ts';
 import { propose, requireProgram } from './proposals.ts';
 import {
@@ -454,7 +457,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
     ({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
-      ...{ stages: 'StagesChange', kind: 'KindChange' },
+      ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -606,6 +609,15 @@ builder.objectRef<KindChange>('KindChange').implement({
   interfaces: [ChangeType],
   fields: (t) => ({
     isRegion: t.boolean({ resolve: ({ newKind }) => newKind === 'region' }),
+  }),
+});
+builder.objectRef<MergeChange>('MergeChange').implement({
+  description:
+    'It leaves the map, and another one takes its borders, its names and its links in the years that it did not have.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    intoSlug: t.exposeString('intoSlug', { nullable: true }),
+    intoName: t.exposeString('intoName'),
   }),
 });
 builder.objectRef<ColourChange>('ColourChange').implement({
@@ -859,6 +871,22 @@ const StagesChangeInput = builder.inputType('StagesChangeInput', {
   }),
 });
 
+const MergeChangeInput = builder.inputType('MergeChangeInput', {
+  fields: (t) => ({
+    slug: t.string({ required: true, description: 'The one that leaves the map.' }),
+    into: t.string({ required: true, description: 'The slug of the one that takes its years.' }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+const StateMergeInput = builder.inputType('StateMergeInput', {
+  fields: (t) => ({
+    state: t.string({ required: true, description: 'The slug of the one that stays.' }),
+    others: t.stringList({ required: true, description: 'The slugs of the ones that it takes.' }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
 const RegionTransferInput = builder.inputType('RegionTransferInput', {
   fields: (t) => ({
     region: t.string({ required: true, description: 'Its slug.' }),
@@ -919,6 +947,14 @@ const RowErrorType = builder.objectRef<RowError>('RowError').implement({
     message: t.exposeString('message'),
   }),
 });
+const BatchKind = builder.enumType('BatchKind', {
+  description: 'What its changes have in common.',
+  values: {
+    FILE: { value: 'file', description: 'Someone sent them in a file.' },
+    TRANSFER: { value: 'transfer', description: 'A region goes to another state.' },
+    MERGE: { value: 'merge', description: 'Several states become one.' },
+  },
+} as const);
 const BatchType = builder.objectRef<Batch>('ChangeBatch').implement({
   description: 'Many changes that go together. Either all of them are saved or none is.',
   fields: (t) => ({
@@ -926,8 +962,10 @@ const BatchType = builder.objectRef<Batch>('ChangeBatch').implement({
     name: t.exposeString('name'),
     author: t.exposeString('authorName'),
     apiKey: t.exposeString('apiKeyName', { nullable: true }),
-    isTransfer: t.exposeBoolean('isTransfer', {
-      description: 'What changes when a region goes to another state, and not a file.',
+    kind: t.field({ type: BatchKind, resolve: ({ kind }) => kind }),
+    isTransfer: t.boolean({
+      deprecationReason: 'Use `kind`, which also tells a merge.',
+      resolve: ({ kind }) => kind === 'transfer',
     }),
     createdAt: t.string({ resolve: ({ createdAt }) => createdAt.toISOString() }),
     status: t.field({ type: BatchStatus, resolve: ({ status }) => status }),
@@ -1271,6 +1309,21 @@ builder.mutationType({
       },
       resolve: (_root, { id, step, note }, { viewer, database }) =>
         stepBatch(database, requireRole(viewer, 'editor'), id, step, note ?? ''),
+    }),
+    saveMergeChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: MergeChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveMergeChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    mergeStates: t.field({
+      type: BatchType,
+      description:
+        'Prepares as drafts that several states become one: a merge for each of the others, and the stages that keep their names.',
+      args: { merge: t.arg({ type: StateMergeInput, required: true }) },
+      resolve: (_root, { merge }, { viewer, database }) =>
+        mergeStates(database, requireRole(viewer, 'editor'), merge),
     }),
     transferRegion: t.field({
       type: BatchType,

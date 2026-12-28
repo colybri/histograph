@@ -42,7 +42,7 @@ export function TransferPage() {
       <h1>{t.newChanges.traspaso}</h1>
       <p>{t.transferHint}</p>
       <ErrorMessage>{error}</ErrorMessage>
-      <Form label={t.newChanges.traspaso} submit={t.prepareTransfer} onSubmit={prepare}>
+      <Form label={t.newChanges.traspaso} submit={t.prepareChanges} onSubmit={prepare}>
         <EntityPicker
           kinds={['REGION']}
           label={t.kinds.REGION.find}

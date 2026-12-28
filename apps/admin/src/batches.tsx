@@ -29,7 +29,7 @@ function describe({ status, total, drafts, inReview, published }: Omit<Listed, '
 const author = ({ author, apiKey }: Pick<Listed, 'author' | 'apiKey'>) =>
   apiKey ? `${author} · ${t.withKey.toLowerCase()} ${apiKey}` : author;
 
-/** The files that someone has sent, and the transfers. Nothing until the first one. */
+/** The files that someone has sent, and what the panel prepared. Nothing until the first one. */
 export function Batches() {
   const [batches, setBatches] = useState<Listed[]>([]);
   const { error, run } = useAction();
@@ -55,7 +55,7 @@ export function Batches() {
             <tr key={batch.id}>
               <th scope="row">
                 <a href={`#/cambios/lote/${batch.id}`}>{batch.name}</a>
-                {batch.isTransfer && <small>{t.newChanges.traspaso}</small>}
+                {batch.kind !== 'FILE' && <small>{t.batchKinds[batch.kind].name}</small>}
               </th>
               <td>
                 {author(batch)}
@@ -125,7 +125,7 @@ export function UploadPage() {
   );
 }
 
-/** What has happened with a file or a transfer, and its changes. */
+/** What has happened with a file or with what the panel prepared, and its changes. */
 export function BatchPage({ id }: { id: string }) {
   const [batch, setBatch] = useState<Batch | null>();
   const [changes, setChanges] = useState<Change[]>([]);
@@ -168,7 +168,9 @@ export function BatchPage({ id }: { id: string }) {
         <a href="#/cambios">{t.back}</a>
       </p>
       <h1>{batch?.name ?? t.file}</h1>
-      {batch?.isTransfer && batch.drafts > 0 && <p>{t.transferReady}</p>}
+      {batch && batch.kind !== 'FILE' && batch.drafts > 0 && (
+        <p>{t.batchKinds[batch.kind].ready}</p>
+      )}
       <ErrorMessage>{error || (batch === null ? t.fileNotFound : '')}</ErrorMessage>
       {batch === undefined && !error && <p>{t.loading}</p>}
       {batch && (
@@ -210,10 +212,7 @@ export function BatchPage({ id }: { id: string }) {
         </>
       )}
       {batch && batch.steps.length > 0 && (
-        <section
-          className="form"
-          aria-label={batch.isTransfer ? t.wholeTransferSteps : t.wholeFileSteps}
-        >
+        <section className="form" aria-label={t.batchKinds[batch.kind].steps}>
           <label className="field">
             {batch.steps.includes('REJECT') ? t.reviewNote : t.stepNote}
             <textarea
@@ -241,7 +240,7 @@ export function BatchPage({ id }: { id: string }) {
       {changes.length > 0 && (
         <ChangeTable
           changes={changes}
-          numbered={batch?.isTransfer === false}
+          numbered={batch?.kind === 'FILE'}
           onChange={async () => {
             await load();
             await refresh();

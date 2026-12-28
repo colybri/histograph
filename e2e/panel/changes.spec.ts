@@ -315,6 +315,39 @@ test('divides the history of a state in stages', async ({ page }) => {
   await expect(second.getByLabel('Dentro de')).toHaveValue(/./);
 });
 
+test('merges several states into one, with their names as stages', async ({ page }) => {
+  await page.getByRole('link', { name: 'Unir varios estados en uno' }).click();
+  await page.getByLabel('Buscar el estado que se queda').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  const others = page.getByLabel('Buscar los que se unen a él');
+  await others.fill('república romana');
+  await page.getByRole('button', { name: /^República romana/ }).click();
+  await page.getByRole('button', { name: 'República romana Quitar de la lista' }).click();
+  await expect(page.getByRole('list', { name: 'Se unen a él' })).toHaveCount(0);
+  await others.fill('república romana');
+  await page.getByRole('button', { name: /^República romana/ }).click();
+  await page.getByLabel('Título').fill('Un atlas');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Preparar los cambios' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'República romana → Imperio romano' }),
+  ).toBeVisible();
+  await expect(row(page, 'República romana')).toContainText('Se une a Imperio romano');
+  await expect(row(page, 'Imperio romano')).toContainText('Borrador');
+  await expectAccessible(page);
+  await page.getByRole('link', { name: /^Editar: Imperio romano/ }).click();
+  const [first, second] = [1, 2].map((i) => page.getByRole('group', { name: `Etapa ${i}` }));
+  if (!first || !second) throw new Error('There are two');
+  await expect(first.getByLabel('Nombre en español')).toHaveValue('República romana');
+  await expect(second.getByLabel('Primer año', { exact: true })).toHaveValue('31');
+  await page.getByRole('link', { name: 'Volver a todos los que van con este' }).click();
+  await page.getByRole('link', { name: /^Editar: República romana/ }).click();
+  await expect(page.getByText('roman-empire')).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+});
+
 test('changes a disputed land, starting from what the map has', async ({ page }) => {
   await open(page, 'Cambiar una zona en disputa');
   await page.getByLabel('Qué zona').selectOption('Abjasia');

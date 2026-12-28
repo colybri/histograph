@@ -90,6 +90,12 @@ export interface DisputeChange extends Common {
 export interface StagesChange extends Common {
   kind: 'stages';
 }
+/** It leaves the map, and another one takes its years. */
+export interface MergeChange extends Common {
+  kind: 'merge';
+  intoSlug: string | null;
+  intoName: string;
+}
 export type Change =
   | StateChange
   | CityChange
@@ -98,7 +104,8 @@ export type Change =
   | ColourChange
   | KindChange
   | DisputeChange
-  | StagesChange;
+  | StagesChange
+  | MergeChange;
 
 /** Of what a program sends, or comes in a file. */
 export interface Origin {
@@ -166,6 +173,12 @@ export interface KindChangeInput {
   isRegion: boolean;
   note?: Text;
 }
+export interface MergeChangeInput {
+  slug: string;
+  into: string;
+  source: CommonInput['source'];
+  note?: Text;
+}
 export interface ColourChangeInput {
   slug: string;
   hue: number;
@@ -191,7 +204,7 @@ const select = sql`
     c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug) AS slug,
     coalesce(c.new_name_es, dv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, g.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, g.valid, j.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -199,12 +212,13 @@ const select = sql`
       WHEN h.change_id IS NOT NULL THEN 'colour'
       WHEN x.change_id IS NOT NULL THEN 'kind'
       WHEN d.change_id IS NOT NULL THEN 'dispute'
+      WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", h.hue, h.shade,
-    x.kind AS "newKind",
+    x.kind AS "newKind", i.slug AS "intoSlug", coalesce(${nameOf(sql`i.id`)}, i.slug, '') AS "intoName",
     d.name_es AS "disputeName", d.name_en AS "disputeEnglishName", d.holds AS "disputeHolds",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
@@ -218,6 +232,8 @@ const select = sql`
   LEFT JOIN change_kind x ON x.change_id = c.id
   LEFT JOIN change_dispute d ON d.change_id = c.id
   LEFT JOIN change_stages g ON g.change_id = c.id
+  LEFT JOIN change_merge j ON j.change_id = c.id
+  LEFT JOIN entity i ON i.id = j.into_id
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
@@ -507,6 +523,7 @@ export async function saveStagesChange(
   viewer: Viewer,
   id: string | null,
   input: StagesChangeInput,
+  origin?: Origin,
 ): Promise<StagesChange> {
   const { slug, source, note } = input;
   const stages = readStages(input.stages);
@@ -524,7 +541,7 @@ export async function saveStagesChange(
     'stages',
     { ...period, source, note },
     { ...NOT_NEW, entity_id: state },
-    undefined,
+    origin,
     async (transaction, changeId, valid) => {
       await transaction
         .insertInto('change_stages')
@@ -610,6 +627,41 @@ export async function saveKindChange(
       const row = { valid, kind } as const;
       await transaction
         .insertInto('change_kind')
+        .values({ change_id: changeId, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+    },
+  );
+}
+
+export async function saveMergeChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  { slug, into, source, note }: MergeChangeInput,
+  origin?: Origin,
+): Promise<MergeChange> {
+  const entity = { ...NOT_NEW, entity_id: await findId(database, slug, ['polity', 'region']) };
+  const { kind } = await database
+    .selectFrom('entity')
+    .select('kind')
+    .where('id', '=', entity.entity_id)
+    .executeTakeFirstOrThrow();
+  const into_id = await findId(database, into, kind, 'into');
+  if (into_id === entity.entity_id) throw badInput('A merge needs two different entities');
+  const life = await lifeOf(database, entity.entity_id, slug);
+  return save(
+    database,
+    viewer,
+    id,
+    'merge',
+    { ...life, source, note },
+    entity,
+    origin,
+    async (transaction, changeId, valid) => {
+      const row = { valid, into_id };
+      await transaction
+        .insertInto('change_merge')
         .values({ change_id: changeId, ...row })
         .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
         .execute();

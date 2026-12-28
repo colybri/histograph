@@ -1,0 +1,5 @@
+mutation SaveMergeChange($id: ID, $change: MergeChangeInput!) {
+  saveMergeChange(id: $id, change: $change) {
+    id
+  }
+}

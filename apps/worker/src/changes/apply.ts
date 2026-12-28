@@ -25,7 +25,7 @@ class CannotApply extends Error {
 
 interface Published {
   id: string;
-  kind: 'state' | 'city' | 'relation' | 'name' | 'colour' | 'dispute' | 'stages' | 'kind';
+  kind: 'state' | 'city' | 'relation' | 'name' | 'colour' | 'dispute' | 'stages' | 'kind' | 'merge';
   entityId: string | null;
   nameEs: string | null;
   nameEn: string | null;
@@ -38,7 +38,9 @@ interface Published {
   type: string | null;
   objectId: string | null;
   holds: boolean | null;
-  /** Without the years after the end of the map. A colour and a kind have none, and here it is ''. */
+  /** Only a merge has it: the one that stays. */
+  intoId: string | null;
+  /** Without the years after the end of the map. A colour, a kind and a merge have none, and here it is ''. */
   valid: string;
 }
 
@@ -89,11 +91,13 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
     SELECT id, entity_id AS "entityId", new_name_es AS "nameEs", new_name_en AS "nameEn",
       new_wikidata_id AS "wikidataId", new_region AS "newRegion", source_title AS "sourceTitle",
       source_url AS "sourceUrl", locator, r.type, r.object_id AS "objectId", r.holds,
+      m.into_id AS "intoId",
       CASE WHEN t.change_id IS NOT NULL THEN 'state'
         WHEN y.change_id IS NOT NULL THEN 'city'
         WHEN n.change_id IS NOT NULL THEN 'name'
         WHEN h.change_id IS NOT NULL THEN 'colour'
         WHEN k.change_id IS NOT NULL THEN 'kind'
+        WHEN m.change_id IS NOT NULL THEN 'merge'
         WHEN d.change_id IS NOT NULL THEN 'dispute'
         WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
       coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, g.valid) * daterange(NULL, (
@@ -106,6 +110,7 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
     LEFT JOIN change_name n ON n.change_id = c.id
     LEFT JOIN change_colour h ON h.change_id = c.id
     LEFT JOIN change_kind k ON k.change_id = c.id
+    LEFT JOIN change_merge m ON m.change_id = c.id
     LEFT JOIN change_dispute d ON d.change_id = c.id
     LEFT JOIN change_stages g ON g.change_id = c.id
     WHERE ${which}
@@ -138,8 +143,10 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
   const how = {
     ...{ state: applyBorders, city: applyCity, relation: applyRelation },
     ...{ name: applyName, colour: applyColour, dispute: applyDispute },
-    ...{ stages: applyStages, kind: applyKind },
+    ...{ stages: applyStages, kind: applyKind, merge: applyMerge },
   };
+  // While it is still on the map, to know its years.
+  if (kind === 'merge') await redraw(tx, change, entity);
   await how[change.kind](tx, change, entity, layer);
   await redraw(tx, change, entity);
 }
@@ -171,6 +178,8 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackColours(tx, entity);
   } else if (kind === 'kind') {
     await settleKind(tx, entity);
+  } else if (kind === 'merge') {
+    await separate(tx, change, entity);
   } else if (kind === 'stages') {
     await stackWhole(tx, 'stage_version', entity);
   } else if (kind === 'dispute') {
@@ -207,10 +216,10 @@ async function redraw(
       : null;
   const life = sql`(
     SELECT range_agg(valid) FROM map_territory
-    WHERE entity_id = ${entity} OR (${kind === 'colour'} AND ${entity} IN (realm_id, painted_as))
+    WHERE entity_id = ${entity} OR (${kind === 'colour' || kind === 'merge'} AND ${entity} IN (realm_id, painted_as))
   )`;
   const years =
-    kind === 'colour' || kind === 'kind'
+    kind === 'colour' || kind === 'kind' || kind === 'merge'
       ? life
       : kind === 'name'
         ? sql`${life} * (SELECT range_agg(valid) FROM name_version WHERE change_id = ${id})`
@@ -221,7 +230,9 @@ async function redraw(
 }
 
 async function requireEntity(tx: Transaction<Schema>, id: string): Promise<void> {
-  const { rows } = await sql`SELECT FROM entity WHERE id = ${id}`.execute(tx);
+  const { rows } = await sql`
+    SELECT FROM entity WHERE id = ${id} AND status = 'published'
+  `.execute(tx);
   if (!rows.length) throw new CannotApply('no_entity');
 }
 
@@ -470,6 +481,127 @@ async function applyKind(
   `.execute(tx);
   await settleKind(tx, entity);
 }
+
+/**
+ * One state takes the years of another, which leaves the map. What it takes are copies, with their
+ * sources, and only in the years that it did not have: in the others its own borders stay.
+ */
+async function applyMerge(
+  tx: Transaction<Schema>,
+  { id, intoId }: Published,
+  entity: string,
+  layer: string,
+): Promise<void> {
+  if (intoId === null) throw new CannotApply('no_entity');
+  await requireEntity(tx, intoId);
+  await affectState(tx, entity);
+  await sql`
+    CREATE TEMP TABLE taken ON COMMIT DROP AS
+    SELECT coalesce(range_agg(valid) FILTER (WHERE entity_id = ${entity}), '{}')
+      - coalesce(range_agg(valid) FILTER (WHERE entity_id = ${intoId}), '{}') AS years
+    FROM territory_version WHERE hypothesis = 'main' AND status = 'published'
+  `.execute(tx);
+  // They keep their layer: they are not newer than the borders of the neighbours.
+  await sql`
+    WITH copy AS MATERIALIZED (
+      SELECT gen_random_uuid() AS id, t.id AS original, period AS valid, geom, border_precision,
+        composed, layer
+      FROM territory_version t, taken, LATERAL unnest(t.shown * taken.years) AS period
+      WHERE entity_id = ${entity} AND hypothesis = 'main' AND status = 'published'
+    ), saved AS (
+      INSERT INTO territory_version
+        (id, entity_id, valid, geom, border_precision, composed, status, change_id, layer, shown)
+      SELECT id, ${intoId}, valid, geom, border_precision, composed, 'published', ${id}, layer, '{}'
+      FROM copy RETURNING id
+    )
+    INSERT INTO citation (source_id, territory_version_id, locator)
+    SELECT source_id, copy.id, locator
+    FROM saved JOIN copy USING (id) JOIN citation ON territory_version_id = copy.original
+  `.execute(tx);
+  await stackTerritories(tx, intoId);
+  // In those years it is still called what it was, unless someone has said how it was called then.
+  await sql`
+    WITH named AS (
+      SELECT lang, name, shown FROM name_version WHERE entity_id = ${entity}
+      UNION ALL
+      -- Without a name in a language it was called by the English one, and not as the other.
+      SELECT other.lang, name, shown
+      FROM name_version, (
+        SELECT lang FROM name_version WHERE entity_id = ${intoId}
+        EXCEPT SELECT lang FROM name_version WHERE entity_id = ${entity}
+      ) AS other
+      WHERE entity_id = ${entity} AND name_version.lang = 'en'
+    )
+    INSERT INTO name_version (entity_id, lang, name, valid, change_id, layer, shown)
+    SELECT ${intoId}, n.lang, n.name, period, ${id}, ${layer}, '{}'
+    FROM named n, taken, LATERAL unnest(n.shown * taken.years - coalesce((
+      SELECT range_agg(own.valid) FROM name_version own
+      WHERE own.entity_id = ${intoId} AND own.lang = n.lang AND own.layer > 0
+    ), '{}')) AS period
+  `.execute(tx);
+  await stackNames(tx, intoId);
+  // The states of the cities come from the borders. What it belonged to only counts in those years.
+  await sql`
+    WITH copy AS MATERIALIZED (
+      SELECT gen_random_uuid() AS id, r.id AS original, type, holds, attributes, period AS valid,
+        CASE subject_id WHEN ${entity} THEN ${intoId}::uuid ELSE subject_id END AS subject_id,
+        CASE object_id WHEN ${entity} THEN ${intoId}::uuid ELSE object_id END AS object_id
+      FROM entity_relation r, taken, LATERAL unnest(CASE
+        WHEN subject_id = ${entity} AND type IN (${sql.join(HOLDING)}) THEN shown * taken.years
+        ELSE shown
+      END) AS period
+      WHERE ${entity} IN (subject_id, object_id) AND ${intoId} NOT IN (subject_id, object_id)
+        AND NOT attributes ? 'derived'
+    ), saved AS (
+      INSERT INTO entity_relation
+        (id, subject_id, object_id, type, valid, holds, attributes, change_id, layer, shown)
+      SELECT id, subject_id, object_id, type, valid, holds, attributes, ${id}, ${layer}, '{}'
+      FROM copy RETURNING id
+    )
+    INSERT INTO citation (source_id, entity_relation_id, locator)
+    SELECT source_id, copy.id, locator
+    FROM saved JOIN copy USING (id) JOIN citation ON entity_relation_id = copy.original
+  `.execute(tx);
+  await stackLinks(tx, intoId);
+  await sql`DROP TABLE taken`.execute(tx);
+  await sql`
+    UPDATE entity SET status = 'merged', merged_into = ${intoId} WHERE id = ${entity}
+  `.execute(tx);
+}
+
+/** The copies are already gone, and the one that was merged comes back as it was. */
+async function separate(
+  tx: Transaction<Schema>,
+  { intoId }: Published,
+  entity: string,
+): Promise<void> {
+  await sql`
+    UPDATE entity SET status = 'published', merged_into = NULL WHERE id = ${entity}
+  `.execute(tx);
+  if (intoId === null) return;
+  await stackTerritories(tx, intoId);
+  await stackNames(tx, intoId);
+  await stackLinks(tx, intoId);
+  await affectState(tx, entity);
+}
+
+/** The cities that its borders surround, and the ones that someone has given to it. */
+async function affectState(tx: Transaction<Schema>, state: string): Promise<void> {
+  const life = await sql<{ years: string | null }>`
+    SELECT range_merge(range_agg(valid))::text AS years FROM territory_version
+    WHERE entity_id = ${state}
+  `.execute(tx);
+  await findAffected(tx, state, life.rows[0]?.years ?? 'empty');
+  const { rows } = await sql<{ city: string }>`
+    SELECT DISTINCT subject_id AS city FROM entity_relation
+    WHERE object_id = ${state} AND type = 'located_in' AND NOT attributes ? 'derived'
+  `.execute(tx);
+  for (const { city } of rows) await affect(tx, city);
+}
+
+/** All the relations of a state, except the ones of its cities. */
+const stackLinks = (tx: Transaction<Schema>, entity: string) =>
+  stackRelations(tx, sql`r.type <> 'located_in' AND ${entity} IN (r.subject_id, r.object_id)`);
 
 /** The cities belong to the states, also the ones of a region. */
 async function settleKind(tx: Transaction<Schema>, entity: string): Promise<void> {

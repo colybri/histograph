@@ -19,6 +19,18 @@ type ApiKey {
   revoked: Boolean!
 }
 
+"""What its changes have in common."""
+enum BatchKind {
+  """Someone sent them in a file."""
+  FILE
+
+  """Several states become one."""
+  MERGE
+
+  """A region goes to another state."""
+  TRANSFER
+}
+
 enum BatchStatus {
   """All its changes are saved."""
   DONE
@@ -119,9 +131,8 @@ type ChangeBatch {
   errors: [RowError!]!
   id: ID!
   inReview: Int!
-
-  """What changes when a region goes to another state, and not a file."""
-  isTransfer: Boolean!
+  isTransfer: Boolean! @deprecated(reason: "Use `kind`, which also tells a merge.")
+  kind: BatchKind!
   name: String!
   published: Int!
   status: BatchStatus!
@@ -612,6 +623,63 @@ enum MemberRole {
   READER
 }
 
+"""
+It leaves the map, and another one takes its borders, its names and its links in the years that it did not have.
+"""
+type MergeChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file or the transfer that it came in."""
+  batchId: ID
+  batchRow: Int
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+  id: ID!
+  intoName: String!
+  intoSlug: String
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  problem: ChangeProblem
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+input MergeChangeInput {
+  """The slug of the one that takes its years."""
+  into: String!
+  note: String
+
+  """The one that leaves the map."""
+  slug: String!
+  source: SourceInput!
+}
+
 enum MismatchProblem {
   """The state has the region, but not all its land."""
   LEFT_OUT
@@ -657,6 +725,11 @@ type Mutation {
 
   """Only one that a member added and nobody has used. Returns its code."""
   deleteRelationType(code: String!): String!
+
+  """
+  Prepares as drafts that several states become one: a merge for each of the others, and the stages that keep their names.
+  """
+  mergeStates(merge: StateMergeInput!): ChangeBatch!
 
   """
   For programs, with a key. It goes to review, or to the map if the key can publish.
@@ -720,6 +793,9 @@ type Mutation {
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveKindChange(change: KindChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveMergeChange(change: MergeChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveNameChange(change: NameChangeInput!, id: ID): Change!
@@ -1275,6 +1351,17 @@ type StateCities {
 type StateCity {
   capital: Boolean!
   entity: Entity!
+}
+
+input StateMergeInput {
+  note: String
+
+  """The slugs of the ones that it takes."""
+  others: [String!]!
+  source: SourceInput!
+
+  """The slug of the one that stays."""
+  state: String!
 }
 
 """

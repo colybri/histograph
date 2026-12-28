@@ -61,7 +61,7 @@ async function parties(
   from: RawBuilder<unknown>,
 ): Promise<DisputeParty[]> {
   const { rows } = await sql<DisputeParty>`
-    SELECT role, p.name, (SELECT slug FROM entity WHERE id = p.entity_id) AS slug, ${years(valid)}
+    SELECT role, p.name, (SELECT slug FROM entity WHERE id = current_entity(p.entity_id)) AS slug, ${years(valid)}
     FROM ${from} ORDER BY position
   `.execute(database);
   return rows.map(toPeriod);

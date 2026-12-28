@@ -8,6 +8,7 @@ import { DisputeEditor } from './dispute-editor.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { KindEditor } from './kind-editor.tsx';
+import { MergeEditor } from './merge.tsx';
 import { NameEditor } from './name-editor.tsx';
 import { RelationEditor } from './relation-editor.tsx';
 import { StagesEditor } from './stages-editor.tsx';
@@ -56,6 +57,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {change?.__typename === 'NameChange' && <NameEditor change={change} />}
       {change?.__typename === 'DisputeChange' && <DisputeEditor change={change} />}
       {change?.__typename === 'KindChange' && <KindEditor change={change} />}
+      {change?.__typename === 'MergeChange' && <MergeEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}
     </>
   );

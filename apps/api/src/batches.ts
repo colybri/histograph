@@ -20,8 +20,11 @@ import { inTransaction } from './transaction.ts';
 export interface Batch {
   id: string;
   name: string;
-  /** Nobody sent a file: the panel prepared what changes when a region goes to another state. */
-  isTransfer: boolean;
+  /**
+   * If nobody sent a file, the panel prepared what changes when a region goes to another state, or
+   * when several states become one.
+   */
+  kind: 'file' | 'transfer' | 'merge';
   status: 'waiting' | 'done' | 'failed';
   errors: RowError[];
   memberId: string;
@@ -37,7 +40,8 @@ export interface Batch {
 const MAX_ERRORS = 100;
 
 const select = sql`
-  SELECT b.id, b.name, b.format = 'transfer' AS "isTransfer", b.status, b.errors, b.member_id AS "memberId", m.name AS "authorName",
+  SELECT b.id, b.name, 
+    CASE WHEN b.format IN ('transfer', 'merge') THEN b.format ELSE 'file' END AS kind, b.status, b.errors, b.member_id AS "memberId", m.name AS "authorName",
     b.api_key_id AS "apiKeyId", k.name AS "apiKeyName", b.created_at AS "createdAt",
     coalesce((
       SELECT jsonb_object_agg(status, total) FROM (
@@ -53,8 +57,8 @@ const select = sql`
 export async function listBatches(database: Database, first: number): Promise<Batch[]> {
   const { rows } = await sql<Batch>`
     ${select}
-    -- Deleting all its drafts is how someone gives up a transfer.
-    WHERE b.format <> 'transfer' OR EXISTS (SELECT FROM change WHERE batch_id = b.id)
+    -- Deleting all its drafts is how someone gives up what the panel prepared.
+    WHERE b.format NOT IN ('transfer', 'merge') OR EXISTS (SELECT FROM change WHERE batch_id = b.id)
     ORDER BY b.created_at DESC, b.id LIMIT ${first}
   `.execute(database);
   return rows;
@@ -101,6 +105,25 @@ export async function receiveBatch(
   return id;
 }
 
+/** An empty one, for the drafts that the panel prepares together. */
+export async function openBatch(
+  database: Database,
+  viewer: Viewer,
+  format: 'transfer' | 'merge',
+  name: string,
+): Promise<{ id: string; origin: () => Origin }> {
+  const { id } = await database
+    .insertInto('change_batch')
+    .values({
+      ...{ name, format, status: 'done', content: null, member_id: viewer.id },
+      ...{ api_key_id: null, idempotency_key: null },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  let row = 0;
+  return { id, origin: () => ({ apiKeyId: null, batch: { id, row: ++row } }) };
+}
+
 /** Reads the files that wait, one by one. If the API stops half way, the next one starts again. */
 export async function readBatches(database: Database): Promise<void> {
   while (await readNext(database));
@@ -122,7 +145,8 @@ const readNext = (database: Database): Promise<boolean> =>
       .forUpdate('b')
       .skipLocked()
       .executeTakeFirst();
-    if (!waiting?.content || waiting.format === 'transfer') return false;
+    if (!waiting?.content || waiting.format === 'transfer' || waiting.format === 'merge')
+      return false;
     const { id, format, content, api_key_id, can_publish, memberId, name, email } = waiting;
     const member: Viewer = { id: memberId, name, email, role: waiting.role };
 
