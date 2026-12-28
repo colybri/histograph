@@ -113,11 +113,16 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Some machines of GitHub take half as long again as others.
+    timeout-minutes: 20
     env:
       COMPOSE_FILE: compose.yaml:docker/ci/compose.yaml
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # With the last commits of main, to look for their data.
+          fetch-depth: 6
+          persist-credentials: false
       - *pnpm
       - *node
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -137,32 +142,32 @@ jobs:
         with:
           path: .cache/tippecanoe
           key: ${{ steps.tippecanoe.outputs.cache-primary-key }}
-      # The imported data and its map, while nothing that makes them changes. It goes before
-      # installing the dependencies, which would add files to these folders.
+      # The imported data and its map. If nothing that makes them has changed, they are used as they
+      # are. If only the tables or the map have, those of main are brought up to date.
+      - id: keys
+        run: docker/ci/data-keys.sh >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: data
         with:
           path: .cache/data
-          key: >-
-            data-${{ hashFiles('data/**', 'apps/worker/src/**', 'packages/db/src/**',
-            'packages/db/migrations/**', 'packages/domain/src/**', 'compose.yaml', '.env.example',
-            'docker/ci/**', 'Dockerfile', 'pnpm-lock.yaml') }}
-          # In main everything is done from the start, in case the key forgets something.
+          key: ${{ steps.keys.outputs.key }}
+          restore-keys: ${{ steps.keys.outputs.bases }}
+          # In main everything is done from the start, in case the names forget something.
           lookup-only: ${{ github.event_name == 'push' }}
       - run: docker/ci/data.sh load
-        if: ${{ github.event_name != 'push' && steps.data.outputs.cache-hit == 'true' }}
+        if: ${{ github.event_name != 'push' && steps.data.outputs.cache-matched-key != '' }}
       - name: Run make up, and install the browser meanwhile
         run: |
           (pnpm install --frozen-lockfile \
             && pnpm exec playwright install --with-deps --only-shell chromium) &> browser.log &
           make up
           wait $! || { cat browser.log; exit 1; }
-      # Runs the checks on the historical data, and on the size of the tiles.
+      # Runs the checks on the historical data if it is not imported yet, and on the size of the tiles.
       - run: make seed
-        if: &from-the-start ${{ github.event_name == 'push' || steps.data.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name == 'push' || steps.data.outputs.cache-hit != 'true' }}
       # The first zooms only: they weigh 24 MB, and 3.2 GB up to the last one.
       - run: make relief zoom=4
-        if: *from-the-start
+        if: ${{ github.event_name == 'push' || steps.data.outputs.cache-matched-key == '' }}
       - name: Keep the imported data for the next runs
         if: &new-data ${{ steps.data.outputs.cache-hit != 'true' }}
         run: docker/ci/data.sh save && make up
@@ -172,6 +177,7 @@ jobs:
           path: .cache/data
           key: ${{ steps.data.outputs.cache-primary-key }}
       - run: make test
+      - run: docker/ci/serve-built.sh
       - run: pnpm test:local
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
@@ -181,7 +187,7 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: ignore
-      - run: docker compose logs
+      - run: tail -n +1 web.log admin.log || true; docker compose logs
         if: ${{ failure() }}
 
   deployment:
