@@ -108,44 +108,49 @@ export async function applyChanges(database: Database): Promise<void> {
   });
 }
 
+/** Where each kind of change keeps what it says, and which of them have years. */
+const CHANGE_TABLES: { kind: Published['kind']; table: string; dated?: boolean }[] = [
+  { kind: 'state', table: 'change_territory', dated: true },
+  { kind: 'city', table: 'change_city', dated: true },
+  { kind: 'relation', table: 'change_relation', dated: true },
+  { kind: 'name', table: 'change_name', dated: true },
+  { kind: 'colour', table: 'change_colour' },
+  { kind: 'kind', table: 'change_kind' },
+  { kind: 'merge', table: 'change_merge' },
+  { kind: 'dispute', table: 'change_dispute', dated: true },
+  { kind: 'placeName', table: 'change_place_name', dated: true },
+  { kind: 'route', table: 'change_route', dated: true },
+  { kind: 'event', table: 'change_dated_event', dated: true },
+  { kind: 'war', table: 'change_war', dated: true },
+  { kind: 'campaign', table: 'change_campaign', dated: true },
+  { kind: 'stages', table: 'change_stages', dated: true },
+];
+
+/**
+ * The changes that `which` selects, in its order. Each one is only in one of the tables, and they
+ * are looked up one by one: joining them all takes PostgreSQL longer to plan than to run.
+ */
 async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promise<Published[]> {
+  const tables = CHANGE_TABLES.map(
+    ({ kind, table, dated }) => sql`
+      SELECT ${sql.lit(kind)} AS kind, ${dated ? sql`valid` : sql`NULL::daterange`} AS valid
+      FROM ${sql.table(table)} WHERE change_id = c.id`,
+  );
   const { rows } = await sql<Published>`
-    SELECT id, entity_id AS "entityId", new_name_es AS "nameEs", new_name_en AS "nameEn",
+    SELECT c.id, entity_id AS "entityId", new_name_es AS "nameEs", new_name_en AS "nameEn",
       new_wikidata_id AS "wikidataId", new_region AS "newRegion", source_title AS "sourceTitle",
       source_url AS "sourceUrl", locator, r.type, r.object_id AS "objectId", r.holds,
-      m.into_id AS "intoId",
-      CASE WHEN t.change_id IS NOT NULL THEN 'state'
-        WHEN y.change_id IS NOT NULL THEN 'city'
-        WHEN n.change_id IS NOT NULL THEN 'name'
-        WHEN h.change_id IS NOT NULL THEN 'colour'
-        WHEN k.change_id IS NOT NULL THEN 'kind'
-        WHEN m.change_id IS NOT NULL THEN 'merge'
-        WHEN d.change_id IS NOT NULL THEN 'dispute'
-        WHEN p.change_id IS NOT NULL THEN 'placeName'
-        WHEN w.change_id IS NOT NULL THEN 'route'
-        WHEN v.change_id IS NOT NULL THEN 'event'
-        WHEN z.change_id IS NOT NULL THEN 'war'
-        WHEN a.change_id IS NOT NULL THEN 'campaign'
-        WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
-      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid) * daterange(NULL, (
+      m.into_id AS "intoId", coalesce(k.kind, 'relation') AS kind,
+      coalesce((k.valid * daterange(NULL, (
         SELECT max(upper(valid)) FROM territory_version WHERE change_id IS NULL
       )))::text, '') AS valid
-    FROM change c
-    LEFT JOIN change_territory t ON t.change_id = c.id
-    LEFT JOIN change_city y ON y.change_id = c.id
+    FROM (
+      SELECT *, row_number() OVER () AS place FROM (SELECT * FROM change WHERE ${which}) AS chosen
+    ) AS c
+    LEFT JOIN LATERAL (${sql.join(tables, sql` UNION ALL `)}) AS k ON true
     LEFT JOIN change_relation r ON r.change_id = c.id
-    LEFT JOIN change_name n ON n.change_id = c.id
-    LEFT JOIN change_colour h ON h.change_id = c.id
-    LEFT JOIN change_kind k ON k.change_id = c.id
     LEFT JOIN change_merge m ON m.change_id = c.id
-    LEFT JOIN change_dispute d ON d.change_id = c.id
-    LEFT JOIN change_place_name p ON p.change_id = c.id
-    LEFT JOIN change_route w ON w.change_id = c.id
-    LEFT JOIN change_dated_event v ON v.change_id = c.id
-    LEFT JOIN change_war z ON z.change_id = c.id
-    LEFT JOIN change_campaign a ON a.change_id = c.id
-    LEFT JOIN change_stages g ON g.change_id = c.id
-    WHERE ${which}
+    ORDER BY place
   `.execute(tx);
   return rows;
 }
