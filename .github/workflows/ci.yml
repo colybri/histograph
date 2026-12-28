@@ -92,8 +92,16 @@ jobs:
       - *pnpm
       - *node
       - *install
+      # The browser of the tests, which is only downloaded when Playwright changes. The machines of
+      # GitHub already have the system packages that it needs, because they bring Chrome.
+      - &browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm test:e2e
       - run: pnpm lighthouse
         if: ${{ !cancelled() }}
@@ -130,6 +138,7 @@ jobs:
           persist-credentials: false
       - *pnpm
       - *node
+      - *browser
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: tippecanoe
         with:
@@ -164,7 +173,7 @@ jobs:
       - name: Run make up, and install the browser meanwhile
         run: |
           (pnpm install --frozen-lockfile \
-            && pnpm exec playwright install --with-deps --only-shell chromium) &> browser.log &
+            && pnpm exec playwright install --only-shell chromium) &> browser.log &
           make up
           wait $! || { cat browser.log; exit 1; }
       # Runs the checks on the historical data if it is not imported yet, and on the size of the tiles.
