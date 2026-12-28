@@ -1,9 +1,13 @@
-import { queries } from '@histograph/contracts';
+import { queries, type StateCardQuery } from '@histograph/contracts';
 import { Citations } from './citations.tsx';
 import { Relations } from './relations.tsx';
 import { Stages, stagesIn } from './stages.tsx';
 import { formatArea, formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
+
+type Card = NonNullable<StateCardQuery['entity']>;
+/** The links of a region with a state. */
+const HOLDING = ['region_held_by', 'region_part_of', 'region_vassal_of'];
 
 /** The rest of what is known about a state. The map already shows its name and its extent. */
 export default function StateCard({
@@ -63,6 +67,7 @@ export default function StateCard({
         <Relations entity={entity} year={year} onGo={onGo} onGoToCity={onGoToCity} />
         <Cities apiUrl={apiUrl} slug={slug} year={year} onGoToCity={onGoToCity} />
       </dl>
+      <Holders entity={entity} />
       {stages.length > 0 && (
         <Stages stages={stages} year={year} onGo={(first) => onGo(slug, first)} />
       )}
@@ -79,6 +84,24 @@ export default function StateCard({
         </p>
       )}
     </>
+  );
+}
+
+/** Every state that a region has been linked to, in any year. */
+function Holders({ entity }: { entity: Pick<Card, 'kind' | 'relations'> }) {
+  const links = entity.relations.filter(({ typeCode }) => HOLDING.includes(typeCode));
+  if (entity.kind !== 'REGION' || !links.length) return null;
+  return (
+    <details>
+      <summary>{t.holders}</summary>
+      <ul>
+        {links.map(({ typeCode, label, from, to, entity: { slug, name } }) => (
+          <li key={typeCode + slug + from}>
+            {label} {name} <small>{formatPeriod(from, to)}</small>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

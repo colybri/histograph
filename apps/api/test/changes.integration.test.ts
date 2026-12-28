@@ -101,6 +101,22 @@ it('proposes a state that is not on the map', async () => {
   expect(data.saveStateChange).toMatchObject({ slug: null, name: 'Tartessos' });
 });
 
+it('proposes a region, which is not a state', async () => {
+  const newState = { name: 'Blois', englishName: 'Blois', isRegion: true };
+  const { id } = (await save('emma', { ...draft, slug: null, newState })).data.saveStateChange;
+  const isRegion = async () =>
+    (
+      await panel.ask(
+        `{ proposedChange(id: "${id}") { ... on StateChange { isRegion } } }`,
+        people.emma.cookie,
+      )
+    ).data.proposedChange.isRegion;
+  expect(await isRegion()).toBe(true);
+  // The draft can turn to a state that is on the map.
+  await save('emma', draft, id);
+  expect(await isRegion()).toBe(false);
+});
+
 it('leaves each draft to its author and to administrators', async () => {
   const { id } = (await save('emma', draft)).data.saveStateChange;
   expect(code(await save('reader', draft))).toBe('FORBIDDEN');

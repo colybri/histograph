@@ -52,7 +52,7 @@ export async function locateCities(tx: Transaction<Schema>): Promise<void> {
     SELECT t.id, entity_id, valid, shown, ST_Subdivide(geom, 128) AS geom
     FROM territory_version t JOIN entity e ON e.id = entity_id
     WHERE hypothesis = 'main' AND t.status = 'published' AND e.status = 'published'
-      AND e.kind <> 'group' AND NOT composed
+      AND e.kind = 'polity' AND NOT composed
       AND valid && (SELECT range_agg(y) FROM affected, LATERAL unnest(years) AS y)
       AND EXISTS (SELECT FROM affected WHERE geom && ${around(sql`location`)})
   `.execute(tx);

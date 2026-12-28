@@ -125,7 +125,9 @@ export type EntityKind =
   /** A name for independent states. */
   | 'GROUP'
   /** A state, or an empire made of several. */
-  | 'POLITY';
+  | 'POLITY'
+  /** A part of a state, such as a county. It can go from one state to another. */
+  | 'REGION';
 
 /** Each one can do what the ones before it can. */
 export type MemberRole =
@@ -158,6 +160,8 @@ export type NewCity = {
 
 export type NewState = {
   englishName: string;
+  /** A region, and not a state. */
+  isRegion: boolean | null | undefined;
   /** In Spanish. */
   name: string;
   wikidataId: string | null | undefined;
@@ -242,7 +246,7 @@ export type StagesChangeInput = {
   stages: Array<StageInput>;
 };
 
-/** It has either `slug` or `newState`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+/** Of a state or of a region. It has either `slug` or `newState`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
 export type StateChangeInput = {
   borderPrecision: BorderPrecision;
   borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
@@ -452,6 +456,7 @@ export type ChangeQuery = {
       }
     | {
         __typename: 'StateChange';
+        isRegion: boolean;
         englishName: string | null;
         wikidataId: string | null;
         borderPrecision: BorderPrecision;
@@ -588,6 +593,7 @@ export type ChangesQuery = {
       }
     | {
         __typename: 'StateChange';
+        isRegion: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -886,12 +892,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on NameChange{newName newEnglishName}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on NameChange{newName newEnglishName}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,

@@ -52,7 +52,7 @@ it('lets administrators add types, with a code of their own', async () => {
     await add(admin, { name: 'Sede de', inverse: 'Sus sedes', subject: 'CITY' }),
   ).toMatchObject({ code: 'sede_de', inverse: 'Sus sedes' });
   const { data } = await panel.ask('{ relationTypes { code custom name } }');
-  expect(data.relationTypes).toHaveLength(10);
+  expect(data.relationTypes).toHaveLength(15);
   expect(data.relationTypes[0]).toMatchObject({ custom: false, name: 'Aliado de' });
 });
 

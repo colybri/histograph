@@ -12,7 +12,7 @@ export interface Entity {
   name: string;
   englishName: string | null;
   wikidataId: string | null;
-  kind: 'polity' | 'group' | 'city';
+  kind: 'polity' | 'group' | 'region' | 'city';
   hue: number;
   shade: number;
 }
@@ -56,7 +56,7 @@ export async function findEntity(database: Database, slug: string): Promise<Enti
 }
 
 /**
- * States and cities by name in any language, without accents. The best match goes first. Among
+ * States, regions and cities by name in any language, without accents. The best match goes first. Among
  * equals, states go before cities, the largest ones first, and then the best known cities. Names that look alike only count when none has the text.
  */
 export async function searchEntities(

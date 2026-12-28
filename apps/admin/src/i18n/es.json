@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, sus etapas, las ciudades, sus relaciones, sus nombres, sus colores y las zonas en disputa, y los envía a revisión."
+      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores y las zonas en disputa, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -112,9 +112,10 @@
   "ad": "d. C.",
   "bordersTitle": "Fronteras",
   "bordersHint": "El mapa muestra el primer año. Copia unas fronteras o dibuja las tuyas: marca cada esquina y vuelve a pulsar la primera para cerrar.",
+  "regionHint": "El estado que la tuvo va aparte, en un cambio de relación con sus años: «Parte del estado», «Región vasalla de» o «Controlada de hecho por». El mapa la pinta del color de ese estado.",
   "copyBorders": "Copiar las fronteras de",
   "inYear": "en",
-  "noBorders": "Ese estado no tiene fronteras en ese año.",
+  "noBorders": "No tiene fronteras en ese año.",
   "tool": "Al pulsar en el mapa",
   "undo": "Deshacer",
   "clear": "Vaciar",
@@ -147,6 +148,7 @@
   "change": "Cambio",
   "newChanges": {
     "estado": "Cambiar un estado",
+    "region": "Cambiar una región",
     "etapas": "Cambiar las etapas de un estado",
     "ciudad": "Cambiar una ciudad",
     "relacion": "Cambiar una relación",
@@ -156,6 +158,7 @@
   },
   "changeKinds": {
     "StateChange": ["Estado", "Estado nuevo"],
+    "region": ["Región", "Región nueva"],
     "CityChange": ["Ciudad", "Ciudad nueva"],
     "DisputeChange": ["Zona en disputa", "Zona en disputa nueva"]
   },
@@ -167,6 +170,14 @@
       "new": "Uno nuevo",
       "find": "Buscar un estado",
       "orPress": "O púlsalo en el mapa."
+    },
+    "REGION": {
+      "name": "Región",
+      "which": "Qué región",
+      "existing": "Una que ya está en el mapa",
+      "new": "Una nueva",
+      "find": "Buscar una región",
+      "orPress": "O púlsala en el mapa."
     },
     "CITY": {
       "name": "Ciudad",
@@ -230,7 +241,7 @@
   "disputedLandHint": "El mapa muestra el primer año. Marca cada esquina y vuelve a pulsar la primera para cerrar. El mar se recorta solo.",
   "nothingFound": "No hay nada con ese nombre.",
   "borderTools": {
-    "choose": "Elegir un estado",
+    "choose": "Elegir en el mapa",
     "add": "Añadir terreno",
     "remove": "Quitar terreno"
   },
@@ -366,9 +377,9 @@
     "INVALID": "El valor no es válido."
   },
   "findSlug": "Encontrar un identificador",
-  "findAny": "Buscar un estado o una ciudad",
+  "findAny": "Buscar un estado, una región o una ciudad",
   "findSlugHint": "Elige uno para ver qué escribir en slug o en object.",
-  "relationTypesHint": "Con ellos se dice qué unió a dos estados o ciudades. Los que añadas aparecen al preparar un cambio y, cuando se publique una relación de ese tipo, en las fichas del mapa.",
+  "relationTypesHint": "Con ellos se dice qué unió a dos estados, regiones o ciudades. Los que añadas aparecen al preparar un cambio y, cuando se publique una relación de ese tipo, en las fichas del mapa.",
   "inverseName": "Al revés",
   "between": "Entre",
   "typeCode": "Código",

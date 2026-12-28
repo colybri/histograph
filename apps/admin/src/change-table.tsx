@@ -20,7 +20,10 @@ function describe(change: Change): string {
   if (change.__typename === 'StagesChange') return t.newChanges.etapas;
   if (change.__typename === 'ColourChange') return t.newChanges.color;
   if (change.__typename === 'DisputeChange' && !change.holds) return t.disputeGoes;
-  const [kind = '', fresh = ''] = t.changeKinds[change.__typename];
+  const [kind = '', fresh = ''] =
+    t.changeKinds[
+      change.__typename === 'StateChange' && change.isRegion ? 'region' : change.__typename
+    ];
   return change.slug ? kind : fresh;
 }
 

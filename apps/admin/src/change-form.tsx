@@ -109,7 +109,7 @@ export function ChangeForm(props: Props) {
 }
 
 interface EntityFieldsProps {
-  kind: 'POLITY' | 'CITY';
+  kind: 'POLITY' | 'REGION' | 'CITY';
   change: ChangeOf<'StateChange' | 'CityChange'> | null;
   isNew: boolean;
   onNew: (isNew: boolean) => void;

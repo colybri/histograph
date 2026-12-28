@@ -14,7 +14,7 @@ export type Tool = 'choose' | 'add' | 'remove';
 interface Props extends MapProps {
   shape: Shape | null;
   tool: Tool;
-  onChoose: (state: { slug: string; name: string }) => void;
+  onChoose: (state: { slug: string; name: string; region: boolean }) => void;
   onDraw: (shape: Shape | null) => void;
 }
 

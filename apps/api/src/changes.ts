@@ -3,7 +3,7 @@ import { FIRST_YEAR, hasRole, toPostgresRange } from '@histograph/domain';
 import { type RawBuilder, sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type MultiPolygon, readMultiPolygon } from './borders.ts';
-import type { City } from './entities.ts';
+import type { City, Entity } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
 import { type Period, toPeriod, years } from './period.ts';
@@ -45,6 +45,7 @@ interface Common extends Period {
 /** In those years, a state had these borders. */
 export interface StateChange extends Common {
   kind: 'state';
+  entityKind: 'polity' | 'region';
   borderPrecision: 'approximate' | 'moderate' | 'legal';
   areaKm2: number;
 }
@@ -105,9 +106,10 @@ interface CommonInput extends Period {
   note?: Text;
 }
 type NewEntity = { name: string; englishName: string; wikidataId?: Text } | null | undefined;
+type NewState = (NonNullable<NewEntity> & { isRegion?: boolean | null | undefined }) | null;
 export interface StateChangeInput extends CommonInput {
   slug?: Text;
-  newState?: NewEntity;
+  newState?: NewState | undefined;
   borderPrecision: StateChange['borderPrecision'];
   borders?: unknown;
 }
@@ -184,6 +186,7 @@ const select = sql`
       WHEN h.change_id IS NOT NULL THEN 'colour'
       WHEN d.change_id IS NOT NULL THEN 'dispute'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
+    coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", h.hue, h.shade,
@@ -257,7 +260,10 @@ export async function saveStateChange(
   origin?: Origin,
 ): Promise<StateChange> {
   const borders = JSON.stringify(readMultiPolygon(input.borders));
-  const entity = await readEntity(database, input.slug, input.newState, 'polity');
+  const entity = {
+    ...(await readEntity(database, input.slug, input.newState, ['polity', 'region'])),
+    new_region: input.newState?.isRegion ?? false,
+  };
   return save(
     database,
     viewer,
@@ -291,7 +297,7 @@ export async function saveCityChange(
   if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90) {
     throw badInput('The city is out of the world');
   }
-  const entity = await readEntity(database, input.slug, input.newCity, 'city');
+  const entity = await readEntity(database, input.slug, input.newCity, ['city']);
   return save(
     database,
     viewer,
@@ -558,7 +564,7 @@ async function save<Kind extends Change['kind']>(
   id: string | null,
   kind: Kind,
   input: CommonInput,
-  entity: Awaited<ReturnType<typeof readEntity>>,
+  entity: Awaited<ReturnType<typeof readEntity>> & { new_region?: boolean },
   origin: Origin | undefined,
   write: (transaction: Database, changeId: string, valid: string) => Promise<void>,
 ): Promise<Extract<Change, { kind: Kind }>> {
@@ -630,12 +636,12 @@ async function readEntity(
   database: Database,
   slug: Text,
   newEntity: NewEntity,
-  kind: 'polity' | 'city',
+  kinds: readonly Entity['kind'][],
 ) {
   if (Boolean(slug) === Boolean(newEntity)) {
     throw badInput('A change needs either what is on the map or something new');
   }
-  if (!newEntity) return { ...NOT_NEW, entity_id: await findId(database, slug ?? '', kind) };
+  if (!newEntity) return { ...NOT_NEW, entity_id: await findId(database, slug ?? '', kinds) };
   const wikidataId = newEntity.wikidataId?.trim() || null;
   if (wikidataId && !/^Q[1-9]\d*$/.test(wikidataId)) {
     throw badInput('"wikidataId" looks like Q2277', { column: 'wikidataId' });
@@ -651,8 +657,8 @@ async function readEntity(
 async function findId(
   database: Database,
   slug: string,
-  /** Without it, any of them. */
-  kind?: string,
+  /** Without them, any of them. */
+  kinds?: string | readonly string[],
   column = 'slug',
 ): Promise<string> {
   const entity = await database
@@ -661,8 +667,11 @@ async function findId(
     .where('slug', '=', slug)
     .where('status', '=', 'published')
     .executeTakeFirst();
-  if (!entity || (kind && entity.kind !== kind))
-    throw badInput(`There is no ${kind ?? 'entity'} "${slug}"`, { column, problem: 'not_on_map' });
+  if (!entity || (kinds && ![kinds].flat().includes(entity.kind)))
+    throw badInput(`There is no ${kinds ? [kinds].flat().join(' or ') : 'entity'} "${slug}"`, {
+      column,
+      problem: 'not_on_map',
+    });
   return entity.id;
 }
 
