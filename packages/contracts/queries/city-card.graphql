@@ -2,6 +2,13 @@ query CityCard($slug: String!) {
   entity(slug: $slug) {
     name
     wikidataId
+    description
+    descriptionCitation {
+      locator
+      title
+      url
+      license
+    }
     firstYear
     lastYear
     city {

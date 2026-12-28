@@ -14,6 +14,7 @@ export function readYear(search: string): number | undefined {
 /** What the map can also draw, apart from the states. Each one is only loaded when it is on. */
 export const LAYERS = [
   'cities',
+  'sites',
   'disputes',
   'toponyms',
   'ethnonyms',

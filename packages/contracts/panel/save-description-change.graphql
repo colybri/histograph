@@ -1,0 +1,5 @@
+mutation SaveDescriptionChange($id: ID, $change: DescriptionChangeInput!) {
+  saveDescriptionChange(id: $id, change: $change) {
+    id
+  }
+}

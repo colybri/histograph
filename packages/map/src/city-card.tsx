@@ -1,5 +1,7 @@
 import { type CityCardQuery, queries } from '@histograph/contracts';
 import { Citations } from './citations.tsx';
+import type { PlaceKind } from './data.ts';
+import { Description } from './description.tsx';
 import { Relations } from './relations.tsx';
 import { formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
@@ -9,7 +11,7 @@ type Relation = NonNullable<CityCardQuery['entity']>['relations'][number];
 /** The state of the city says them already. */
 const SHOWN = ['located_in', 'capital_of'];
 
-/** The state of a city in each year, and since when it is known. */
+/** The state of a city or a site in each year, and since when it is known. */
 export default function CityCard({
   apiUrl,
   slug,
@@ -22,7 +24,7 @@ export default function CityCard({
   year: number;
   /** Goes to a state in this year. */
   onGo: (slug: string, year: number) => void;
-  onGoToCity: (slug: string) => void;
+  onGoToCity: (slug: string, kind?: PlaceKind) => void;
 }) {
   const card = useCard(apiUrl, queries.CityCard, { slug });
   if (card === 'loading') return <p role="status">{t.cardLoading}</p>;
@@ -33,6 +35,7 @@ export default function CityCard({
   const current = states.filter(({ from, to }) => from <= year && to >= year);
   return (
     <>
+      <Description entity={card.entity} />
       <dl>
         <div>
           <dt>{t.cityState}</dt>

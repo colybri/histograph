@@ -17,9 +17,14 @@ query Changes($first: Int!, $skip: Int, $batch: ID, $filter: ChangeFilter) {
     to
     ... on StateChange {
       isRegion
+      isCulture
+    }
+    ... on CityChange {
+      isSite
     }
     ... on KindChange {
       isRegion
+      isCulture
     }
     ... on MergeChange {
       intoName

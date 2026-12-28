@@ -12,10 +12,17 @@ export interface Entity {
   name: string;
   englishName: string | null;
   wikidataId: string | null;
-  kind: 'polity' | 'group' | 'region' | 'city';
+  kind: 'polity' | 'group' | 'region' | 'city' | 'site';
   hue: number;
   shade: number;
+  isCulture: boolean;
+  /** In Spanish. */
+  description: string | null;
 }
+
+/** The ones that are in a point, and not in some borders. */
+export const isPlace = ({ kind }: Pick<Entity, 'kind'>): boolean =>
+  kind === 'city' || kind === 'site';
 
 export interface City extends Period {
   longitude: number;
@@ -48,6 +55,7 @@ export interface Relation extends Period {
 
 const entityColumns = sql`
   e.id, e.slug, e.kind, e.wikidata_id AS "wikidataId", e.hue, e.shade,
+  e.is_culture AS "isCulture", e.description,
   coalesce(name_of(e.id, 'es'), name_of(e.id, 'en'), e.slug) AS name,
   name_of(e.id, 'en') AS "englishName"
 `;
@@ -63,7 +71,7 @@ export async function findEntity(database: Database, slug: string): Promise<Enti
 }
 
 /**
- * States, regions and cities by name in any language, without accents. The best match goes first. Among
+ * States, regions, cities and sites by name in any language, without accents. The best match goes first. Among
  * equals, states go before cities, the largest ones first, and then the best known cities. Names that look alike only count when none has the text.
  */
 export async function searchEntities(
@@ -120,7 +128,7 @@ export async function searchEntities(
 }
 
 /**
- * The cities of a state in a year, also the ones of the states that it is made of. Its capitals go
+ * The cities or the sites of a state in a year, also the ones of the states that it is made of. Its capitals go
  * first, and then the best known ones.
  */
 export async function citiesOf(
@@ -128,6 +136,7 @@ export async function citiesOf(
   state: string,
   year: number,
   first: number,
+  kind: 'city' | 'site' = 'city',
 ): Promise<{ total: number; cities: (Entity & { capital: boolean })[] }> {
   const day = sql`${toPostgresDate(year)}::date`;
   const { rows } = await sql<Entity & { capital: boolean; total: number }>`
@@ -145,7 +154,7 @@ export async function citiesOf(
       WHERE subject_id = e.id AND object_id = ${state} AND type = 'capital_of' AND valid @> ${day}
     ) AS capital
     FROM inside JOIN entity e USING (id) JOIN city ON city.entity_id = e.id
-    WHERE e.status = 'published'
+    WHERE e.status = 'published' AND e.kind = ${kind}
     ORDER BY capital DESC, prominence DESC, e.slug
     LIMIT ${first}
   `.execute(database);
@@ -230,6 +239,20 @@ export function createLoaders(database: Database) {
         ORDER BY period, type, other
       `.execute(database);
       return rows.map(toPeriod);
+    }),
+
+    /** Where the description comes from. */
+    descriptionCitation: new DataLoader<string, Citation | null>(async (ids) => {
+      const { rows } = await sql<Citation & { key: string }>`
+        SELECT DISTINCT ON (d.entity_id) d.entity_id AS key, c.locator, s.title, s.url, s.license,
+          s.attribution
+        FROM description_version d JOIN change c ON c.id = d.change_id
+        JOIN source s ON s.change_id = c.id
+        WHERE d.entity_id = ANY(${ids}::uuid[])
+        ORDER BY d.entity_id, d.layer DESC
+      `.execute(database);
+      const byId = new Map(rows.map((row) => [row.key, row]));
+      return ids.map((id) => byId.get(id) ?? null);
     }),
 
     citations: many<Citation>(async (ids) => {

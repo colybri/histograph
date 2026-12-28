@@ -15,7 +15,7 @@ type Card = NonNullable<EntityCardQuery['entity']>;
 const CHANGES_PAGE = 10;
 const areas = new Intl.NumberFormat('es', { maximumFractionDigits: 0 });
 
-/** All that the map knows of a state, a region or a city, and the way to change each thing. */
+/** All that the map knows of a state, a region, a city or a site, and the way to change each thing. */
 export default function EntityCard({ slug, canEdit }: { slug: string; canEdit: boolean }) {
   const [card, setCard] = useState<Card | null>();
   const { error, run } = useAction();
@@ -40,7 +40,8 @@ export default function EntityCard({ slug, canEdit }: { slug: string; canEdit: b
 function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
   const { slug, kind, firstYear, lastYear, colour, stages, territories, relations } = card;
   const isState = kind === 'POLITY';
-  const isCity = kind === 'CITY';
+  const isSite = kind === 'SITE';
+  const isPlace = isSite || kind === 'CITY';
   /** Nothing for whoever cannot use it. */
   const link = (page: keyof typeof t.newChanges, text: string, start: Start = {}, about = '') =>
     canEdit && (
@@ -55,7 +56,7 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
   return (
     <>
       <p>
-        {t.kinds[kind].name}
+        {card.isCulture ? t.culture : t.kinds[kind].name}
         {firstYear !== null && lastYear !== null && `, ${formatPeriod(firstYear, lastYear)}`}.{' '}
         {t.identifier}: <code>{slug}</code>
         {card.wikidataId && (
@@ -65,12 +66,16 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
           </>
         )}
       </p>
-      {canEdit && kind !== 'CITY' && (
+      {canEdit && !isPlace && (
         <nav className="actions" aria-label={t.wholeCard}>
-          {link('clase', isState ? t.turnIntoRegion : t.turnIntoState)}
+          {link('clase', t.changeKind)}
           {isState ? link('union', t.mergeWithOthers) : link('traspaso', t.passToAnother)}
         </nav>
       )}
+
+      <Section title={t.descriptionTitle} action={link('descripcion', t.newChanges.descripcion)}>
+        {card.description ? <p className="description">{card.description}</p> : <p>{t.noneYet}</p>}
+      </Section>
 
       <Section title={t.names} action={link('nombre', t.newChanges.nombre)}>
         <Table
@@ -100,8 +105,8 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
         </Section>
       )}
 
-      {isCity ? (
-        <Section title={t.place} action={link('ciudad', t.editPlace)}>
+      {isPlace ? (
+        <Section title={t.place} action={link(isSite ? 'yacimiento' : 'ciudad', t.editPlace)}>
           {card.city && (
             <p>
               {formatPoint(card.city)}. {t.sinces[card.city.since]}.
@@ -142,7 +147,7 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
 
       <Section
         title={t.relations}
-        action={link('relacion', t.addRelation, { type: isCity ? 'located_in' : 'part_of' })}
+        action={link('relacion', t.addRelation, { type: isPlace ? 'located_in' : 'part_of' })}
       >
         <Table
           columns={[t.relation, t.withWhom, t.years, ...(canEdit ? [t.actions] : [])]}

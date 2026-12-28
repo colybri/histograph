@@ -5,6 +5,13 @@ import { errorText } from './form.tsx';
 import t from './i18n/es.json';
 import { formatYear } from './years.ts';
 
+/** What the picker says of the ones whose name is not enough. */
+const MARKS: Partial<Record<EntityKind, string>> = {
+  REGION: t.ofRegion,
+  CITY: t.ofCity,
+  SITE: t.ofSite,
+};
+
 /** A state or a city of the map. */
 export interface Entity {
   slug: string;
@@ -86,7 +93,7 @@ export function EntityPicker({ kinds, label, hint, entity, onChoose }: Props) {
                   setText('');
                 }}
               >
-                {name} {kind === 'REGION' && `(${t.ofRegion}) `}
+                {name} {kinds?.length !== 1 && MARKS[kind] && `(${MARKS[kind]}) `}
                 {firstYear !== null && lastYear !== null && (
                   <small>
                     {formatYear(firstYear)} – {formatYear(lastYear)}

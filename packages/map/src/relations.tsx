@@ -1,4 +1,5 @@
 import type { StateCardQuery } from '@histograph/contracts';
+import type { PlaceKind } from './data.ts';
 
 type Card = NonNullable<StateCardQuery['entity']>;
 type Relation = Card['relations'][number];
@@ -8,7 +9,7 @@ interface Props {
   year: number;
   /** Goes to a state in this year. */
   onGo: (slug: string, year: number) => void;
-  onGoToCity: (slug: string) => void;
+  onGoToCity: (slug: string, kind?: PlaceKind) => void;
 }
 /** The relations of a state or a city in a year, as rows of its card. */
 export const Relations = ({ entity, year, onGo, onGoToCity }: Props) =>
@@ -25,7 +26,11 @@ export const Relations = ({ entity, year, onGo, onGoToCity }: Props) =>
               <button
                 type="button"
                 className="atlas-link"
-                onClick={() => (kind === 'CITY' ? onGoToCity(slug) : onGo(slug, year))}
+                onClick={() => {
+                  if (kind === 'CITY') onGoToCity(slug);
+                  else if (kind === 'SITE') onGoToCity(slug, 'sites');
+                  else onGo(slug, year);
+                }}
               >
                 {name}
               </button>

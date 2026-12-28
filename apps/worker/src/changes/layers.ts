@@ -59,12 +59,23 @@ export async function stackColours(tx: Transaction<Schema>, entity: string): Pro
   `.execute(tx);
 }
 
-/** The same with whether it is a state or a region. */
+/** The same with what its card says of it. Without any, there is none. */
+export async function stackDescriptions(tx: Transaction<Schema>, entity: string): Promise<void> {
+  await sql`
+    UPDATE entity SET description = (
+      SELECT description FROM description_version
+      WHERE entity_id = ${entity} ORDER BY layer DESC LIMIT 1
+    ) WHERE id = ${entity}
+  `.execute(tx);
+}
+
+/** The same with whether it is a state or a region, and whether it is a culture. */
 export async function stackKinds(tx: Transaction<Schema>, entity: string): Promise<void> {
   await sql`
-    UPDATE entity SET kind = last.kind
+    UPDATE entity SET kind = last.kind, is_culture = last.is_culture
     FROM (
-      SELECT kind FROM kind_version WHERE entity_id = ${entity} ORDER BY layer DESC LIMIT 1
+      SELECT kind, is_culture FROM kind_version
+      WHERE entity_id = ${entity} ORDER BY layer DESC LIMIT 1
     ) AS last
     WHERE id = ${entity}
   `.execute(tx);

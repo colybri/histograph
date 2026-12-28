@@ -2,7 +2,7 @@ import { operations, type StagesQuery } from '@histograph/contracts/panel';
 import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import type { ChangeOf } from './change.ts';
-import { ChangeForm } from './change-form.tsx';
+import { ChangeForm, DescriptionField } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, Fold, useAction, YearField } from './form.tsx';
 import t from './i18n/es.json';
@@ -14,6 +14,7 @@ interface Stage {
   key: number;
   name: string;
   englishName: string;
+  description: string;
   from: number;
   to: number;
   /** The key of the one that it is inside of. */
@@ -25,8 +26,13 @@ let lastKey = 0;
 function readStages(found: Found): Stage[] {
   const first = lastKey + 1;
   lastKey += found.length;
-  return found.map(({ parent, ...stage }, i) => ({
-    ...{ ...stage, key: first + i, parent: parent === null ? null : first + parent },
+  return found.map(({ parent, description, ...stage }, i) => ({
+    ...{
+      ...stage,
+      description: description ?? '',
+      key: first + i,
+      parent: parent === null ? null : first + parent,
+    },
   }));
 }
 
@@ -57,7 +63,10 @@ export function StagesEditor({ change, start }: Props) {
     const last = stages.filter(({ parent }) => parent === null).map(({ to }) => to);
     // After the last one, if there is room.
     const from = Math.min(Math.max(life.from - 1, ...last) + 1, life.to);
-    const fresh = { key: ++lastKey, name: '', englishName: '', from, to: life.to, parent: null };
+    const fresh = {
+      ...{ key: ++lastKey, name: '', englishName: '', description: '' },
+      ...{ from, to: life.to, parent: null },
+    };
     setStages([...stages, fresh]);
   };
   const edit = (key: number, changed: Partial<Stage>) =>
@@ -148,7 +157,7 @@ interface StageFieldsProps {
   onRemove: () => void;
 }
 function StageFields({ title, stage, outer, onEdit, onRemove }: StageFieldsProps) {
-  const { key, name, englishName, from, to, parent } = stage;
+  const { key, name, englishName, description, from, to, parent } = stage;
   return (
     <Fold title={title} summary={name && `${name}, ${formatPeriod(from, to)}`} open={!name}>
       <Field
@@ -185,6 +194,11 @@ function StageFields({ title, stage, outer, onEdit, onRemove }: StageFieldsProps
           ))}
         </select>
       </label>
+      <DescriptionField
+        name={`description${key}`}
+        value={description}
+        onChange={({ target }) => onEdit({ description: target.value })}
+      />
       <button type="button" className="secondary" onClick={onRemove}>
         {t.removeStage} {title.toLowerCase()}
       </button>

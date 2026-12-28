@@ -25,7 +25,9 @@ test('a file says which rows are wrong and, once corrected, reaches the map', as
     await page.getByRole('button', { name: 'Enviar' }).click();
   };
   await openForm(page, 'Subir un fichero');
-  await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
+  await page
+    .getByLabel('Buscar un estado, una región, una ciudad o un yacimiento')
+    .fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await expect(page.getByText('roman-empire', { exact: true })).toBeVisible();
   await expectAccessible(page);

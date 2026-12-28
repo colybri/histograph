@@ -7,5 +7,6 @@ query RelationTypes {
     subject
     object
     regions
+    sites
   }
 }

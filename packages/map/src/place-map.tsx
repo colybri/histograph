@@ -1,6 +1,7 @@
 import { Marker } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { PROPOSAL_COLOUR } from './border-map.tsx';
+import type { PlaceKind } from './data.ts';
 import { INK } from './style.ts';
 import { type MapProps, useHistoryMap } from './use-history-map.ts';
 
@@ -9,6 +10,8 @@ export type Place = [longitude: number, latitude: number];
 
 interface Props extends MapProps {
   place: Place | null;
+  /** Which ones someone can choose. */
+  kind?: PlaceKind;
   /** Where the map has it now, to compare them. */
   before?: Place | null;
   /** What pressing the map does. */
@@ -17,9 +20,9 @@ interface Props extends MapProps {
   onPlace: (place: Place) => void;
 }
 
-/** The map of a year, to say where a city is. */
+/** The map of a year, to say where a city or a site is. */
 export function PlaceMap(props: Props) {
-  const { place, before, tool, onChoose } = props;
+  const { place, before, tool, kind = 'cities', onChoose } = props;
   const latest = useRef(props);
   latest.current = props;
   /** Where the last press put the city, which is already in view. */
@@ -27,7 +30,7 @@ export function PlaceMap(props: Props) {
   const [container, map] = useHistoryMap({
     ...props,
     onSelectCity: (city) => {
-      if (tool === 'choose') onChoose(city);
+      if (tool === 'choose' && city.kind === kind) onChoose(city);
     },
   });
 

@@ -34,12 +34,13 @@ function Level({ stages, parent, year, onGo }: Props & { parent: number | null }
   if (!own.length) return null;
   return (
     <ol className="atlas-stages">
-      {own.map(({ name, from, to, position }) => (
+      {own.map(({ name, from, to, position, description }) => (
         <li key={position} aria-current={from <= year && to >= year ? 'true' : undefined}>
           <button type="button" className="atlas-link" onClick={() => onGo(from)}>
             {name}
           </button>
           , {formatPeriod(from, to)}
+          {description && <p className="atlas-description">{description}</p>}
           <Level stages={stages} parent={position} year={year} onGo={onGo} />
         </li>
       ))}

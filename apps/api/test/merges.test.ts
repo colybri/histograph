@@ -7,7 +7,7 @@ const names = new Map(
 );
 const piece = (state: string, from: number, to: number) => ({ state, from, to });
 const stage = (name: string, from: number, to: number, parent: number | null = null): Stage => ({
-  ...{ name, englishName: name, from, to, parent, citation: null },
+  ...{ name, englishName: name, from, to, parent, description: null, citation: null },
 });
 const summary = (...input: Parameters<typeof mergeStages>) =>
   mergeStages(...input).map(({ name, from, to, parent }) =>

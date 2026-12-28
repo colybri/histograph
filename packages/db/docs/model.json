@@ -27,7 +27,7 @@
   },
   "groups": [
     { "id": "estados", "name": "Estados y regiones" },
-    { "id": "lugares", "name": "Ciudades, nombres y disputas" },
+    { "id": "lugares", "name": "Ciudades, yacimientos, nombres y disputas" },
     { "id": "rutas", "name": "Rutas" },
     { "id": "guerras", "name": "Guerras, campañas y sucesos" },
     { "id": "fuentes", "name": "Fuentes" },
@@ -37,15 +37,17 @@
   "tables": {
     "entity": {
       "group": "estados",
-      "text": "Todo lo que tiene página propia: un estado, una región o una ciudad. Lo que cambia con los años está en sus versiones.",
+      "text": "Todo lo que tiene página propia: un estado, una región, una ciudad o un yacimiento. Lo que cambia con los años está en sus versiones.",
       "columns": {
-        "kind": "Qué es: `polity` (estado), `region` o `city`.",
+        "kind": "Qué es: `polity` (estado), `region`, `city` o `site` (yacimiento).",
         "wikidata_id": "Su identificador en Wikidata.",
         "status": "Si está publicada, o `merged` si se unió a otra.",
         "merged_into": "La que tiene ahora lo suyo, si se unió a otra.",
         "general_name_es": "Cómo se llama donde no hay año, como «Francia». Vacío si basta el último nombre.",
         "general_name_en": "Lo mismo, en inglés.",
-        "change_id": "Cambio que la creó. Vacío si es importada."
+        "change_id": "Cambio que la creó. Vacío si es importada.",
+        "is_culture": "Si es una cultura arqueológica. Solo lo es un estado.",
+        "description": "Lo que dice su ficha, en español. Vacío si no tiene descripción."
       }
     },
     "territory_version": {
@@ -75,8 +77,13 @@
     },
     "kind_version": {
       "group": "estados",
-      "text": "Cada vez que una entidad ha pasado de estado a región, o al revés.",
-      "columns": { "kind": "En qué se convirtió." }
+      "text": "Cada vez que una entidad ha pasado de estado a región, o al revés, o a ser una cultura arqueológica.",
+      "columns": { "kind": "En qué se convirtió.", "is_culture": "Si es una cultura arqueológica." }
+    },
+    "description_version": {
+      "group": "estados",
+      "text": "Cada descripción que ha tenido una entidad. La que cuenta está en `entity`, y su fuente es la del cambio.",
+      "columns": { "description": "El texto, en español. Vacío si la quita." }
     },
     "stage_version": {
       "group": "estados",
@@ -87,7 +94,8 @@
       "text": "Una etapa: un nombre con años, como la República en Roma. No tiene fronteras y puede ir dentro de otra.",
       "columns": {
         "parent": "Posición de la etapa que la contiene.",
-        "source_id": "Fuente de esta etapa."
+        "source_id": "Fuente de esta etapa.",
+        "description": "Qué pasó en ella, en español."
       }
     },
     "entity_relation": {
@@ -111,7 +119,8 @@
         "inverse": "Cómo se lee desde el otro lado: «Sus vasallos».",
         "both_ways": "Si vale igual en los dos sentidos, como una alianza.",
         "custom": "Si se añadió desde el panel.",
-        "regions": "Si también la puede tener una región, y no solo un estado."
+        "regions": "Si también la puede tener una región, y no solo un estado.",
+        "sites": "Si también la puede tener un yacimiento, y no solo una ciudad."
       }
     },
     "entity_name": {
@@ -152,7 +161,7 @@
     },
     "city_version": {
       "group": "lugares",
-      "text": "El punto de una ciudad y sus años. A qué estado pertenece es una relación, `located_in`.",
+      "text": "El punto de una ciudad o de un yacimiento y sus años. A qué estado pertenece es una relación, `located_in`.",
       "columns": {
         "since": "Qué se sabe de su primer año: si se fundó, si aparece en un texto o si ya estaba habitada.",
         "prominence": "Importancia, para decidir qué ciudades se ven de lejos."
@@ -160,7 +169,7 @@
     },
     "city": {
       "group": "lugares",
-      "text": "La versión actual de cada ciudad.",
+      "text": "La versión actual de cada ciudad y de cada yacimiento.",
       "columns": { "since": "Qué se sabe de su primer año.", "prominence": "Importancia." }
     },
     "place_name_version": {
@@ -386,7 +395,10 @@
         "api_key_id": "Clave de la API con que se envió.",
         "idempotency_key": "Para que repetir un envío no lo duplique.",
         "batch_id": "Lote al que pertenece.",
-        "batch_row": "Su fila en el fichero del lote."
+        "batch_row": "Su fila en el fichero del lote.",
+        "new_site": "Si lo que añade es un yacimiento, y no una ciudad.",
+        "new_culture": "Si el estado que añade es una cultura arqueológica.",
+        "new_description": "Descripción de lo que añade."
       }
     },
     "change_event": {
@@ -440,8 +452,13 @@
     "change_colour": { "group": "cambios", "text": "El color de un estado y su tono." },
     "change_kind": {
       "group": "cambios",
-      "text": "Pasar una entidad de estado a región, o al revés.",
-      "columns": { "kind": "En qué se convierte." }
+      "text": "Pasar una entidad de estado a región, o al revés, o decir que es una cultura arqueológica.",
+      "columns": { "kind": "En qué se convierte.", "is_culture": "Si es una cultura arqueológica." }
+    },
+    "change_description": {
+      "group": "cambios",
+      "text": "Lo que dice la ficha de una entidad.",
+      "columns": { "description": "El texto, en español. Vacío para quitarla." }
     },
     "change_merge": {
       "group": "cambios",
@@ -452,7 +469,10 @@
     "change_stage": {
       "group": "cambios",
       "text": "Cada una de esas etapas.",
-      "columns": { "parent": "Posición de la etapa que la contiene." }
+      "columns": {
+        "parent": "Posición de la etapa que la contiene.",
+        "description": "Qué pasó en ella, en español."
+      }
     },
     "change_relation": {
       "group": "cambios",
@@ -461,7 +481,7 @@
     },
     "change_city": {
       "group": "cambios",
-      "text": "El punto de una ciudad y sus años.",
+      "text": "El punto de una ciudad o de un yacimiento y sus años.",
       "columns": { "since": "Qué se sabe de su primer año." }
     },
     "change_place_name": {
@@ -667,7 +687,13 @@
       "title": "Estados y regiones",
       "text": "Todo gira alrededor de `entity`. El nombre, las fronteras, las etapas y las relaciones valen durante unos años.",
       "columns": [
-        ["name_version", "general_name_version", "colour_version", "kind_version"],
+        [
+          "name_version",
+          "general_name_version",
+          "colour_version",
+          "kind_version",
+          "description_version"
+        ],
         ["entity"],
         ["territory_version", "entity_relation"],
         ["stage_version", "stage", "relation_type"]
@@ -687,8 +713,8 @@
     },
     {
       "id": "lugares",
-      "title": "Ciudades, nombres y disputas",
-      "text": "Una ciudad es una entidad. Los topónimos, los etnónimos y las disputas no lo son, pero señalan a las que nombran.",
+      "title": "Ciudades, yacimientos, nombres y disputas",
+      "text": "Una ciudad es una entidad, y un yacimiento también. Los topónimos, los etnónimos y las disputas no lo son, pero señalan a las que nombran.",
       "columns": [
         ["city_version", "place_name_version"],
         ["entity"],
@@ -748,7 +774,7 @@
       "map": "Fronteras"
     },
     {
-      "editor": "Estado o región",
+      "editor": "Estado, región o cultura arqueológica",
       "change": ["change_kind"],
       "version": ["kind_version", "entity"],
       "view": ["map_territory"],
@@ -769,6 +795,13 @@
       "map": "Fichas"
     },
     {
+      "editor": "Descripción",
+      "change": ["change_description"],
+      "version": ["description_version", "entity"],
+      "view": [],
+      "map": "Fichas"
+    },
+    {
       "editor": "Relación",
       "change": ["change_relation"],
       "version": ["entity_relation"],
@@ -781,6 +814,13 @@
       "version": ["entity", "city_version"],
       "view": ["city"],
       "map": "Ciudades"
+    },
+    {
+      "editor": "Yacimiento",
+      "change": ["change_city"],
+      "version": ["entity", "city_version"],
+      "view": ["city"],
+      "map": "Yacimientos"
     },
     {
       "editor": "Topónimo o etnónimo",
@@ -837,12 +877,13 @@
       "estado": {
         "name": "Estado",
         "state": "done",
-        "text": "Un reino, un imperio o una república, con sus fronteras de cada año.",
+        "text": "Un reino, un imperio, una república o una cultura arqueológica, con sus fronteras de cada año.",
         "rows": [
           ["Nombre de cada época", "1..n"],
           ["Fronteras con años", "0..n"],
           ["Etapas", "0..n"],
           ["Color", "1"],
+          ["Descripción", "0..1"],
           ["Da lugar a", "0..n", "estado"]
         ]
       },
@@ -853,16 +894,18 @@
         "rows": [
           ["Nombre de cada época", "1..n"],
           ["Fronteras con años", "0..n"],
+          ["Descripción", "0..1"],
           ["Parte, vasalla o controlada por", "0..n", "estado"],
           ["Dentro de", "0..n", "region"]
         ]
       },
       "lugar": {
-        "name": "Ciudad",
+        "name": "Ciudad o yacimiento",
         "state": "done",
-        "text": "Un punto con sus años.",
+        "text": "Un punto con sus años. Cada clase tiene su capa.",
         "rows": [
           ["Punto y años", "1"],
+          ["Descripción", "0..1"],
           ["Pertenece a", "0..n", "estado"],
           ["Capital de", "0..n", "estado"]
         ]

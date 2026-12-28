@@ -12,6 +12,8 @@ export interface RelationKind {
   custom: boolean;
   /** Whether a region can also be its subject, instead of a state. */
   regions: boolean;
+  /** Whether a site can also be its subject, instead of a city. */
+  sites: boolean;
 }
 
 export const listRelationTypes = (database: Database): Promise<RelationKind[]> =>

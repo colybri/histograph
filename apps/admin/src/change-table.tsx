@@ -8,6 +8,13 @@ import { formatDate, formatYear } from './years.ts';
 
 export type Change = ChangesQuery['proposedChanges'][number];
 
+function kindOf(change: Extract<Change, { __typename: keyof typeof t.changeKinds }>) {
+  if (change.__typename === 'StateChange' && change.isRegion) return 'region';
+  if (change.__typename === 'StateChange' && change.isCulture) return 'culture';
+  if (change.__typename === 'CityChange' && change.isSite) return 'site';
+  return change.__typename;
+}
+
 function describe(change: Change): string {
   if (change.__typename === 'RelationChange') {
     const relation = `${change.typeName} ${change.objectName}`;
@@ -18,7 +25,11 @@ function describe(change: Change): string {
     return `${change.isGeneral ? t.changesGeneralName : t.newChanges.nombre}: ${names}`;
   }
   if (change.__typename === 'StagesChange') return t.newChanges.etapas;
-  if (change.__typename === 'KindChange') return change.isRegion ? t.toRegion : t.toState;
+  if (change.__typename === 'DescriptionChange') return t.newChanges.descripcion;
+  if (change.__typename === 'KindChange') {
+    if (change.isCulture) return t.toCulture;
+    return change.isRegion ? t.toRegion : t.toState;
+  }
   if (change.__typename === 'MergeChange') return `${t.mergesInto} ${change.intoName}`;
   if (change.__typename === 'ColourChange') return t.newChanges.color;
   if (change.__typename === 'DisputeChange' && !change.holds) return t.disputeGoes;
@@ -46,10 +57,7 @@ function describe(change: Change): string {
     if (!change.holds) return t.campaignGoes;
     return `${change.slug ? t.campaign : t.newCampaignMark}: ${change.sideName}`;
   }
-  const [kind = '', fresh = ''] =
-    t.changeKinds[
-      change.__typename === 'StateChange' && change.isRegion ? 'region' : change.__typename
-    ];
+  const [kind = '', fresh = ''] = t.changeKinds[kindOf(change)];
   return change.slug ? kind : fresh;
 }
 

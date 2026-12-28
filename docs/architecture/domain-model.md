@@ -50,6 +50,7 @@ El nombre, las fronteras y los vínculos no son datos fijos. Cada uno vale duran
 
 Un estado tiene un inicio y un final. Sus fronteras cambian entre los dos, y con todas ellas se hace una única animación. El botón «Ver su evolución» de la ficha la reproduce, con el resto del mapa atenuado. Cada frontera se ve entre medio segundo y dos y medio, toda la historia dura 45 segundos como mucho, y los años sin fronteras se saltan.
 
+- Una **cultura arqueológica**, como El Argar, es un estado con esa etiqueta: su nombre y sus fronteras salen de sus restos.
 - Un cambio de dinastía o de régimen no crea otro estado: cambia quién gobierna, o empieza otra etapa.
 - Una **etapa** es un nombre con años y fuente. No tiene fronteras propias, puede contener otras y no se solapa con las de su nivel. Roma tiene Monarquía, República e Imperio, y el Imperio, Principado y Dominado.
 - Si un estado se parte o renace, manda la tradición historiográfica. Si lo trata como uno solo, son etapas, como los reinos Antiguo, Medio y Nuevo de Egipto. Si no, son estados distintos unidos con «da lugar a», como Roma y el Imperio bizantino, o los Han y los Tang.
@@ -67,11 +68,11 @@ Una región tiene su propio inicio, su final y sus fronteras, y conserva su hist
 
 ## Otras capas del mapa
 
-Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos, las rutas, y las guerras con sus sucesos, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
+Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, los yacimientos, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos, las rutas, y las guerras con sus sucesos, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
 
 | Pieza | Qué tiene | Con qué se vincula |
 | --- | --- | --- |
-| Lugar | Un punto, un tipo, inicio y fin. Puede ser una ciudad, un castillo, un templo o un yacimiento | Un estado, una región o los dos. El vínculo puede cambiar o terminar |
+| Lugar | Un punto, un tipo, inicio y fin. Hoy es una ciudad o un yacimiento, cada uno en su capa. Más adelante, también un castillo o un templo | Un estado, una región o los dos. El vínculo puede cambiar o terminar |
 | Topónimo | Un nombre en un punto aproximado, inicio y fin. Sin fronteras ni evolución | El estado que usaba ese nombre y, si se sabe, el lugar o la región a que se refiere |
 | Etnónimo | Lo mismo que un topónimo, pero nombra a un pueblo | Igual que un topónimo |
 | Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río o una ruta comercial | Uno o varios estados, salvo un río, que puede no tener ninguno |

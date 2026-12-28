@@ -94,17 +94,20 @@ async function publish(
     entity?: string;
     name?: string;
     years?: [number, number];
+    /** Of what is new. */
+    text?: string;
   } & (
     | { box: [number, number, number, number]; region?: boolean }
-    | { point: [number, number] }
+    | { point: [number, number]; site?: boolean }
     | { type: string; object: string; holds?: boolean }
     | { es?: string; en?: string; general?: boolean }
     | { hue: number; shade: number }
-    | { kind: 'polity' | 'region' }
+    | { kind: 'polity' | 'region'; culture?: boolean }
+    | { description: string | null }
     | { into: string }
   ),
 ): Promise<string> {
-  const { entity, name = null, years = [1, 200] } = what;
+  const { entity, name = null, years = [1, 200], text = null } = what;
   const { id } = await database
     .insertInto('change')
     .values({
@@ -112,6 +115,8 @@ async function publish(
       entity_id: entity ? await idOf(entity) : null,
       ...{ new_name_es: name, new_name_en: name, new_wikidata_id: null },
       new_region: 'region' in what && what.region,
+      new_site: 'site' in what && what.site,
+      new_description: text,
       ...{ source_title: 'An atlas', source_url: null, locator: 'p. 1' },
       ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
     })
@@ -139,7 +144,12 @@ async function publish(
   } else if ('kind' in what) {
     await database
       .insertInto('change_kind')
-      .values({ change_id: id, valid, kind: what.kind })
+      .values({ change_id: id, valid, kind: what.kind, is_culture: what.culture ?? false })
+      .execute();
+  } else if ('description' in what) {
+    await database
+      .insertInto('change_description')
+      .values({ change_id: id, valid, description: what.description })
       .execute();
   } else if ('hue' in what) {
     const { hue, shade } = what;
@@ -170,6 +180,14 @@ async function idOf(slug: string): Promise<string> {
     .executeTakeFirstOrThrow();
   return id;
 }
+const descriptionOf = async (slug: string) =>
+  (
+    await database
+      .selectFrom('entity')
+      .select('description')
+      .where('slug', '=', slug)
+      .executeTakeFirstOrThrow()
+  ).description;
 async function undo(id: string): Promise<void> {
   await sql`UPDATE change SET status = 'undone' WHERE id = ${id}`.execute(database);
   await updateMap(database, storage);
@@ -203,7 +221,7 @@ const everything = () =>
     SELECT concat_ws('|', 'city', entity_id, valid, since, ST_AsText(location), (
       SELECT string_agg(source_id || locator, ',' ORDER BY locator) FROM citation WHERE city_version_id = c.version_id
     )) FROM city c
-    UNION ALL SELECT concat_ws('|', 'entity', id, slug, hue, shade) FROM entity
+    UNION ALL SELECT concat_ws('|', 'entity', id, slug, kind, is_culture, description, hue, shade) FROM entity
     UNION ALL SELECT concat_ws('|', 'name', entity_id, lang, name, valid) FROM entity_name
     UNION ALL SELECT concat_ws('|', 'source', id, title) FROM source
     ORDER BY 1
@@ -284,6 +302,44 @@ it('moves a city, with its years and its state', async () => {
   await updateMap(database, storage);
   expect(await relations('middle-city')).toEqual(['neighbour 20-150']);
   expect(await relations('middle-city', 'capital_of')).toEqual(['empire 20-150']);
+});
+
+it('adds a site, which is not a city but has its state', async () => {
+  await publish({ name: 'Mine', point: [5, 5], years: [50, 150], site: true, text: 'Of copper.' });
+  await updateMap(database, storage);
+  expect(await relations('mine-site')).toEqual(['empire 50-150']);
+  const slugs = async (kind: 'city' | 'site') =>
+    (await buildCities(database, kind)).map(([slug]) => slug);
+  expect(await slugs('site')).toEqual(['mine-site']);
+  expect(await slugs('city')).not.toContain('mine-site');
+  expect(await descriptionOf('mine-site')).toBe('Of copper.');
+});
+
+it('describes a state, and gives back each description', async () => {
+  const first = await publish({ entity: 'empire', description: 'A large one.' });
+  const second = await publish({ entity: 'empire', description: null });
+  await updateMap(database, storage);
+  expect(await descriptionOf('empire')).toBeNull();
+  await undo(second);
+  expect(await descriptionOf('empire')).toBe('A large one.');
+  await undo(first);
+  expect(await descriptionOf('empire')).toBeNull();
+});
+
+it('says that a state is an archaeological culture, and takes it back', async () => {
+  const isCulture = async () =>
+    (
+      await database
+        .selectFrom('entity')
+        .select('is_culture')
+        .where('slug', '=', 'empire')
+        .executeTakeFirstOrThrow()
+    ).is_culture;
+  const id = await publish({ entity: 'empire', kind: 'polity', culture: true });
+  await updateMap(database, storage);
+  expect(await isCulture()).toBe(true);
+  await undo(id);
+  expect(await isCulture()).toBe(false);
 });
 
 it('replaces the state of a city, and takes away a relation that did not exist', async () => {

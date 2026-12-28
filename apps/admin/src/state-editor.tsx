@@ -96,7 +96,8 @@ function BordersEditor({ change, isRegion, start }: Props & { isRegion: boolean 
           const { slug, fresh } = readEntity(isNew, state, values);
           if (!shape) throw new ApiError('NO_BORDERS', 'No borders');
           const borderPrecision = values.precision as BorderPrecision;
-          const newState = fresh && { ...fresh, isRegion };
+          const isCulture = !isRegion && values.isCulture === 'on';
+          const newState = fresh && { ...fresh, isRegion, isCulture };
           const input = { ...common, slug, newState, borderPrecision, borders: shape };
           const { saveStateChange } = await ask(operations.SaveStateChange, { id, change: input });
           return saveStateChange.id;

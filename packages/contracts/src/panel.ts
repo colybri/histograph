@@ -126,7 +126,7 @@ export type ChangeStep =
   /** Takes it off the map. */
   | 'UNDO';
 
-/** It has either `slug` or `newCity`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+/** Of a city or of a site. It has either `slug` or `newCity`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
 export type CityChangeInput = {
   from: number;
   latitude: number;
@@ -139,7 +139,7 @@ export type CityChangeInput = {
   to: number;
 };
 
-/** What is known of the first year of a city. */
+/** What is known of the first year of a city or of a site. */
 export type CitySince =
   /** It was already the capital of a state. */
   | 'CAPITAL'
@@ -158,6 +158,15 @@ export type ColourChangeInput = {
   /** From 0 to 2. */
   shade: number;
   slug: string;
+};
+
+export type DescriptionChangeInput = {
+  /** What its card says, in Spanish. Up to 4000 characters. Nothing to take away the one it has. */
+  description: string | null | undefined;
+  note: string | null | undefined;
+  /** Of a state, a region, a city or a site. */
+  slug: string;
+  source: SourceInput;
 };
 
 /** All that the map will have of the dispute. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
@@ -198,7 +207,9 @@ export type EntityKind =
   /** A state, or an empire made of several. */
   | 'POLITY'
   /** A part of a state, such as a county. It can go from one state to another. */
-  | 'REGION';
+  | 'REGION'
+  /** A place with remains that is not a city, such as a necropolis or a mine. */
+  | 'SITE';
 
 /** All that the map will have of the event. */
 export type EventChangeInput = {
@@ -259,6 +270,8 @@ export type EventPartyInput = {
 export type EventRole = 'ATTACKER' | 'DEFENDER' | 'MEDIATOR' | 'OTHER' | 'SIGNATORY';
 
 export type KindChangeInput = {
+  /** An archaeological culture. Only a state can be one, and without this it stays as it was. */
+  isCulture: boolean | null | undefined;
   /** If not, it is a state. */
   isRegion: boolean;
   note: string | null | undefined;
@@ -305,14 +318,22 @@ export type NameChangeInput = {
 };
 
 export type NewCity = {
+  /** What its card says, in Spanish. Up to 4000 characters. */
+  description: string | null | undefined;
   englishName: string;
+  /** A site, and not a city. */
+  isSite: boolean | null | undefined;
   /** In Spanish. */
   name: string;
   wikidataId: string | null | undefined;
 };
 
 export type NewState = {
+  /** What its card says, in Spanish. Up to 4000 characters. */
+  description: string | null | undefined;
   englishName: string;
+  /** An archaeological culture. Only a state can be one. */
+  isCulture: boolean | null | undefined;
   /** A region, and not a state. */
   isRegion: boolean | null | undefined;
   /** In Spanish. */
@@ -464,6 +485,8 @@ export type SourceInput = {
 };
 
 export type StageInput = {
+  /** What happened in it, in Spanish. Up to 4000 characters. */
+  description: string | null | undefined;
   englishName: string;
   from: number;
   /** In Spanish. */
@@ -721,6 +744,8 @@ export type ChangeQuery = {
       }
     | {
         __typename: 'CityChange';
+        isSite: boolean;
+        newDescription: string | null;
         englishName: string | null;
         wikidataId: string | null;
         longitude: number;
@@ -752,6 +777,21 @@ export type ChangeQuery = {
         locator: string;
         note: string;
         colour: { hue: number; shade: number };
+      }
+    | {
+        __typename: 'DescriptionChange';
+        description: string | null;
+        id: string;
+        editable: boolean;
+        batchId: string | null;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
       }
     | {
         __typename: 'DisputeChange';
@@ -820,6 +860,7 @@ export type ChangeQuery = {
     | {
         __typename: 'KindChange';
         isRegion: boolean;
+        isCulture: boolean;
         id: string;
         editable: boolean;
         batchId: string | null;
@@ -951,11 +992,14 @@ export type ChangeQuery = {
           from: number;
           to: number;
           parent: number | null;
+          description: string | null;
         }>;
       }
     | {
         __typename: 'StateChange';
         isRegion: boolean;
+        isCulture: boolean;
+        newDescription: string | null;
         englishName: string | null;
         wikidataId: string | null;
         borderPrecision: BorderPrecision;
@@ -1042,6 +1086,7 @@ export type ChangesQuery = {
       }
     | {
         __typename: 'CityChange';
+        isSite: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -1059,6 +1104,23 @@ export type ChangesQuery = {
       }
     | {
         __typename: 'ColourChange';
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'DescriptionChange';
         id: string;
         status: ChangeStatus;
         author: string;
@@ -1114,6 +1176,7 @@ export type ChangesQuery = {
     | {
         __typename: 'KindChange';
         isRegion: boolean;
+        isCulture: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -1245,6 +1308,7 @@ export type ChangesQuery = {
     | {
         __typename: 'StateChange';
         isRegion: boolean;
+        isCulture: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -1368,6 +1432,8 @@ export type EntityCardQuery = {
     name: string;
     englishName: string | null;
     wikidataId: string | null;
+    isCulture: boolean;
+    description: string | null;
     firstYear: number | null;
     lastYear: number | null;
     colour: { hue: number; shade: number } | null;
@@ -1379,6 +1445,7 @@ export type EntityCardQuery = {
       from: number;
       to: number;
       parent: number | null;
+      description: string | null;
     }>;
     territories: Array<{
       from: number;
@@ -1406,6 +1473,8 @@ export type EntityQuery = {
     kind: EntityKind;
     slug: string;
     name: string;
+    isCulture: boolean;
+    description: string | null;
     firstYear: number | null;
     lastYear: number | null;
   } | null;
@@ -1459,6 +1528,7 @@ export type FindEntitiesQuery = {
     kind: EntityKind;
     slug: string;
     name: string;
+    isCulture: boolean;
     firstYear: number | null;
     lastYear: number | null;
   }>;
@@ -1474,6 +1544,7 @@ export type LandChangeQuery = {
     | { __typename: 'CampaignChange' }
     | { __typename: 'CityChange' }
     | { __typename: 'ColourChange' }
+    | { __typename: 'DescriptionChange' }
     | { __typename: 'DisputeChange' }
     | { __typename: 'EventChange' }
     | { __typename: 'KindChange' }
@@ -1565,6 +1636,7 @@ export type RelationTypesQuery = {
     subject: EntityKind;
     object: EntityKind;
     regions: boolean;
+    sites: boolean;
   }>;
 };
 
@@ -1594,6 +1666,15 @@ export type ReviewQuery = {
       }
     | {
         __typename: 'ColourChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'DescriptionChange';
         status: ChangeStatus;
         steps: Array<ChangeStep>;
         updating: boolean;
@@ -1758,6 +1839,13 @@ export type SaveColourChangeMutationVariables = Exact<{
 
 export type SaveColourChangeMutation = { saveColourChange: { id: string } };
 
+export type SaveDescriptionChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: DescriptionChangeInput;
+}>;
+
+export type SaveDescriptionChangeMutation = { saveDescriptionChange: { id: string } };
+
 export type SaveDisputeChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
   change: DisputeChangeInput;
@@ -1863,6 +1951,7 @@ export type StagesQuery = {
       from: number;
       to: number;
       parent: number | null;
+      description: string | null;
     }>;
   } | null;
 };
@@ -1981,12 +2070,12 @@ export const operations = {
     CampaignsQueryVariables
   >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID$filter:ChangeFilter){proposedChanges(first:$first skip:$skip batch:$batch filter:$filter){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on CampaignChange{sideName holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID$filter:ChangeFilter){proposedChanges(first:$first skip:$skip batch:$batch filter:$filter){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion isCulture}...on CityChange{isSite}...on KindChange{isRegion isCulture}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on CampaignChange{sideName holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -2027,12 +2116,12 @@ export const operations = {
     DisputesQueryVariables
   >,
   EntityCard:
-    'query EntityCard($slug:String!){entity(slug:$slug){kind slug name englishName wikidataId firstYear lastYear colour{hue shade}city{longitude latitude since}names{language name from to}stages{name englishName from to parent}territories{from to areaKm2 borderPrecision}relations{typeCode label inverse from to entity{slug name}}}}' as Operation<
+    'query EntityCard($slug:String!){entity(slug:$slug){kind slug name englishName wikidataId isCulture description firstYear lastYear colour{hue shade}city{longitude latitude since}names{language name from to}stages{name englishName from to parent description}territories{from to areaKm2 borderPrecision}relations{typeCode label inverse from to entity{slug name}}}}' as Operation<
       EntityCardQuery,
       EntityCardQueryVariables
     >,
   Entity:
-    'query Entity($slug:String!){entity(slug:$slug){kind slug name firstYear lastYear}}' as Operation<
+    'query Entity($slug:String!){entity(slug:$slug){kind slug name isCulture description firstYear lastYear}}' as Operation<
       EntityQuery,
       EntityQueryVariables
     >,
@@ -2046,7 +2135,7 @@ export const operations = {
     EventsQueryVariables
   >,
   FindEntities:
-    'query FindEntities($text:String!){search(text:$text first:30){kind slug name firstYear lastYear}}' as Operation<
+    'query FindEntities($text:String!){search(text:$text first:30){kind slug name isCulture firstYear lastYear}}' as Operation<
       FindEntitiesQuery,
       FindEntitiesQueryVariables
     >,
@@ -2083,7 +2172,7 @@ export const operations = {
     PlaceNamesQueryVariables
   >,
   RelationTypes:
-    'query RelationTypes{relationTypes{code name inverse custom subject object regions}}' as Operation<
+    'query RelationTypes{relationTypes{code name inverse custom subject object regions sites}}' as Operation<
       RelationTypesQuery,
       RelationTypesQueryVariables
     >,
@@ -2119,6 +2208,11 @@ export const operations = {
     'mutation SaveColourChange($id:ID$change:ColourChangeInput!){saveColourChange(id:$id change:$change){id}}' as Operation<
       SaveColourChangeMutation,
       SaveColourChangeMutationVariables
+    >,
+  SaveDescriptionChange:
+    'mutation SaveDescriptionChange($id:ID$change:DescriptionChangeInput!){saveDescriptionChange(id:$id change:$change){id}}' as Operation<
+      SaveDescriptionChangeMutation,
+      SaveDescriptionChangeMutationVariables
     >,
   SaveDisputeChange:
     'mutation SaveDisputeChange($id:ID$change:DisputeChangeInput!){saveDisputeChange(id:$id change:$change){id}}' as Operation<
@@ -2186,7 +2280,7 @@ export const operations = {
       SetMemberRoleMutationVariables
     >,
   Stages:
-    'query Stages($slug:String!){entity(slug:$slug){firstYear lastYear stages{name englishName from to parent}}}' as Operation<
+    'query Stages($slug:String!){entity(slug:$slug){firstYear lastYear stages{name englishName from to parent description}}}' as Operation<
       StagesQuery,
       StagesQueryVariables
     >,

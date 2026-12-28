@@ -157,6 +157,20 @@ Una ciudad es una entidad con un punto en vez de territorio. Su estado cambia co
 
 Las ciudades de un imperio compuesto son las de sus miembros en ese año. La API las da en `cities`, aparte de las demás relaciones, porque un estado puede tener cientos.
 
+## Yacimientos
+
+Un yacimiento es un lugar con restos que no es una ciudad, como una necrópolis o una mina. Es una entidad de clase `site`, con su propia capa del mapa. Guarda lo mismo que una ciudad, un punto y unos años, así que los dos comparten `city_version` y el cálculo de `located_in`. La vista `city` da los dos, y `entity.kind` los distingue. La API los da en `sites`, junto a `cities`.
+
+Los tipos que tienen `sites` en `relation_type` salen de una ciudad o de un yacimiento. Hoy es solo `located_in`: un yacimiento no puede ser capital.
+
+## Culturas arqueológicas
+
+Una cultura arqueológica, como El Argar, es un estado con `is_culture`. El mapa la dibuja igual, y su ficha lo dice. Una región no puede serlo. Se elige al añadir el estado o después, con un `change_kind`, y se deshace igual que el paso de estado a región.
+
+## Descripciones
+
+Un estado, una región, una ciudad o un yacimiento puede tener una descripción en español, que se lee en su ficha. No tiene años: cuenta la última, que está en `entity`, y `description_version` guarda todas. Su fuente es la del cambio que la escribió. Cada etapa puede tener también la suya, en `stage`.
+
 ## Relaciones
 
 Los tipos viven en una tabla, `relation_type`, con su nombre desde cada lado: «Vasallo de» y «Sus vasallos». Los administradores añaden otros desde el panel, y las fichas del mapa los muestran sin cambiar el código. Un tipo solo se puede borrar si nadie lo ha usado, y los del proyecto no se borran, porque el mapa se apoya en ellos. Los primeros son `part_of`, `belongs_to_group`, `vassal_of`, `nominal_vassal_of`, `allied_with`, `personal_union_with`, `located_in` y `capital_of`. Después llegarán otros como `sucede_a`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
@@ -183,8 +197,8 @@ Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus 
 
 Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, con su autor, su fuente y su situación. Cada cambio tiene además una fila en una de estas tablas, con sus años:
 
-- `change_territory`: las fronteras de un estado o de una región. Si es nueva y es una región, `new_region` lo dice.
-- `change_city`: el punto de una ciudad y qué se sabe de su primer año.
+- `change_territory`: las fronteras de un estado o de una región. Si es nueva y es una región, `new_region` lo dice, y si es una cultura arqueológica, `new_culture`.
+- `change_city`: el punto de una ciudad o de un yacimiento y qué se sabe de su primer año. Si es un yacimiento nuevo, `new_site` lo dice.
 - `change_relation`: que una entidad tuvo una relación con otra o, con `holds` a falso, que no la tuvo.
 - `change_name`: cómo se llamó un estado o una ciudad, en español, en inglés o en los dos.
 - `change_stages`: todas las etapas que tendrá un estado, que están en `change_stage`.
@@ -194,11 +208,12 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_war`: todo lo que el mapa tendrá de una guerra, con sus bandos en `change_war_side` y sus miembros en `change_war_member`. Con `holds` a falso, la quita.
 - `change_campaign`: todo lo que el mapa tendrá de una campaña, con sus movimientos en `change_campaign_movement` y sus sucesos en `change_campaign_event`. Con `holds` a falso, la quita.
 - `change_dated_event`: todo lo que el mapa tendrá de un suceso, con sus participantes en `change_dated_event_party`. Con `holds` a falso, lo quita. No se llama `change_event` porque así se llama el historial.
-- `change_kind`: si una entidad es un estado o una región. Tampoco cita una fuente.
+- `change_description`: la descripción de una entidad, o ninguna para quitar la que tiene.
+- `change_kind`: si una entidad es un estado, una cultura arqueológica o una región. Tampoco cita una fuente.
 - `change_merge`: el estado o la región que recibe lo de otro, que sale del mapa.
 - `change_colour`: el color de un estado y su tono dentro de un imperio. No cita ninguna fuente, porque es una decisión de quien edita el mapa.
 
-El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0014](../adr/0014-own-data-model.md).
+El estado, la ciudad o el yacimiento es uno del mapa o uno nuevo, con sus nombres y, si se quiere, su descripción. Una relación solo une entidades que ya están en el mapa. El porqué está en el [ADR 0014](../adr/0014-own-data-model.md).
 
 `api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
 

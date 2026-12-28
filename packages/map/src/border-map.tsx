@@ -64,7 +64,7 @@ export function BorderMap(props: Props) {
         source: PROPOSAL,
         paint: { 'fill-color': PROPOSAL_COLOUR, 'fill-opacity': 0.4 },
       },
-      'cities',
+      'sites',
     );
     engine.addLayer(
       {
@@ -73,7 +73,7 @@ export function BorderMap(props: Props) {
         source: PROPOSAL,
         paint: { 'line-color': PROPOSAL_COLOUR, 'line-width': 2.5 },
       },
-      'cities',
+      'sites',
     );
     engine.addSource(BEFORE, {
       type: 'geojson',
@@ -97,7 +97,7 @@ export function BorderMap(props: Props) {
         filter: ['!', ['has', 'colour']],
         paint: { 'line-color': INK, 'line-width': 2, 'line-dasharray': [3, 2] },
       },
-      'cities',
+      'sites',
     );
     const terra = new TerraDraw({
       adapter: new TerraDrawMapLibreGLAdapter({ map: engine }),

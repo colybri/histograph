@@ -24,7 +24,13 @@ interface Props {
   change: ChangeOf<'CityChange'> | null;
   start?: Start;
 }
-export function CityEditor({ change, start }: Props) {
+export const CityEditor = ({ change, ...props }: Props) => (
+  <PlaceEditor change={change} isSite={change?.isSite ?? false} {...props} />
+);
+export const SiteEditor = (props: Props) => <PlaceEditor isSite {...props} />;
+
+function PlaceEditor({ change, isSite, start }: Props & { isSite: boolean }) {
+  const tools = isSite ? t.siteTools : t.placeTools;
   const readOnly = change !== null && !change.editable;
   const before = useBefore();
   const [isNew, setIsNew] = useState(change !== null && !change.slug);
@@ -33,7 +39,7 @@ export function CityEditor({ change, start }: Props) {
   );
   const [from, setFrom] = useState(change?.from ?? 1);
   const [to, setTo] = useState(change?.to ?? new Date().getFullYear());
-  const [since, setSince] = useState<CitySince>(change?.since ?? 'FOUNDED');
+  const [since, setSince] = useState<CitySince>(change?.since ?? (isSite ? 'OCCUPIED' : 'FOUNDED'));
   const { point, setPoint, placeAt } = usePoint(change);
   const [tool, setTool] = useState<'choose' | 'place'>('choose');
   const [mapError, setMapError] = useState('');
@@ -59,20 +65,26 @@ export function CityEditor({ change, start }: Props) {
     <div className="editor">
       <ChangeForm
         change={change}
-        label={t.newChanges.ciudad}
+        label={isSite ? t.newChanges.yacimiento : t.newChanges.ciudad}
         from={from}
         to={to}
         drawn={point.longitude + point.latitude}
         onSave={async (id, common, values) => {
           const { slug, fresh } = readEntity(isNew, city, values);
           const place = { longitude: Number(point.longitude), latitude: Number(point.latitude) };
-          const input = { ...common, slug, newCity: fresh, ...place, since };
+          const input = {
+            ...common,
+            slug,
+            newCity: fresh && { ...fresh, isSite },
+            ...place,
+            since,
+          };
           const { saveCityChange } = await ask(operations.SaveCityChange, { id, change: input });
           return saveCityChange.id;
         }}
       >
         <EntityFields
-          kind="CITY"
+          kind={isSite ? 'SITE' : 'CITY'}
           change={change}
           isNew={isNew}
           onNew={(value) => {
@@ -104,15 +116,12 @@ export function CityEditor({ change, start }: Props) {
 
       <section className="map-column" aria-label={t.place}>
         {!readOnly && (
-          <Tools
-            tools={isNew ? { place: t.placeTools.place } : t.placeTools}
-            tool={tool}
-            onTool={setTool}
-          />
+          <Tools tools={isNew ? { place: tools.place } : tools} tool={tool} onTool={setTool} />
         )}
         <PlaceMap
           tilesUrl={TILES_URL}
           year={from}
+          kind={isSite ? 'sites' : 'cities'}
           before={before?.place ?? null}
           place={toPlace(point)}
           tool={readOnly ? 'choose' : tool}

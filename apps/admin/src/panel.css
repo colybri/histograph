@@ -539,3 +539,8 @@ q {
 .change section h3 {
   margin: 0.5rem 0;
 }
+
+/* It keeps the paragraphs of whoever wrote it. */
+.description {
+  white-space: pre-line;
+}

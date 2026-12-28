@@ -16,8 +16,11 @@ export type CityIndex = [
   capital: number[],
 ][];
 
-/** All the cities of all the years, because together they weigh less than the tiles of one epoch. */
-export async function buildCities(database: Database): Promise<CityIndex> {
+/** All the cities, or the sites, of all the years: together they weigh less than the tiles of one epoch. */
+export async function buildCities(
+  database: Database,
+  kind: 'city' | 'site' = 'city',
+): Promise<CityIndex> {
   const first = (range: ReturnType<typeof sql>) => sql`extract(year FROM lower(${range}))::int`;
   const last = (range: ReturnType<typeof sql>) => sql`extract(year FROM upper(${range}) - 1)::int`;
   const { rows } = await sql<{
@@ -41,7 +44,7 @@ export async function buildCities(database: Database): Promise<CityIndex> {
       ) AS capital
     FROM city c JOIN entity e ON e.id = c.entity_id
     JOIN entity_name n ON n.entity_id = e.id AND n.lang = 'es' AND n.valid && c.valid
-    WHERE e.status = 'published'
+    WHERE e.status = 'published' AND e.kind = ${kind}
     ORDER BY prominence DESC, e.slug, n.valid
   `.execute(database);
   return rows.map((row) => [

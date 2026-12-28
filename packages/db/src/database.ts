@@ -38,6 +38,10 @@ export interface Schema {
     /** Whatever it was called each year. Null if its last name is enough. */
     general_name_es: Generated<string | null>;
     general_name_en: Generated<string | null>;
+    /** Its name and its borders come from its remains. Only of a state. */
+    is_culture: Generated<boolean>;
+    /** In Spanish. */
+    description: Generated<string | null>;
     change_id: Generated<string | null>;
   };
   name_version: {
@@ -76,7 +80,16 @@ export interface Schema {
     entity_id: string;
     layer: string;
     kind: 'polity' | 'region';
+    is_culture: Generated<boolean>;
     change_id: string | null;
+  };
+  /** Empty for what nobody has described. */
+  description_version: {
+    entity_id: string;
+    layer: string;
+    /** Null in the one that takes it away. */
+    description: string | null;
+    change_id: string;
   };
   territory_version: {
     id: Generated<string>;
@@ -403,6 +416,8 @@ export interface Schema {
     custom: Generated<boolean>;
     /** Whether a region can also be its subject, instead of a state. */
     regions: Generated<boolean>;
+    /** Whether a site can also be its subject, instead of a city. */
+    sites: Generated<boolean>;
   };
   entity_relation: {
     id: Generated<string>;
@@ -460,6 +475,9 @@ export interface Schema {
     entity_id: string | null;
     /** Whether the new entity is a region, and not a state. */
     new_region: Generated<boolean>;
+    new_site: Generated<boolean>;
+    new_culture: Generated<boolean>;
+    new_description: Generated<string | null>;
     new_name_es: string | null;
     new_name_en: string | null;
     new_wikidata_id: string | null;
@@ -563,6 +581,7 @@ export interface Schema {
     valid: string;
     source_id: string;
     locator: string;
+    description: Generated<string | null>;
   };
   change_stages: { change_id: string; valid: string };
   change_stage: {
@@ -572,6 +591,7 @@ export interface Schema {
     name_es: string;
     name_en: string;
     valid: string;
+    description: Generated<string | null>;
   };
   change_dispute: {
     change_id: string;
@@ -698,7 +718,13 @@ export interface Schema {
     locator: string | null;
   };
   change_campaign_event: { change_id: string; event_id: string };
-  change_kind: { change_id: string; valid: string; kind: 'polity' | 'region' };
+  change_kind: {
+    change_id: string;
+    valid: string;
+    kind: 'polity' | 'region';
+    is_culture: Generated<boolean>;
+  };
+  change_description: { change_id: string; valid: string; description: string | null };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };
   /** Better Auth writes this table and the next one. */
   member_session: { id: Generated<string>; member_id: string; expires_at: Date };

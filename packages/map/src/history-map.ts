@@ -6,6 +6,7 @@ import {
   LngLatBounds,
   Map as MapLibre,
   NavigationControl,
+  type SymbolLayerSpecification,
   setWorkerUrl,
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -30,6 +31,7 @@ import {
   type HistoricalEvent,
   inYear,
   type Manifest,
+  type PlaceKind,
   type PlaceName,
   type PlaceNameKind,
   type Relief,
@@ -77,6 +79,7 @@ const ROUTE_LAYERS = ROUTE_KINDS.map((kind) => `routes-${kind}`);
 /** What the map draws for each layer. */
 const DRAWN: Record<Layer, string[]> = {
   cities: ['cities'],
+  sites: ['sites'],
   disputes: ['disputes', 'disputes-border'],
   toponyms: ['toponyms'],
   ethnonyms: ['ethnonyms'],
@@ -84,6 +87,10 @@ const DRAWN: Record<Layer, string[]> = {
   events: ['campaigns-casing', 'campaigns', 'campaigns-heads', 'events'],
   relief: ['relief'],
 };
+/** The sites are under the cities, which have more to say. */
+const PLACES: readonly PlaceKind[] = ['sites', 'cities'];
+/** The layer that the lines go before. */
+const UNDER_PLACES = 'sites';
 const PLACE_NAMES: readonly PlaceNameKind[] = ['toponyms', 'ethnonyms'];
 /** In pixels. */
 const TOUCH = 8;
@@ -109,7 +116,7 @@ export interface HistoryMapOptions {
   timeline: Timeline;
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
-  /** Without them, pressing a city, a dispute, a name, a route or an event chooses the state below. */
+  /** Without them, pressing a city, a site, a dispute, a name, a route or an event chooses the state below. */
   onSelectCity?: (city: City) => void;
   onSelectDispute?: (dispute: Dispute) => void;
   onSelectPlaceName?: (kind: PlaceNameKind, placeName: PlaceName) => void;
@@ -143,8 +150,8 @@ export class HistoryMap {
   #drawn = false;
   /** The states that stand out from the rest, and how. */
   #highlight: ReadonlyMap<string, Look> | null = null;
-  #cities: Promise<City[]> | undefined;
-  #citiesShown = '';
+  readonly #places = new Map<PlaceKind, Promise<City[]>>();
+  readonly #placesShown = new Map<PlaceKind, string>();
   #disputes: Disputes | undefined;
   #disputesShown = '';
   readonly #placeNames = new Map<PlaceNameKind, PlaceName[]>();
@@ -186,10 +193,15 @@ export class HistoryMap {
       const event = eventAt([point.x, point.y]);
       if (event && options.onSelectEvent) return options.onSelectEvent(event);
       const [city] = map
-        .queryRenderedFeatures(around, { layers: ['cities'] })
-        .sort((a, b) => a.properties.rank - b.properties.rank);
-      if (city && onSelectCity) {
-        void this.#cities?.then((cities) => {
+        .queryRenderedFeatures(around, { layers: [...PLACES] })
+        .sort(
+          (a, b) =>
+            Number(b.layer.id === 'cities') - Number(a.layer.id === 'cities') ||
+            a.properties.rank - b.properties.rank,
+        );
+      const place = PLACES.find((kind) => kind === city?.layer.id);
+      if (city && place && onSelectCity) {
+        void this.#places.get(place)?.then((cities) => {
           const found = cities[Number(city.id)];
           if (found) onSelectCity(found);
         });
@@ -263,6 +275,7 @@ export class HistoryMap {
           base: { type: 'vector', url: `pmtiles://${tilesUrl}/${manifest.base}` },
           labels: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
           cities: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+          sites: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         },
         layers: [
           { id: 'land', type: 'background', paint: { 'background-color': LAND } },
@@ -302,30 +315,33 @@ export class HistoryMap {
             paint: { 'line-color': INK, 'line-opacity': 0.35, 'line-width': 0.6 },
           },
           // Below the names of the states, which choose their place first.
-          {
-            id: 'cities',
-            type: 'symbol',
-            source: 'cities',
-            filter: ['>=', ['zoom'], ['get', 'zoom']],
-            layout: {
-              'icon-image': ['case', ['get', 'capital'], 'capital', 'city'],
-              'icon-allow-overlap': true,
-              'text-field': ['get', 'name'],
-              'text-font': [FONT],
-              'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 8, 15],
-              'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
-              'text-radial-offset': 0.5,
-              'text-justify': 'auto',
-              'text-optional': true,
-              'text-padding': 3,
-              'symbol-sort-key': ['get', 'rank'],
-            },
-            paint: {
-              'text-color': INK,
-              'text-halo-color': 'rgba(246, 239, 223, 0.85)',
-              'text-halo-width': 1.3,
-            },
-          },
+          ...PLACES.map(
+            (kind): SymbolLayerSpecification => ({
+              id: kind,
+              type: 'symbol',
+              source: kind,
+              filter: ['>=', ['zoom'], ['get', 'zoom']],
+              layout: {
+                'icon-image':
+                  kind === 'sites' ? 'site' : ['case', ['get', 'capital'], 'capital', 'city'],
+                'icon-allow-overlap': true,
+                'text-field': ['get', 'name'],
+                'text-font': [FONT],
+                'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 8, 15],
+                'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+                'text-radial-offset': 0.5,
+                'text-justify': 'auto',
+                'text-optional': true,
+                'text-padding': 3,
+                'symbol-sort-key': ['get', 'rank'],
+              },
+              paint: {
+                'text-color': INK,
+                'text-halo-color': 'rgba(246, 239, 223, 0.85)',
+                'text-halo-width': 1.3,
+              },
+            }),
+          ),
           {
             id: 'labels',
             type: 'symbol',
@@ -354,6 +370,7 @@ export class HistoryMap {
     });
     map.addImage('disputed', stripes(), { pixelRatio: 2 });
     map.addImage('city', cityIcon(3, false), { pixelRatio: 2 });
+    map.addImage('site', siteIcon(), { pixelRatio: 2 });
     map.addImage('capital', cityIcon(4.5, true), { pixelRatio: 2 });
     for (const kind of EVENT_KINDS) map.addImage(kind, eventIcon(kind), { pixelRatio: 2 });
     for (let side = 0; side <= MAX_SIDES; side++) {
@@ -390,7 +407,8 @@ export class HistoryMap {
     if (on && this.#drawn && !this.#asked.has(layer)) {
       this.#asked.add(layer);
       const adding = {
-        cities: () => this.#addCities(),
+        cities: () => this.#addPlaces('cities'),
+        sites: () => this.#addPlaces('sites'),
         disputes: () => this.#addDisputes(),
         toponyms: () => this.#addPlaceNames('toponyms'),
         ethnonyms: () => this.#addPlaceNames('ethnonyms'),
@@ -413,7 +431,8 @@ export class HistoryMap {
         this.#map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
       }
     }
-    if (on && layer === 'cities') void this.#showCities();
+    const place = PLACES.find((kind) => kind === layer);
+    if (on && place) void this.#showPlaces(place);
   }
 
   /**
@@ -503,7 +522,7 @@ export class HistoryMap {
       });
     }
     this.#year = year;
-    void this.#showCities();
+    for (const kind of PLACES) void this.#showPlaces(kind);
     this.#showDisputes();
     for (const kind of PLACE_NAMES) this.#showPlaceNames(kind);
     this.#showRoutes();
@@ -512,15 +531,20 @@ export class HistoryMap {
     return this.#showTerritories(index, epoch);
   }
 
-  async #addCities(): Promise<void> {
+  async #addPlaces(kind: PlaceKind): Promise<void> {
+    await this.#loadPlaces(kind);
+    await this.#showPlaces(kind);
+  }
+
+  #loadPlaces(kind: PlaceKind): Promise<City[]> {
+    const existing = this.#places.get(kind);
+    if (existing) return existing;
     const { tilesUrl, manifest } = this.#options;
-    this.#cities ??= fetchCities(tilesUrl, manifest);
+    const loading = fetchCities(tilesUrl, manifest, kind);
+    this.#places.set(kind, loading);
     // A failure must not stay: looking for a city asks again.
-    this.#cities.catch(() => {
-      this.#cities = undefined;
-    });
-    await this.#cities;
-    await this.#showCities();
+    loading.catch(() => this.#places.delete(kind));
+    return loading;
   }
 
   async #addDisputes(): Promise<void> {
@@ -649,7 +673,7 @@ export class HistoryMap {
         layout,
         paint: { 'line-color': PAPER, 'line-opacity': 0.8, 'line-width': widthOf(4.6) },
       },
-      'cities',
+      UNDER_PLACES,
     );
     for (const kind of ROUTE_KINDS) {
       const { width, dashes } = ROUTE_LINES[kind];
@@ -666,7 +690,7 @@ export class HistoryMap {
             ...(dashes && { 'line-dasharray': dashes }),
           },
         },
-        'cities',
+        UNDER_PLACES,
       );
     }
     this.#map.addLayer(
@@ -693,7 +717,7 @@ export class HistoryMap {
           'text-halo-width': 1.4,
         },
       },
-      'cities',
+      UNDER_PLACES,
     );
     this.#routes = routes;
     this.#showRoutes();
@@ -816,7 +840,7 @@ export class HistoryMap {
             'line-width': ['interpolate', ['linear'], ['zoom'], 2, width, 8, width * 2.5],
           },
         },
-        'cities',
+        UNDER_PLACES,
       );
     }
     this.#map.addLayer(
@@ -834,7 +858,7 @@ export class HistoryMap {
           'icon-ignore-placement': true,
         },
       },
-      'cities',
+      UNDER_PLACES,
     );
   }
 
@@ -914,21 +938,20 @@ export class HistoryMap {
   }
 
   /** Most years have the same cities as the one before, and then there is nothing to do. */
-  async #showCities(): Promise<void> {
-    const cities = await this.#cities?.catch(() => undefined);
-    if (!cities || this.#removed || this.#hidden.has('cities')) return;
+  async #showPlaces(kind: PlaceKind): Promise<void> {
+    const cities = await this.#places.get(kind)?.catch(() => undefined);
+    if (!cities || this.#removed || this.#hidden.has(kind)) return;
     const features = toCityFeatures(cities, this.#year);
     const shown = features.map(({ id, properties }) => `${id}${properties.capital}`).join();
-    if (shown === this.#citiesShown) return;
-    this.#citiesShown = shown;
+    if (shown === (this.#placesShown.get(kind) ?? '')) return;
+    this.#placesShown.set(kind, shown);
     this.#setBusy(true);
-    this.#map.getSource<GeoJSONSource>('cities')?.setData({ type: 'FeatureCollection', features });
+    this.#map.getSource<GeoJSONSource>(kind)?.setData({ type: 'FeatureCollection', features });
   }
 
   /** With the name of that year. Nothing if it did not exist. */
-  async findCity(slug: string, year: number): Promise<City | undefined> {
-    this.#cities ??= fetchCities(this.#options.tilesUrl, this.#options.manifest);
-    return citiesInYear(await this.#cities, year).find((city) => city.slug === slug);
+  async findCity(slug: string, year: number, kind: PlaceKind): Promise<City | undefined> {
+    return citiesInYear(await this.#loadPlaces(kind), year).find((city) => city.slug === slug);
   }
 
   focusPoint({ point }: Pick<City, 'point'>): void {
@@ -1090,6 +1113,22 @@ function stripes(): ImageData {
 }
 
 /** A dot with a ring, or two rings for a capital. Drawn at twice its size. */
+/** A mound, which nobody takes for a city. Drawn at twice its size. */
+function siteIcon(): ImageData {
+  const size = 20;
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('The browser cannot draw');
+  const mound = new Path2D('M10 3 L18 16 H2 Z');
+  context.lineJoin = 'round';
+  context.lineWidth = 3;
+  context.strokeStyle = PAPER;
+  context.stroke(mound);
+  context.fillStyle = INK;
+  context.fill(mound);
+  return context.getImageData(0, 0, size, size);
+}
+
 function cityIcon(radius: number, capital: boolean): ImageData {
   const size = Math.ceil(radius * 4) + 4;
   const canvas = new OffscreenCanvas(size, size);
