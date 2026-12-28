@@ -1,3 +1,4 @@
+import { battleAddress } from './address.ts';
 import type { Campaign, EventParty, HistoricalEvent, War } from './data.ts';
 import { formatDating, t } from './text.ts';
 
@@ -8,6 +9,16 @@ export const byRole = (parties: readonly EventParty[]) =>
   ROLES.map((role) => ({ role, parties: parties.filter((party) => party.role === role) })).filter(
     (group) => group.parties.length > 0,
   );
+
+/** Such as "Batalla terrestre y marítima". */
+export const kindOf = ({ kind, forms }: HistoricalEvent): string =>
+  [t.eventKind[kind], new Intl.ListFormat('es').format(forms.map((form) => t.battleForm[form]))]
+    .filter(Boolean)
+    .join(' ');
+
+/** Only where the ground says something about what happened. */
+export const hasPage = ({ kind }: HistoricalEvent): boolean =>
+  kind === 'battle' || kind === 'siege';
 
 /** What happened, when, where, between whom, and how it ended. */
 export function EventCard({
@@ -39,8 +50,7 @@ export function EventCard({
   onGoToCampaign: (campaign: Campaign) => void;
   onGoToEvent: (event: HistoricalEvent) => void;
 }) {
-  const { name, kind, forms, first, last, calendar, place, parties, result, source, reference } =
-    event;
+  const { name, first, last, calendar, place, parties, result, source, reference } = event;
   const siege = events.find(({ slug }) => slug === event.siege);
   const fights = events.filter((one) => one.siege === event.slug);
   const hasDay = first.day !== null || last.day !== null;
@@ -48,14 +58,13 @@ export function EventCard({
     <>
       <h2>{name}</h2>
       <p>
-        {[
-          t.eventKind[kind],
-          new Intl.ListFormat('es').format(forms.map((form) => t.battleForm[form])),
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        , {formatDating(event)}
+        {kindOf(event)}, {formatDating(event)}
       </p>
+      {hasPage(event) && (
+        <p>
+          <a href={battleAddress(event.slug)}>{t.battlePage.seeDetail}</a>
+        </p>
+      )}
       <dl>
         {war && (
           <div>

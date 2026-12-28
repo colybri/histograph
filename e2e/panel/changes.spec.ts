@@ -593,6 +593,12 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
   await expect(reader.getByText('Batalla terrestre, 2 de agosto de 216 a. C.')).toBeVisible();
   await expect(reader.getByText('Cartago (venció)')).toBeVisible();
   await expectAccessible(reader);
+  // Its own page, whose ground is tested in e2e/pages.spec.ts.
+  await reader.getByRole('link', { name: 'Ver el lugar en detalle' }).click();
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText(name);
+  await expect(reader.getByText('Al mando: Aníbal Barca')).toBeVisible();
+  await reader.getByRole('link', { name: 'Volver al mapa' }).click();
+  await expect(reader).toHaveURL(/year=-216#/);
   await reader.close();
 
   await see.click();

@@ -30,6 +30,22 @@ export interface Relief {
   source: { title: string; url: string; license: string; attribution: string };
 }
 
+/** The ground of the battles and the sieges. It arrives a little after them. */
+export interface Terrain {
+  minZoom: number;
+  maxZoom: number;
+  source: { title: string; url: string; license: string; attribution: string };
+  /** By the point of the event. Null where it is flat or open sea, so there is nothing to see. */
+  places: Record<string, Ground | null>;
+}
+export interface Ground {
+  tiles: string;
+  /** In metres. */
+  low: number;
+  high: number;
+  sea: boolean;
+}
+
 interface EpochIndex {
   entities: [slug: string, name: string][];
   territories: [
@@ -309,6 +325,8 @@ async function fetchJson<T>(url: string): Promise<T> {
 export const fetchManifest = (tilesUrl: string) => fetchJson<Manifest>(`${tilesUrl}/manifest.json`);
 
 export const fetchRelief = (tilesUrl: string) => fetchJson<Relief>(`${tilesUrl}/relief.json`);
+
+export const fetchTerrain = (tilesUrl: string) => fetchJson<Terrain>(`${tilesUrl}/terrain.json`);
 
 export const fetchTerritories = async (tilesUrl: string, epoch: Epoch): Promise<Territory[]> =>
   epoch.files ? readIndex(await fetchJson<EpochIndex>(`${tilesUrl}/${epoch.files.index}`)) : [];

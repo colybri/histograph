@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./battle": "./src/battle-page.tsx",
     "./editor": "./src/editor.ts"
   },
   "scripts": {

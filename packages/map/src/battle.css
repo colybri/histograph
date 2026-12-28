@@ -1,0 +1,160 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
+@import "@fontsource/alegreya-sans/latin-400.css";
+@import "@fontsource/alegreya-sans/latin-500.css";
+@import "@fontsource/alegreya-sans/latin-700.css";
+@import "@fontsource/alegreya-sans/latin-ext-500.css";
+
+.battle {
+  --paper: #f6efdf;
+  --paper-dark: #e9dec4;
+  --ink: #1d2a30;
+  --accent: #8f2c1a;
+
+  display: grid;
+  grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font:
+    500 1.0625rem / 1.45 "Alegreya Sans",
+    system-ui,
+    sans-serif;
+}
+
+.battle-message {
+  display: block;
+  margin: 0;
+  padding: 1.5rem 1rem;
+}
+
+.battle a {
+  color: var(--accent);
+}
+
+.battle button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.battle button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.battle button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.battle :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.battle article {
+  padding: 1rem 1.25rem 2rem;
+  overflow: auto;
+}
+
+.battle h1,
+.battle h2 {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.battle h1 {
+  font-size: 1.875rem;
+}
+
+.battle h2 {
+  font-size: 1.25rem;
+}
+
+.battle p {
+  margin: 0 0 0.5rem;
+}
+
+.battle dl {
+  margin: 1rem 0;
+}
+
+.battle dl > div {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--paper-dark);
+}
+
+.battle dt {
+  font-weight: 700;
+}
+
+.battle dd {
+  margin: 0;
+}
+
+.battle-side {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.375rem;
+  border-radius: 50%;
+}
+
+.battle section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0 1rem 0.5rem;
+  background: var(--paper-dark);
+}
+
+.battle section > p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.battle-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.battle .battle-map {
+  flex: 1;
+  min-height: 20rem;
+  font: inherit;
+  background: #a9c3cc;
+  border-radius: 6px;
+}
+
+/* The controls of the map keep their own look. */
+.battle .battle-map button {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+@media (width < 800px) {
+  .battle {
+    display: block;
+    height: auto;
+  }
+
+  .battle .battle-map {
+    flex: none;
+    height: 60vh;
+  }
+
+  .battle section {
+    padding-bottom: 1.5rem;
+  }
+}
