@@ -19,6 +19,7 @@ import {
   listChanges,
   type MergeChange,
   type NameChange,
+  type PlaceNameChange,
   type RelationChange,
   type StagesChange,
   type StateChange,
@@ -28,6 +29,7 @@ import {
   saveKindChange,
   saveMergeChange,
   saveNameChange,
+  savePlaceNameChange,
   saveRelationChange,
   saveStagesChange,
   saveStateChange,
@@ -64,6 +66,7 @@ import {
 } from './members.ts';
 import { mergeStates } from './merges.ts';
 import { type Mismatch, mismatchesOf } from './mismatches.ts';
+import { findPlaceName, listPlaceNames, type PlaceName } from './place-names.ts';
 import { propose, requireProgram } from './proposals.ts';
 import {
   addRelationType,
@@ -466,6 +469,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
       ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
+      placeName: 'PlaceNameChange',
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -637,6 +641,54 @@ builder.objectRef<ColourChange>('ColourChange').implement({
   interfaces: [ChangeType],
   fields: (t) => ({
     colour: t.field({ type: ColourType, resolve: (change) => change }),
+  }),
+});
+
+const PlaceNameKind = builder.enumType('PlaceNameKind', {
+  values: {
+    TOPONYM: { value: 'toponym', description: 'Of a place.' },
+    ETHNONYM: { value: 'ethnonym', description: 'Of a people.' },
+  },
+} as const);
+const USED_BY = 'The slug of the state that used the name.';
+const REFERS_TO = 'The slug of the city or the region that it refers to, if it is known.';
+const PlaceNameType = builder.objectRef<PlaceName>('PlaceName').implement({
+  description: `A name in an approximate point, without borders. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    kind: t.field({ type: PlaceNameKind, resolve: ({ kind }) => kind }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    englishName: t.exposeString('englishName', { nullable: true }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+    longitude: t.exposeFloat('longitude'),
+    latitude: t.exposeFloat('latitude'),
+    usedBySlug: t.exposeString('usedBySlug', { description: USED_BY }),
+    usedByName: t.exposeString('usedByName', { description: 'In Spanish.' }),
+    refersToSlug: t.exposeString('refersToSlug', { nullable: true, description: REFERS_TO }),
+    refersToName: t.exposeString('refersToName', { nullable: true, description: 'In Spanish.' }),
+  }),
+});
+builder.objectRef<PlaceNameChange>('PlaceNameChange').implement({
+  description:
+    'A place or a people was called so in those years. It replaces all that the map has of that name.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    placeKind: t.field({ type: PlaceNameKind, resolve: ({ placeKind }) => placeKind }),
+    placeName: t.exposeString('placeName', { description: 'In Spanish.' }),
+    placeEnglishName: t.exposeString('placeEnglishName', { nullable: true }),
+    longitude: t.exposeFloat('longitude'),
+    latitude: t.exposeFloat('latitude'),
+    usedBySlug: t.exposeString('usedBySlug', {
+      nullable: true,
+      description: `${USED_BY} Nothing if it is no longer on the map.`,
+    }),
+    usedByName: t.exposeString('usedByName', { description: 'In Spanish.' }),
+    refersToSlug: t.exposeString('refersToSlug', { nullable: true, description: REFERS_TO }),
+    refersToName: t.exposeString('refersToName', { nullable: true, description: 'In Spanish.' }),
+    holds: t.exposeBoolean('placeHolds', {
+      description: 'False to take the name from the map.',
+    }),
   }),
 });
 
@@ -830,6 +882,25 @@ const ColourChangeInput = builder.inputType('ColourChangeInput', {
     slug: t.string({ required: true }),
     hue: t.int({ required: true, description: 'From 0 to 11.' }),
     shade: t.int({ required: true, description: 'From 0 to 2.' }),
+    note: t.string(),
+  }),
+});
+
+const PlaceNameChangeInput = builder.inputType('PlaceNameChangeInput', {
+  description: `All that the map will have of the name. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string({ description: 'Nothing for a new one.' }),
+    kind: t.field({ type: PlaceNameKind, required: true }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string(),
+    holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    longitude: t.float({ required: true }),
+    latitude: t.float({ required: true }),
+    usedBy: t.string({ required: true, description: USED_BY }),
+    refersTo: t.string({ description: REFERS_TO }),
+    source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),
 });
@@ -1125,6 +1196,18 @@ builder.queryType({
       args: { slug: t.arg.string({ required: true }) },
       resolve: (_root, { slug }, { database }) => findDispute(database, slug),
     }),
+    placeNames: t.field({
+      type: [PlaceNameType],
+      description: 'Of places and of peoples, of all the years, by name.',
+      complexity: { field: 1, multiplier: 50 },
+      resolve: (_root, _args, { database }) => listPlaceNames(database),
+    }),
+    placeName: t.field({
+      type: PlaceNameType,
+      nullable: true,
+      args: { slug: t.arg.string({ required: true }) },
+      resolve: (_root, { slug }, { database }) => findPlaceName(database, slug),
+    }),
     relationTypes: t.field({
       type: [RelationKinds],
       resolve: (_root, _args, { database }) => listRelationTypes(database),
@@ -1292,6 +1375,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: DisputeChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveDisputeChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    savePlaceNameChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: PlaceNameChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        savePlaceNameChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveStagesChange: t.field({
       type: ChangeType,

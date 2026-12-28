@@ -1,0 +1,5 @@
+mutation SavePlaceNameChange($id: ID, $change: PlaceNameChangeInput!) {
+  savePlaceNameChange(id: $id, change: $change) {
+    id
+  }
+}

@@ -1,5 +1,5 @@
 import { type CitySince, operations } from '@histograph/contracts/panel';
-import { type Place, PlaceMap } from '@histograph/map/editor';
+import { PlaceMap } from '@histograph/map/editor';
 import { useState } from 'react';
 import { ask } from './api.ts';
 import {
@@ -12,8 +12,9 @@ import {
   YearsFields,
 } from './change-form.tsx';
 import type { Entity } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction } from './form.tsx';
+import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { PointFields, toPlace, usePoint } from './point-fields.tsx';
 
 const SINCE: CitySince[] = ['FOUNDED', 'RECORDED', 'OCCUPIED', 'PERSON', 'CAPITAL'];
 
@@ -26,9 +27,7 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
   const [from, setFrom] = useState(change?.from ?? 1);
   const [to, setTo] = useState(change?.to ?? new Date().getFullYear());
   const [since, setSince] = useState<CitySince>(change?.since ?? 'FOUNDED');
-  /** As they are typed, because they can be half written. */
-  const [longitude, setLongitude] = useState(String(change?.longitude ?? ''));
-  const [latitude, setLatitude] = useState(String(change?.latitude ?? ''));
+  const { point, setPoint, placeAt } = usePoint(change);
   const [tool, setTool] = useState<'choose' | 'place'>('choose');
   const [mapError, setMapError] = useState('');
   const reading = useAction();
@@ -43,8 +42,7 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
       setFrom(entity.firstYear ?? from);
       setTo(entity.lastYear ?? to);
       setSince(entity.city.since);
-      setLongitude(String(entity.city.longitude));
-      setLatitude(String(entity.city.latitude));
+      placeAt([entity.city.longitude, entity.city.latitude]);
       setTool('place');
     });
   };
@@ -56,10 +54,10 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
         label={t.newChanges.ciudad}
         from={from}
         to={to}
-        drawn={longitude + latitude}
+        drawn={point.longitude + point.latitude}
         onSave={async (id, common, values) => {
           const { slug, fresh } = readEntity(isNew, city, values);
-          const place = { longitude: Number(longitude), latitude: Number(latitude) };
+          const place = { longitude: Number(point.longitude), latitude: Number(point.latitude) };
           const input = { ...common, slug, newCity: fresh, ...place, since };
           const { saveCityChange } = await ask(operations.SaveCityChange, { id, change: input });
           return saveCityChange.id;
@@ -81,26 +79,7 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
         <fieldset>
           <legend>{t.place}</legend>
           <small>{t.placeHint}</small>
-          <Field
-            label={t.latitude}
-            name="latitude"
-            type="number"
-            step="any"
-            min={-90}
-            max={90}
-            value={latitude}
-            onChange={({ target }) => setLatitude(target.value)}
-          />
-          <Field
-            label={t.longitude}
-            name="longitude"
-            type="number"
-            step="any"
-            min={-180}
-            max={180}
-            value={longitude}
-            onChange={({ target }) => setLongitude(target.value)}
-          />
+          <PointFields point={point} onPoint={setPoint} />
           <label className="field">
             {t.since}
             <select value={since} onChange={({ target }) => setSince(target.value as CitySince)}>
@@ -126,13 +105,10 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
         <PlaceMap
           tilesUrl={TILES_URL}
           year={from}
-          place={toPlace(longitude, latitude)}
+          place={toPlace(point)}
           tool={readOnly ? 'choose' : tool}
           onChoose={choose}
-          onPlace={([x, y]) => {
-            setLongitude(String(x));
-            setLatitude(String(y));
-          }}
+          onPlace={placeAt}
           onError={(error) => {
             console.error(error);
             setMapError(t.mapFailed);
@@ -141,11 +117,4 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
       </section>
     </div>
   );
-}
-
-/** Nothing until both are typed and in the world. */
-function toPlace(longitude: string, latitude: string): Place | null {
-  if (!longitude || !latitude) return null;
-  const [x, y] = [Number(longitude), Number(latitude)];
-  return Math.abs(x) <= 180 && Math.abs(y) <= 90 ? [x, y] : null;
 }

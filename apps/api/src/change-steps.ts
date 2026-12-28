@@ -105,12 +105,16 @@ async function requireEntities(database: Database, id: string): Promise<void> {
   const { rows } = await sql`
     SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id
     LEFT JOIN change_merge m ON m.change_id = c.id
+    LEFT JOIN change_place_name p ON p.change_id = c.id
     WHERE c.id = ${id}
       AND (entity_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = entity_id)
-        OR EXISTS (SELECT FROM dispute_version WHERE dispute_id = entity_id))
+        OR EXISTS (SELECT FROM dispute_version WHERE dispute_id = entity_id)
+        OR EXISTS (SELECT FROM place_name_version WHERE place_name_id = entity_id))
       AND (object_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = object_id))
       AND (into_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = into_id))
-      AND NOT EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id`)})
+      AND (used_by_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = used_by_id))
+      AND (refers_to_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = refers_to_id))
+      AND NOT EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id, p.used_by_id, p.refers_to_id`)})
   `.execute(database);
   if (!rows.length) throw fail('NOT_ON_MAP', 'What it changes is no longer on the map');
 }
@@ -123,7 +127,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
       SELECT c.id, published_at, coalesce(entity_id, c.id) AS entity, type, object_id, both_ways,
         t.valid AS drawn, y.change_id IS NOT NULL AS is_city, r.valid AS related,
         n.valid AS named, n.is_general, n.name_es, n.name_en, h.change_id IS NOT NULL AS is_colour,
-        d.change_id IS NOT NULL AS is_dispute, k.change_id IS NOT NULL AS is_kind, g.change_id IS NOT NULL AS is_stages
+        d.change_id IS NOT NULL AS is_dispute, p.change_id IS NOT NULL AS is_place_name, k.change_id IS NOT NULL AS is_kind, g.change_id IS NOT NULL AS is_stages
       FROM change c
       LEFT JOIN change_territory t ON t.change_id = c.id
       LEFT JOIN change_city y ON y.change_id = c.id
@@ -132,6 +136,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
       LEFT JOIN change_colour h ON h.change_id = c.id
       LEFT JOIN change_kind k ON k.change_id = c.id
       LEFT JOIN change_dispute d ON d.change_id = c.id
+      LEFT JOIN change_place_name p ON p.change_id = c.id
       LEFT JOIN change_stages g ON g.change_id = c.id
       LEFT JOIN relation_type ON code = r.type
       WHERE c.status = 'published'
@@ -141,6 +146,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
     WHERE own.id = ${change.id} AND CASE
       WHEN own.is_city THEN later.is_city AND later.entity = own.entity
       WHEN own.is_dispute THEN later.is_dispute AND later.entity = own.entity
+      WHEN own.is_place_name THEN later.is_place_name AND later.entity = own.entity
       WHEN own.is_stages THEN later.is_stages AND later.entity = own.entity
       WHEN own.is_kind THEN later.is_kind AND later.entity = own.entity
       WHEN own.is_colour THEN later.is_colour AND later.entity = own.entity
@@ -166,7 +172,8 @@ async function requireUnused(database: Database, id: string): Promise<void> {
   const { rows } = await sql`
     SELECT FROM change c LEFT JOIN change_relation r ON r.change_id = c.id
     LEFT JOIN change_merge m ON m.change_id = c.id
-    WHERE (status = 'published' AND ${id}::uuid IN (entity_id, object_id, into_id))
+    LEFT JOIN change_place_name p ON p.change_id = c.id
+    WHERE (status = 'published' AND ${id}::uuid IN (entity_id, object_id, into_id, used_by_id, refers_to_id))
       OR (c.id = ${id} AND EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id`)}))
     LIMIT 1
   `.execute(database);

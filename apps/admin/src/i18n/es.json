@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores y las zonas en disputa, y los envía a revisión."
+      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores, los topónimos, los etnónimos y las zonas en disputa, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -68,6 +68,7 @@
     "WRONG_YEARS": "El último año no puede ser anterior al primero.",
     "NOT_CHOSEN": "Elige a qué afecta el cambio.",
     "NO_PARTIES": "Añade al menos una parte.",
+    "NO_USED_BY": "Elige el estado que usaba el nombre.",
     "PARTY_YEARS": "Los años de cada parte tienen que estar dentro de los de la disputa.",
     "STAGE_OUT": "Una etapa se sale de los años de la que la contiene.",
     "STAGES_OVERLAP": "Dos etapas del mismo nivel comparten años. Cambia los años, o pon una dentro de la otra.",
@@ -165,6 +166,7 @@
     "relacion": "Cambiar una relación",
     "nombre": "Cambiar un nombre",
     "color": "Cambiar un color",
+    "toponimo": "Cambiar un topónimo o un etnónimo",
     "disputa": "Cambiar una zona en disputa"
   },
   "changeKinds": {
@@ -259,6 +261,28 @@
   "removeStage": "Quitar la",
   "insideOf": "Dentro de",
   "insideNone": "De ninguna otra",
+  "placeName": "Topónimo o etnónimo",
+  "whichPlaceName": "Qué nombre",
+  "newPlaceName": "Uno nuevo",
+  "newOne": "nuevo",
+  "placeNameStays": "Cambiar sus datos",
+  "placeNameGoes": "Quitar el nombre del mapa",
+  "placeNameKind": "Qué nombra",
+  "placeNameKinds": {
+    "TOPONYM": "Topónimo",
+    "ETHNONYM": "Etnónimo"
+  },
+  "placeNameKindHints": {
+    "TOPONYM": "Un lugar (topónimo)",
+    "ETHNONYM": "Un pueblo (etnónimo)"
+  },
+  "optionalEnglishName": "Nombre en inglés (opcional)",
+  "placeNameLinks": "Quién lo usaba y a qué se refiere",
+  "usedBy": "Buscar el estado que usaba el nombre",
+  "usedByHint": "Por ejemplo, el Imperio romano para «Hispania».",
+  "refersTo": "Buscar la ciudad o la región a que se refiere (opcional)",
+  "refersToHint": "Solo si se sabe. La ficha enlaza con ella.",
+  "withoutRefersTo": "Quitar la ciudad o la región",
   "dispute": "Zona en disputa",
   "whichDispute": "Qué zona",
   "newDispute": "Una nueva",

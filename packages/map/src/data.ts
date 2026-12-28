@@ -10,6 +10,9 @@ export interface Manifest {
   base: string;
   cities: string;
   disputes: string;
+  /** Missing in a map published before there were any, like the next one. */
+  toponyms?: string;
+  ethnonyms?: string;
   epochs: Epoch[];
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
@@ -106,6 +109,23 @@ export interface Party {
   to: number;
 }
 
+/** How a place or a people was called, in an approximate point. */
+export interface PlaceName {
+  slug: string;
+  name: string;
+  point: [longitude: number, latitude: number];
+  from: number;
+  to: number;
+  /** The state that used it. */
+  usedBy: { slug: string; name: string };
+  /** The city or the region that it refers to, if it is known. */
+  refersTo: { slug: string; name: string; kind: 'city' | 'region' } | null;
+  source: string;
+  reference: string | null;
+}
+/** Each one has its own layer. */
+export type PlaceNameKind = 'toponyms' | 'ethnonyms';
+
 export interface Disputes {
   type: 'FeatureCollection';
   features: {
@@ -181,6 +201,12 @@ export const fetchTerritories = async (tilesUrl: string, epoch: Epoch): Promise<
 
 export const fetchDisputes = (tilesUrl: string, { disputes }: Manifest) =>
   fetchJson<Disputes>(`${tilesUrl}/${disputes}`);
+
+export const fetchPlaceNames = async (
+  tilesUrl: string,
+  manifest: Manifest,
+  kind: PlaceNameKind,
+): Promise<PlaceName[]> => (manifest[kind] ? fetchJson(`${tilesUrl}/${manifest[kind]}`) : []);
 
 export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
   readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));

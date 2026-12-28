@@ -22,6 +22,11 @@ function describe(change: Change): string {
   if (change.__typename === 'MergeChange') return `${t.mergesInto} ${change.intoName}`;
   if (change.__typename === 'ColourChange') return t.newChanges.color;
   if (change.__typename === 'DisputeChange' && !change.holds) return t.disputeGoes;
+  if (change.__typename === 'PlaceNameChange') {
+    if (!change.holds) return t.placeNameGoes;
+    const which = t.placeNameKinds[change.placeKind];
+    return change.slug ? which : `${which} ${t.newOne}`;
+  }
   const [kind = '', fresh = ''] =
     t.changeKinds[
       change.__typename === 'StateChange' && change.isRegion ? 'region' : change.__typename

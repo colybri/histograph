@@ -1,0 +1,15 @@
+query PlaceName($slug: String!) {
+  placeName(slug: $slug) {
+    kind
+    name
+    englishName
+    from
+    to
+    longitude
+    latitude
+    usedBySlug
+    usedByName
+    refersToSlug
+    refersToName
+  }
+}

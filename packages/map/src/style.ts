@@ -21,6 +21,8 @@ export const LIGHTNESS = [44, 55, 66];
 export const SEA = '#1d4256';
 export const LAND = '#e9dfc9';
 export const WATER = '#3a6d85';
+/** Of the names of places and of peoples, to tell them from the ones of states and cities. */
+export const NAME_INK = { toponyms: '#7a3418', ethnonyms: '#4a3473' };
 export const INK = '#2a1d14';
 export const PAPER = '#f6efdf';
 export const FONT = 'Alegreya Sans';

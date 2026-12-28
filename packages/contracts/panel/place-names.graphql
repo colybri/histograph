@@ -1,0 +1,9 @@
+query PlaceNames {
+  placeNames {
+    slug
+    kind
+    name
+    from
+    to
+  }
+}

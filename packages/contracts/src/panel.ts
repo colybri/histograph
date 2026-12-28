@@ -202,6 +202,34 @@ export type NewState = {
   wikidataId: string | null | undefined;
 };
 
+/** All that the map will have of the name. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type PlaceNameChangeInput = {
+  englishName: string | null | undefined;
+  from: number;
+  /** False to take it from the map. */
+  holds: boolean;
+  kind: PlaceNameKind;
+  latitude: number;
+  longitude: number;
+  /** In Spanish. */
+  name: string;
+  note: string | null | undefined;
+  /** The slug of the city or the region that it refers to, if it is known. */
+  refersTo: string | null | undefined;
+  /** Nothing for a new one. */
+  slug: string | null | undefined;
+  source: SourceInput;
+  to: number;
+  /** The slug of the state that used the name. */
+  usedBy: string;
+};
+
+export type PlaceNameKind =
+  /** Of a people. */
+  | 'ETHNONYM'
+  /** Of a place. */
+  | 'TOPONYM';
+
 export type RegionTransferInput = {
   from: number;
   note: string | null | undefined;
@@ -515,6 +543,30 @@ export type ChangeQuery = {
         note: string;
       }
     | {
+        __typename: 'PlaceNameChange';
+        placeKind: PlaceNameKind;
+        placeName: string;
+        placeEnglishName: string | null;
+        longitude: number;
+        latitude: number;
+        usedBySlug: string | null;
+        usedByName: string;
+        refersToSlug: string | null;
+        refersToName: string | null;
+        holds: boolean;
+        id: string;
+        editable: boolean;
+        batchId: string | null;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+      }
+    | {
         __typename: 'RelationChange';
         typeCode: string;
         holds: boolean;
@@ -676,6 +728,25 @@ export type ChangesQuery = {
         newName: string | null;
         newEnglishName: string | null;
         isGeneral: boolean;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'PlaceNameChange';
+        placeKind: PlaceNameKind;
+        holds: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -863,6 +934,32 @@ export type NamesQuery = {
   } | null;
 };
 
+export type PlaceNameQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type PlaceNameQuery = {
+  placeName: {
+    kind: PlaceNameKind;
+    name: string;
+    englishName: string | null;
+    from: number;
+    to: number;
+    longitude: number;
+    latitude: number;
+    usedBySlug: string;
+    usedByName: string;
+    refersToSlug: string | null;
+    refersToName: string | null;
+  } | null;
+};
+
+export type PlaceNamesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type PlaceNamesQuery = {
+  placeNames: Array<{ slug: string; kind: PlaceNameKind; name: string; from: number; to: number }>;
+};
+
 export type RelationTypesQueryVariables = Exact<{ [key: string]: never }>;
 
 export type RelationTypesQuery = {
@@ -930,6 +1027,15 @@ export type ReviewQuery = {
       }
     | {
         __typename: 'NameChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'PlaceNameChange';
         status: ChangeStatus;
         steps: Array<ChangeStep>;
         updating: boolean;
@@ -1016,6 +1122,13 @@ export type SaveNameChangeMutationVariables = Exact<{
 }>;
 
 export type SaveNameChangeMutation = { saveNameChange: { id: string } };
+
+export type SavePlaceNameChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: PlaceNameChangeInput;
+}>;
+
+export type SavePlaceNameChangeMutation = { savePlaceNameChange: { id: string } };
 
 export type SaveRelationChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -1133,12 +1246,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -1197,6 +1310,15 @@ export const operations = {
       NamesQuery,
       NamesQueryVariables
     >,
+  PlaceName:
+    'query PlaceName($slug:String!){placeName(slug:$slug){kind name englishName from to longitude latitude usedBySlug usedByName refersToSlug refersToName}}' as Operation<
+      PlaceNameQuery,
+      PlaceNameQueryVariables
+    >,
+  PlaceNames: 'query PlaceNames{placeNames{slug kind name from to}}' as Operation<
+    PlaceNamesQuery,
+    PlaceNamesQueryVariables
+  >,
   RelationTypes:
     'query RelationTypes{relationTypes{code name inverse custom subject object regions}}' as Operation<
       RelationTypesQuery,
@@ -1240,6 +1362,11 @@ export const operations = {
     'mutation SaveNameChange($id:ID$change:NameChangeInput!){saveNameChange(id:$id change:$change){id}}' as Operation<
       SaveNameChangeMutation,
       SaveNameChangeMutationVariables
+    >,
+  SavePlaceNameChange:
+    'mutation SavePlaceNameChange($id:ID$change:PlaceNameChangeInput!){savePlaceNameChange(id:$id change:$change){id}}' as Operation<
+      SavePlaceNameChangeMutation,
+      SavePlaceNameChangeMutationVariables
     >,
   SaveRelationChange:
     'mutation SaveRelationChange($id:ID$change:RelationChangeInput!){saveRelationChange(id:$id change:$change){id}}' as Operation<

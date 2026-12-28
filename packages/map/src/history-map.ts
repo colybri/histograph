@@ -9,7 +9,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
-import { LAYERS, type Layer } from './address.ts';
+import { LAYERS, type Layer, OFF_AT_FIRST } from './address.ts';
 import { citiesInYear, toCityFeatures } from './cities.ts';
 import {
   type City,
@@ -18,9 +18,13 @@ import {
   type Epoch,
   fetchCities,
   fetchDisputes,
+  fetchPlaceNames,
   fetchRelief,
   fetchTerritories,
+  inYear,
   type Manifest,
+  type PlaceName,
+  type PlaceNameKind,
   type Relief,
   type Territory,
   territoriesIn,
@@ -30,6 +34,7 @@ import {
   FONT,
   INK,
   LAND,
+  NAME_INK,
   PAPER,
   RELIEF,
   SEA,
@@ -49,8 +54,11 @@ const EQUATOR_KM = 40_075;
 const DRAWN: Record<Layer, string[]> = {
   cities: ['cities'],
   disputes: ['disputes', 'disputes-border'],
+  toponyms: ['toponyms'],
+  ethnonyms: ['ethnonyms'],
   relief: ['relief'],
 };
+const PLACE_NAMES: readonly PlaceNameKind[] = ['toponyms', 'ethnonyms'];
 /** In pixels. */
 const TOUCH = 8;
 const TERRITORIES_END = 'territories-end';
@@ -71,11 +79,13 @@ export interface HistoryMapOptions {
   timeline: Timeline;
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
-  /** Without them, pressing a city or a dispute chooses the state below. */
+  /** Without them, pressing a city, a dispute or a name chooses the state below. */
   onSelectCity?: (city: City) => void;
   onSelectDispute?: (dispute: Dispute) => void;
+  onSelectPlaceName?: (kind: PlaceNameKind, placeName: PlaceName) => void;
   /** They have arrived: all of them, of any year. */
   onDisputes?: (disputes: Dispute[]) => void;
+  onPlaceNames?: (kind: PlaceNameKind, placeNames: PlaceName[]) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief?: (relief: Relief) => void;
   /** The layers that start off. */
@@ -102,6 +112,8 @@ export class HistoryMap {
   #citiesShown = '';
   #disputes: Disputes | undefined;
   #disputesShown = '';
+  readonly #placeNames = new Map<PlaceNameKind, PlaceName[]>();
+  readonly #placeNamesShown = new Map<PlaceNameKind, string>();
   #year = 0;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
@@ -109,7 +121,7 @@ export class HistoryMap {
   private constructor(map: MapLibre, options: HistoryMapOptions) {
     this.#map = map;
     this.#options = options;
-    this.#hidden = new Set(options.hidden);
+    this.#hidden = new Set(options.hidden ?? OFF_AT_FIRST);
     map.on('idle', () => this.#setBusy(false));
     map.on('click', ({ point }) => {
       // A finger is wider than the dot of a city.
@@ -117,7 +129,7 @@ export class HistoryMap {
         [point.x - TOUCH, point.y - TOUCH],
         [point.x + TOUCH, point.y + TOUCH],
       ];
-      const { onSelectCity, onSelectDispute } = options;
+      const { onSelectCity, onSelectDispute, onSelectPlaceName } = options;
       const [city] = map
         .queryRenderedFeatures(around, { layers: ['cities'] })
         .sort((a, b) => a.properties.rank - b.properties.rank);
@@ -128,6 +140,12 @@ export class HistoryMap {
         });
         return;
       }
+      const [named] = map.queryRenderedFeatures(around, {
+        layers: PLACE_NAMES.filter((kind) => map.getLayer(kind)),
+      });
+      const kind = PLACE_NAMES.find((one) => one === named?.layer.id);
+      const placeName = kind && this.#placeNames.get(kind)?.[Number(named?.id)];
+      if (kind && placeName && onSelectPlaceName) return onSelectPlaceName(kind, placeName);
       // Its card names the states that hold it and claim it, and leads to them.
       const [disputed] = map.getLayer('disputes')
         ? map.queryRenderedFeatures(point, { layers: ['disputes'] })
@@ -303,6 +321,8 @@ export class HistoryMap {
       const adding = {
         cities: () => this.#addCities(),
         disputes: () => this.#addDisputes(),
+        toponyms: () => this.#addPlaceNames('toponyms'),
+        ethnonyms: () => this.#addPlaceNames('ethnonyms'),
         relief: () => this.#addRelief(),
       }[layer]();
       adding.then(
@@ -402,6 +422,7 @@ export class HistoryMap {
     this.#year = year;
     void this.#showCities();
     this.#showDisputes();
+    for (const kind of PLACE_NAMES) this.#showPlaceNames(kind);
     return this.#showTerritories(index, epoch);
   }
 
@@ -457,6 +478,66 @@ export class HistoryMap {
     this.#map.getSource<GeoJSONSource>('disputes')?.setData({ ...this.#disputes, features });
   }
 
+  async #addPlaceNames(kind: PlaceNameKind): Promise<void> {
+    const { tilesUrl, manifest, onPlaceNames } = this.#options;
+    const placeNames = await fetchPlaceNames(tilesUrl, manifest, kind);
+    if (this.#removed) return;
+    this.#map.addSource(kind, {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+    // Without a dot, because the point is approximate. The names of the states choose their place
+    // first, and these ones before the cities, because someone has asked for them.
+    this.#map.addLayer(
+      {
+        id: kind,
+        type: 'symbol',
+        source: kind,
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': [FONT],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 2, 12, 8, 18],
+          'text-letter-spacing': kind === 'ethnonyms' ? 0.15 : 0.03,
+          'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
+          'text-radial-offset': 0.4,
+          'text-max-width': 8,
+          'text-padding': 3,
+        },
+        paint: {
+          'text-color': NAME_INK[kind],
+          'text-halo-color': 'rgba(246, 239, 223, 0.9)',
+          'text-halo-width': 1.4,
+        },
+      },
+      'labels',
+    );
+    this.#placeNames.set(kind, placeNames);
+    this.#showPlaceNames(kind);
+    onPlaceNames?.(kind, placeNames);
+  }
+
+  #showPlaceNames(kind: PlaceNameKind): void {
+    const all = this.#placeNames.get(kind);
+    if (!all) return;
+    const features = inYear(
+      all.map((placeName, id) => ({ ...placeName, id })),
+      this.#year,
+    );
+    const shown = features.map(({ id }) => id).join();
+    if (shown === (this.#placeNamesShown.get(kind) ?? '')) return;
+    this.#placeNamesShown.set(kind, shown);
+    this.#setBusy(true);
+    this.#map.getSource<GeoJSONSource>(kind)?.setData({
+      type: 'FeatureCollection',
+      features: features.map(({ id, name, point }) => ({
+        type: 'Feature',
+        id,
+        geometry: { type: 'Point', coordinates: point },
+        properties: { name },
+      })),
+    });
+  }
+
   focusDispute({ slug }: Dispute): void {
     const dispute = this.#disputes?.features.find(({ properties }) => properties.slug === slug);
     if (!dispute) return;
@@ -485,7 +566,7 @@ export class HistoryMap {
     return citiesInYear(await this.#cities, year).find((city) => city.slug === slug);
   }
 
-  focusCity({ point }: City): void {
+  focusPoint({ point }: City | PlaceName): void {
     this.#map.easeTo({ center: point, zoom: Math.max(6, this.#map.getZoom()) });
   }
 
