@@ -81,14 +81,18 @@ La respuesta trae un `id` en cuanto llega el fichero, que se lee después. Hay q
 - `DONE`: todos sus cambios están guardados.
 - `FAILED`: alguna fila tiene un error, así que **no se ha guardado ninguna**. Se corrige y se envía entero otra vez, con otra `Idempotency-Key`.
 
-Un miembro del panel puede hacer lo mismo en «Cambios» > «Subir un fichero». Un administrador publica, rechaza o quita del mapa todos los cambios del fichero a la vez, o uno a uno.
+Lo que envía un programa entra en revisión, o se publica si su clave lo permite. Un administrador publica, rechaza o quita del mapa todos los cambios del fichero a la vez, o uno a uno.
+
+### Desde el panel
+
+Un miembro del panel puede hacerlo en «Cambios» > «Importar ficheros», y no hace falta que las columnas se llamen como aquí. Arrastra uno o varios ficheros, dice qué lleva cada columna y ve el resultado en el mapa, con su línea temporal. Lo que guarda se queda como borradores. La misma pantalla trae las instrucciones, los ejemplos y el buscador de `slug`.
 
 ### Formatos
 
 | Formato | `Content-Type` | Para qué | Ejemplos |
 | --- | --- | --- | --- |
-| GeoJSON | `application/geo+json` | Estados, con un polígono por fila. También ciudades, con un punto | [estados.geojson](../../apps/admin/public/ejemplos/estados.geojson) |
-| CSV | `text/csv` | Ciudades y relaciones | [ciudades.csv](../../apps/admin/public/ejemplos/ciudades.csv), [relaciones.csv](../../apps/admin/public/ejemplos/relaciones.csv) |
+| GeoJSON | `application/geo+json` | Estados, culturas y regiones, con un polígono por fila. Ciudades y yacimientos, con un punto | [estados.geojson](../../apps/admin/public/ejemplos/estados.geojson), [etapas.geojson](../../apps/admin/public/ejemplos/etapas.geojson), [regiones.geojson](../../apps/admin/public/ejemplos/regiones.geojson), [yacimientos.geojson](../../apps/admin/public/ejemplos/yacimientos.geojson) |
+| CSV | `text/csv` | Ciudades, yacimientos y relaciones | [ciudades.csv](../../apps/admin/public/ejemplos/ciudades.csv), [relaciones.csv](../../apps/admin/public/ejemplos/relaciones.csv) |
 
 Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cada elemento.
 
@@ -96,13 +100,18 @@ Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cad
 | --- | --- |
 | `slug` | El identificador de lo que ya está en el mapa. En una relación, el de quien la tiene |
 | `name`, `englishName`, `wikidataId` | Los nombres de lo que es nuevo, en lugar de `slug`. `wikidataId` es opcional |
+| `kind` | Qué es lo nuevo: `state`, `culture` o `region` con un polígono, y `city` o `site` con un punto. Si falta, `state` o `city` |
+| `description` | Lo que dirá la ficha de lo que es nuevo. Es opcional |
 | `from`, `to` | El primer año y el último |
-| `latitude`, `longitude`, `since` | Para una ciudad. `since` es `founded`, `recorded`, `occupied`, `person` o `capital` |
+| `stage`, `stageEnglishName` | La etapa del estado a la que corresponden esas fronteras, en español y en inglés |
+| `stageDescription`, `stageFrom`, `stageTo` | Su descripción y sus años. Son opcionales, y sin años valen los de la fila |
+| `latitude`, `longitude`, `since` | Para una ciudad o un yacimiento. `since` es `founded`, `recorded`, `occupied`, `person` o `capital` |
 | `precision` | Para unas fronteras: `approximate`, `moderate` o `legal` |
 | `type`, `object`, `holds` | Para una relación: el código de su tipo, que da la consulta `relationTypes`, el `slug` del otro extremo y `false` si no existió |
 | `sourceTitle`, `sourceUrl`, `locator` | La fuente. Solo el título es obligatorio |
 | `note` | Una nota para quien lo revise |
 
+- **Un estado nuevo con varias fronteras** lleva una fila por cada una, todas con los mismos nombres. Sus etapas se guardan juntas, en un solo cambio.
 - **Los años se escriben como `117`, `500 BC` o `500 a. C.`** A diferencia de GraphQL, no se admiten negativos ni el 0, porque cada fichero los usa con un significado distinto.
 - Sirve lo que guarda una hoja de cálculo en español: columnas separadas por punto y coma, comas en los decimales y la codificación de Windows.
 - Una columna desconocida es un error, para que una errata no pase inadvertida. Solo se ignoran `id` y `fid`, que añaden los programas de mapas.

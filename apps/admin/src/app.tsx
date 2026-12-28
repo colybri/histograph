@@ -2,7 +2,7 @@ import { operations, type ViewerQuery } from '@histograph/contracts/panel';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ask, authenticate } from './api.ts';
 import { ApiKeys } from './api-keys.tsx';
-import { BatchPage, UploadPage } from './batches.tsx';
+import { BatchPage } from './batches.tsx';
 import { Changes } from './changes.tsx';
 import { CardFinder } from './entity-picker.tsx';
 import { ErrorMessage, errorText, useAction } from './form.tsx';
@@ -18,6 +18,9 @@ import { mayLeave } from './unsaved.ts';
 
 /** It brings the map, which is most of the code. */
 const ChangeEditor = lazy(() => import('./change-editor.tsx'));
+const ImportPage = lazy(() =>
+  import('./import-page.tsx').then(({ ImportPage }) => ({ default: ImportPage })),
+);
 const EntityCard = lazy(() => import('./entity-card.tsx'));
 
 /** Under the changes, like the pages of each one. */
@@ -112,6 +115,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
   const canEdit = viewer.role !== 'READER';
   const isChange = detail && !(detail in FILE_PAGES);
   const editing = current === 'cambios' && isChange;
+  const isWide = editing || (current === 'cambios' && detail === 'fichero');
   return (
     <>
       <header>
@@ -138,7 +142,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
           {t.signOut}
         </button>
       </header>
-      <main className={editing ? 'wide' : undefined}>
+      <main className={isWide ? 'wide' : undefined}>
         <ErrorMessage>{error}</ErrorMessage>
         {current === 'cambios' && !detail && <Changes canCreate={canEdit} />}
         {editing && (
@@ -146,7 +150,11 @@ function Panel({ page, viewer, refresh }: PanelProps) {
             <ChangeEditor key={page} page={detail} start={start} />
           </Suspense>
         )}
-        {current === 'cambios' && detail === 'fichero' && <UploadPage />}
+        {current === 'cambios' && detail === 'fichero' && (
+          <Suspense fallback={<p>{t.loading}</p>}>
+            <ImportPage />
+          </Suspense>
+        )}
         {current === 'cambios' && detail === 'traspaso' && <TransferPage start={start} />}
         {current === 'cambios' && detail === 'union' && <MergePage start={start} />}
         {current === 'cambios' && detail === 'lote' && <BatchPage key={id} id={id} />}

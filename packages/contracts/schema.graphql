@@ -125,6 +125,11 @@ type Campaign {
 An army made that way on those dates. It replaces all that the map has of it.
 """
 type CampaignChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
 
@@ -288,6 +293,11 @@ input CampaignMovementInput {
 What a member proposes. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 interface Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -441,6 +451,11 @@ type City {
 
 """The city or the site was there in those years."""
 type CityChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -541,6 +556,11 @@ type Colour {
 The colour of a state in all its years, which are the ones of the change.
 """
 type ColourChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -608,6 +628,11 @@ type DatedName {
 
 """What the map says of a state, a region, a city or a site."""
 type DescriptionChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -683,6 +708,11 @@ type Dispute {
 The land was in dispute in those years. It replaces all that the map has of it.
 """
 type DisputeChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -928,6 +958,11 @@ type Event {
 
 """It happened on that date. It replaces all that the map has of it."""
 type EventChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
 
@@ -1128,6 +1163,11 @@ enum EventRole {
 In all its years, it is a region and not a state, or the other way round. Or it is, or not, an archaeological culture.
 """
 type KindChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -1225,6 +1265,11 @@ enum MemberRole {
 It leaves the map, and another one takes its borders, its names and its links in the years that it did not have.
 """
 type MergeChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -1465,6 +1510,11 @@ type Mutation {
 
 """In those years, it had these names."""
 type NameChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -1605,6 +1655,11 @@ type PlaceName {
 A place or a people was called so in those years. It replaces all that the map has of that name.
 """
 type PlaceNameChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -1819,6 +1874,11 @@ type Relation {
 In those years, the entity had, or did not have, this relation with another.
 """
 type RelationChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -1960,6 +2020,11 @@ type Route {
 The route was there in those years. It replaces all that the map has of it.
 """
 type RouteChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -2113,6 +2178,9 @@ enum RowProblem {
   """It is not a CSV or a GeoJSON."""
   NOT_READABLE
 
+  """It only goes with what is new."""
+  ONLY_NEW
+
   """It has both, or neither."""
   SLUG_OR_NAME
 
@@ -2172,6 +2240,11 @@ input StageInput {
 All the stages of a state. Its years go from the first one to the last.
 """
 type StagesChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   author: String!
@@ -2228,6 +2301,11 @@ input StagesChangeInput {
 
 """In those years, the state or the region had these borders."""
 type StateChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
   areaKm2: Float!
@@ -2372,6 +2450,11 @@ type War {
 There was a war in those dates. It replaces all that the map has of it.
 """
 type WarChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
 

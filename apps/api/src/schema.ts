@@ -619,6 +619,11 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       nullable: true,
       description: 'Of what changes. Nothing if it is not on the map yet.',
     }),
+    addedBy: t.exposeID('addedBy', {
+      nullable: true,
+      description:
+        'The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.',
+    }),
     name: t.exposeString('name'),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
@@ -1736,6 +1741,7 @@ const RowProblem = builder.enumType('RowProblem', {
     NOT_A_NUMBER: { value: 'not_a_number' },
     NOT_AN_OPTION: { value: 'not_an_option' },
     SLUG_OR_NAME: { value: 'slug_or_name', description: 'It has both, or neither.' },
+    ONLY_NEW: { value: 'only_new', description: 'It only goes with what is new.' },
     WRONG_SHAPE: { value: 'wrong_shape' },
     NOT_ON_MAP: { value: 'not_on_map' },
     INVALID: { value: 'invalid', description: 'Anything else. The message says what.' },

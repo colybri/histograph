@@ -5,10 +5,9 @@ import {
   operations,
 } from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
-import { ApiError, ask, sendFile } from './api.ts';
+import { ApiError, ask } from './api.ts';
 import { type Change, ChangeTable } from './change-table.tsx';
-import { type Entity, EntityPicker } from './entity-picker.tsx';
-import { ErrorMessage, Form, useAction } from './form.tsx';
+import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { usePages } from './pages.ts';
 import { formatDate } from './years.ts';
@@ -21,7 +20,6 @@ const BATCHES_PAGE = 10;
 const PAGE = 50;
 /** The most that the API gives at once. */
 const MAX_PAGE = 200;
-const EXAMPLES = ['estados.geojson', 'ciudades.csv', 'relaciones.csv'];
 
 const count = (total: number, [one, many]: string[]) => `${total} ${total === 1 ? one : many}`;
 function describe({ status, total, drafts, inReview, published }: Omit<Listed, 'id'>): string {
@@ -77,61 +75,6 @@ export function Batches({ filter }: { filter: ChangeFilter }) {
         </button>
       )}
     </section>
-  );
-}
-
-export function UploadPage() {
-  const [file, setFile] = useState<File>();
-  const [found, setFound] = useState<Entity | null>(null);
-  return (
-    <>
-      <p>
-        <a href="#/cambios">{t.back}</a>
-      </p>
-      <h1>{t.upload}</h1>
-      <p>{t.uploadHint}</p>
-      <p>
-        {t.examples}{' '}
-        {EXAMPLES.map((name, index) => (
-          <span key={name}>
-            {index > 0 && ', '}
-            <a href={`/ejemplos/${name}`} download>
-              {name}
-            </a>
-          </span>
-        ))}
-      </p>
-      <Form
-        label={t.upload}
-        submit={t.send}
-        onSubmit={async () => {
-          if (file) location.hash = `#/cambios/lote/${await sendFile(file)}`;
-        }}
-      >
-        <label className="field">
-          {t.file}
-          <input
-            type="file"
-            required
-            accept=".csv,.geojson,.json"
-            onChange={({ target }) => setFile(target.files?.[0])}
-          />
-        </label>
-      </Form>
-      <h2>{t.findSlug}</h2>
-      <div className="form">
-        <EntityPicker label={t.findAny} hint={t.findSlugHint} entity={found} onChoose={setFound} />
-      </div>
-      <h2>{t.columns}</h2>
-      <dl>
-        {Object.entries(t.columnTexts).map(([names, text]) => (
-          <div key={names}>
-            <dt>{names}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
-    </>
   );
 }
 

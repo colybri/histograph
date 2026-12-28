@@ -12,6 +12,7 @@ query Changes($first: Int!, $skip: Int, $batch: ID, $filter: ChangeFilter) {
     problem
     name
     slug
+    addedBy
     batchRow
     from
     to

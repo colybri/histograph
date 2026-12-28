@@ -117,3 +117,36 @@ it('reads the shapes that geographic programs save', () => {
     [5, 'longitude', 'missing'],
   ]);
 });
+
+it('reads what is new, with its kind and its stage', () => {
+  const read = (properties: object) =>
+    readBatchFile(
+      'geojson',
+      bytes(
+        JSON.stringify({
+          type: 'FeatureCollection',
+          features: [
+            {
+              properties: {
+                ...{ from: 1, to: 9, precision: 'legal', sourceTitle: 'An atlas' },
+                ...properties,
+              },
+              geometry: { type: 'Polygon', coordinates: [] },
+            },
+          ],
+        }),
+      ),
+    );
+  const names = { name: 'Bética', englishName: 'Baetica' };
+  expect(read({ ...names, kind: 'region' }).changes).toMatchObject([
+    { input: { newState: { isRegion: true, isCulture: false } }, stage: null },
+  ]);
+  const stage = { stage: 'Alto Imperio', stageEnglishName: 'Early Empire', stageTo: '5' };
+  expect(read({ ...names, ...stage }).changes).toMatchObject([
+    { stage: { name: 'Alto Imperio', from: 1, to: 5 } },
+  ]);
+  expect(problems(read({ ...names, kind: 'site' }))).toEqual([[1, 'kind', 'not_an_option']]);
+  expect(problems(read({ slug: 'rome', description: 'A city.' }))).toEqual([
+    [1, 'description', 'only_new'],
+  ]);
+});

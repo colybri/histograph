@@ -11,12 +11,15 @@ import {
   hasText,
   type ListFilter,
   type Origin,
+  type StateChangeInput,
   saveCityChange,
   saveRelationChange,
+  saveStagesChange,
   saveStateChange,
 } from './changes.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
+import { type StageInput, stagesOf } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 
 export interface Batch {
@@ -169,11 +172,36 @@ const readNext = (database: Database): Promise<boolean> =>
     try {
       const file = readBatchFile(format, content);
       errors = file.errors;
+      const steps: Step[] = !api_key_id ? [] : can_publish ? ['submit', 'publish'] : ['submit'];
+      const context = { transaction, member, steps, apiKeyId: api_key_id, batch: id };
+      const added = new Map<string, string>();
+      const staged = new Map<string, Staged>();
       for (const change of file.changes) {
-        const origin = { apiKeyId: api_key_id, batch: { id, row: change.row } };
-        const error = await saveRow(transaction, member, change, origin, can_publish === true);
-        if (error) errors.push(error);
         if (errors.length >= MAX_ERRORS) break;
+        const error = await saveRow(context, change.row, async (origin) => {
+          if (change.kind !== 'state') return saveInput(transaction, member, change, origin);
+          const input = withAdded(change.input, added);
+          const saved = await saveStateChange(transaction, member, null, input, origin);
+          const slug = input.slug ?? saved.id;
+          if (input.newState) added.set(keyOf(input.newState), saved.id);
+          if (change.stage) {
+            const { row } = change;
+            const { source } = input;
+            const before = staged.get(slug) ?? { row, source, stages: [] };
+            staged.set(slug, { ...before, stages: [...before.stages, change.stage] });
+          }
+          return saved;
+        });
+        if (error) errors.push(error);
+      }
+      // The stages of a state go together, after all its borders.
+      for (const [slug, { row, source, stages }] of errors.length ? [] : staged) {
+        const error = await saveRow(context, row, async (origin) => {
+          const all = [...(await currentStages(transaction, slug)), ...stages];
+          const input = { slug, source, stages: all };
+          return saveStagesChange(transaction, member, null, input, origin);
+        });
+        if (error) errors.push(error);
       }
     } catch (error) {
       console.error(`The batch ${id} cannot be read`, error);
@@ -194,38 +222,67 @@ const readNext = (database: Database): Promise<boolean> =>
     return true;
   });
 
-/** Takes the change as far as it can go: to review, or to the map if the key can publish. */
+interface Staged {
+  /** The first one that has a stage. */
+  row: number;
+  source: StateChangeInput['source'];
+  stages: StageInput[];
+}
+
+/** The rows with the same new names are about the same state. */
+const keyOf = ({ name, englishName, wikidataId, isRegion }: NewState) =>
+  JSON.stringify([name, englishName, wikidataId ?? null, Boolean(isRegion)]);
+type NewState = NonNullable<StateChangeInput['newState']>;
+
+function withAdded(input: StateChangeInput, added: Map<string, string>): StateChangeInput {
+  const id = input.newState && added.get(keyOf(input.newState));
+  return id ? { ...input, slug: id, newState: null } : input;
+}
+
+/** The ones that a state already has. Nothing for a new one. */
+async function currentStages(database: Database, slug: string): Promise<StageInput[]> {
+  const state = await database
+    .selectFrom('entity')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  return state ? stagesOf(database, [state.id]) : [];
+}
+
+interface Context {
+  transaction: Database;
+  member: Viewer;
+  /** How far its changes go: what a person sends stays as drafts, to look at it again. */
+  steps: Step[];
+  apiKeyId: string | null;
+  batch: string;
+}
 async function saveRow(
-  transaction: Database,
-  member: Viewer,
-  change: RowChange,
-  origin: Origin,
-  publish: boolean,
+  { transaction, member, steps, apiKeyId, batch }: Context,
+  row: number,
+  save: (origin: Origin) => Promise<Change>,
 ): Promise<RowError | null> {
   await sql`SAVEPOINT row`.execute(transaction);
   try {
-    const { id } = await saveInput(transaction, member, change, origin);
-    await stepChange(transaction, member, id, 'submit', '');
-    if (publish) await stepChange(transaction, member, id, 'publish', '');
+    const { id } = await save({ apiKeyId, batch: { id: batch, row } });
+    for (const step of steps) await stepChange(transaction, member, id, step, '');
     await sql`RELEASE SAVEPOINT row`.execute(transaction);
     return null;
   } catch (error) {
     if (!(error instanceof GraphQLError)) throw error;
     await sql`ROLLBACK TO SAVEPOINT row`.execute(transaction);
     const { column = null, problem = 'invalid' } = error.extensions as Partial<RowError>;
-    return { row: change.row, column, problem, message: error.message };
+    return { row, column, problem, message: error.message };
   }
 }
 
 function saveInput(
   transaction: Database,
   member: Viewer,
-  { kind, input }: RowChange,
+  { kind, input }: Exclude<RowChange, { kind: 'state' }>,
   origin: Origin,
 ): Promise<Change> {
   switch (kind) {
-    case 'state':
-      return saveStateChange(transaction, member, null, input, origin);
     case 'city':
       return saveCityChange(transaction, member, null, input, origin);
     case 'relation':
@@ -271,7 +328,11 @@ export async function stepBatch(
       .where('batch_id', '=', id)
       .where('status', '=', BATCH_STEPS[step])
       .orderBy('batch_row')
+      // What adds a state goes before its stages.
+      .orderBy(sql`entity_id IS NOT NULL`)
       .execute();
+    // What others need goes the first one to the map, and leaves it the last one.
+    if (step === 'undo') changes.reverse();
     for (const change of changes) {
       await stepChange(transaction, viewer, change.id, step satisfies Step, note);
     }

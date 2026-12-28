@@ -1,0 +1,6 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"kind": "region", "name": "Región de ejemplo", "englishName": "Example region", "from": "100", "to": "300", "precision": "approximate", "sourceTitle": "Un atlas", "locator": "p. 10"}, "geometry": {"type": "Polygon", "coordinates": [[[-6, 37], [-4, 37], [-4, 38], [-6, 38], [-6, 37]]]}}
+  ]
+}

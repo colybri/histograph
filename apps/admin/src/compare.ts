@@ -166,7 +166,7 @@ function rowsOfChange(change: Change, found: Found): Row[] {
 }
 
 const newNames = (change: ChangeOf<'StateChange' | 'CityChange'>): Row[] =>
-  change.slug
+  change.slug || change.addedBy
     ? []
     : [
         { label: t.spanishName, before: null, after: change.name },

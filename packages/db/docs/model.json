@@ -381,7 +381,7 @@
       "columns": {
         "status": "En qué punto está, de borrador a publicado, rechazado o deshecho.",
         "author_id": "Quién lo hizo.",
-        "entity_id": "Lo que cambia. Vacío si añade algo nuevo.",
+        "entity_id": "Lo que cambia. Vacío si añade algo nuevo. Si lo añade otro cambio que aún no está en el mapa, el id de ese cambio.",
         "new_name_es": "Nombre en español de lo que añade.",
         "new_name_en": "Nombre en inglés de lo que añade.",
         "new_wikidata_id": "Identificador en Wikidata de lo que añade.",

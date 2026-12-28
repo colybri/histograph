@@ -1,7 +1,7 @@
 import { operations, type StagesQuery } from '@histograph/contracts/panel';
 import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import type { ChangeOf } from './change.ts';
+import { type ChangeOf, subjectOf } from './change.ts';
 import { ChangeForm, DescriptionField } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, Fold, useAction, YearField } from './form.tsx';
@@ -41,9 +41,7 @@ interface Props {
   start?: Start;
 }
 export function StagesEditor({ change, start }: Props) {
-  const [state, setState] = useState<Entity | null>(
-    change?.slug ? { slug: change.slug, name: change.name } : null,
-  );
+  const [state, setState] = useState<Entity | null>(subjectOf(change));
   const [stages, setStages] = useState<Stage[]>(() => readStages(change?.stages ?? []));
   /** The years of the state, where a new stage starts from. */
   const [life, setLife] = useState({ from: change?.from ?? 1, to: change?.to ?? 100 });

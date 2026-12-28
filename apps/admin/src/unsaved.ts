@@ -11,6 +11,12 @@ export function mayLeave(): boolean {
   return true;
 }
 
+/** Goes to another page of the panel once everything is saved, without asking. */
+export function leaveSaved(hash: string) {
+  unsaved = false;
+  location.hash = hash;
+}
+
 /** While there is something without saving, leaving the page asks first. */
 export function useUnsaved(isUnsaved: boolean) {
   useEffect(() => {

@@ -193,7 +193,10 @@
   "names": "Nombres",
   "cardName": "En las fichas y en el buscador se llama",
   "language": "Idioma",
-  "languages": { "es": "Español", "en": "Inglés" },
+  "languages": {
+    "es": "Español",
+    "en": "Inglés"
+  },
   "stages": "Etapas",
   "editStages": "Cambiar las etapas",
   "editPlace": "Cambiar su situación y sus años",
@@ -225,8 +228,14 @@
         "union"
       ]
     },
-    { "name": "Lugares y rutas", "pages": ["toponimo", "ruta", "disputa"] },
-    { "name": "Guerras y sucesos", "pages": ["suceso", "guerra", "campana"] }
+    {
+      "name": "Lugares y rutas",
+      "pages": ["toponimo", "ruta", "disputa"]
+    },
+    {
+      "name": "Guerras y sucesos",
+      "pages": ["suceso", "guerra", "campana"]
+    }
   ],
   "newChanges": {
     "estado": "Cambiar un estado",
@@ -680,21 +689,7 @@
   "withKey": "Con la clave",
   "files": "Ficheros, traspasos y uniones",
   "file": "Fichero",
-  "upload": "Subir un fichero",
-  "send": "Enviar",
-  "uploadHint": "Un CSV con ciudades o relaciones, o un GeoJSON con fronteras de estados. Todos sus cambios van a revisión. Si alguna fila tiene un error no se guarda ninguna, y verás qué hay que corregir. Caben 2000 filas y 20 MB.",
-  "examples": "Para empezar, descarga un ejemplo:",
-  "columns": "Columnas",
-  "columnTexts": {
-    "slug": "El identificador de lo que ya está en el mapa, como roman-empire.",
-    "name, englishName, wikidataId": "Los nombres en español y en inglés de lo que es nuevo, en lugar de slug. El de Wikidata es opcional.",
-    "from, to": "El primer año y el último, como 117 o 500 a. C. No valen años negativos.",
-    "latitude, longitude, since": "Para una ciudad. En since va qué se sabe de su primer año: founded, recorded, occupied, person o capital.",
-    "precision": "Para las fronteras: approximate, moderate o legal. Su forma va en el GeoJSON.",
-    "type, object, holds": "Para una relación: su tipo, como capital_of, el identificador del otro extremo, y false si no existió.",
-    "sourceTitle, sourceUrl, locator": "La fuente. Solo el título es obligatorio.",
-    "note": "Una nota para quien lo revise, opcional."
-  },
+  "upload": "Importar ficheros",
   "batchStatuses": {
     "WAITING": "Leyendo el fichero…",
     "FAILED": "Con errores: no se ha guardado nada"
@@ -703,13 +698,13 @@
   "countDrafts": ["borrador", "borradores"],
   "countInReview": "en revisión",
   "countPublished": ["publicado", "publicados"],
-  "batchFailed": "Corrige estas filas y vuelve a subir el fichero entero. No quedará nada repetido.",
+  "batchFailed": "Corrige estas filas y vuelve a importar el fichero entero. No quedará nada repetido.",
   "rowErrors": "Errores del fichero",
   "row": "Fila",
   "column": "Columna",
   "rowProblem": "Qué pasa",
   "wholeFile": "Todo el fichero",
-  "uploadAgain": "Subirlo corregido",
+  "uploadAgain": "Importarlo corregido",
   "fileNotFound": "Este fichero ya no existe.",
   "more": "Ver más",
   "batchKinds": {
@@ -744,6 +739,7 @@
     "NOT_A_NUMBER": "No es un número de grados válido.",
     "NOT_AN_OPTION": "No es uno de los valores posibles.",
     "SLUG_OR_NAME": "Hace falta slug, si ya está en el mapa, o name, si es nuevo. Y no los dos.",
+    "ONLY_NEW": "Solo vale para lo que es nuevo. Lo que ya está en el mapa se describe en su ficha.",
     "WRONG_SHAPE": "La forma no sirve: un estado es un polígono cerrado, y una ciudad, un punto.",
     "NOT_ON_MAP": "No hay nada en el mapa con ese identificador, o es de otra clase.",
     "INVALID": "El valor no es válido."
@@ -759,5 +755,153 @@
   "typeNameHint": "Como se lee antes del otro nombre: «Vasallo de».",
   "inverseHint": "Desde el otro lado: «Sus vasallos». Déjalo vacío si es igual, como «Aliado de».",
   "goesFrom": "Desde",
-  "goesTo": "Hasta"
+  "goesTo": "Hasta",
+  "import": {
+    "hint": "Trae estados, regiones, ciudades, yacimientos y relaciones desde tus ficheros. Verás cómo quedan antes de guardarlos, y se guardan como borradores: nada llega al mapa público hasta que se publica.",
+    "drop": "Arrastra aquí tus ficheros, o elígelos",
+    "files": "Ficheros",
+    "dropHint": "GeoJSON o CSV, varios a la vez. Entre todos caben 2000 filas y 20 MB.",
+    "unread": "No se puede leer, porque no es un GeoJSON ni un CSV correcto:",
+    "content": "Qué hay en este fichero",
+    "choose": "Elige qué hay",
+    "element": "elemento",
+    "elements": "elementos",
+    "notYet": "Tiene líneas o formas mezcladas, y el panel todavía no las importa. Las rutas se añaden en «Cambiar una ruta».",
+    "contents": {
+      "stages": {
+        "name": "Un estado, con una fila por etapa",
+        "help": "Todas las filas son del mismo estado o cultura: cada una lleva las fronteras y los años de una etapa. El nombre del estado se escribe una sola vez, en el panel."
+      },
+      "states": {
+        "name": "Estados, con sus fronteras",
+        "help": "Cada fila es un estado durante unos años. Las filas con el mismo nombre son el mismo estado. Una cultura arqueológica es también un estado, con esa etiqueta."
+      },
+      "regions": {
+        "name": "Regiones, con sus fronteras",
+        "help": "Cada fila es una región durante unos años. Las filas con el mismo nombre son la misma región. A qué estado pertenece se dice con una relación."
+      },
+      "cities": {
+        "name": "Ciudades",
+        "help": "Cada fila es una ciudad, con un punto o con su latitud y su longitud. Su estado sale de las fronteras de cada año."
+      },
+      "sites": {
+        "name": "Yacimientos",
+        "help": "Cada fila es un yacimiento, con un punto o con su latitud y su longitud. Tienen su propia capa en el mapa, y su estado sale de las fronteras de cada año."
+      },
+      "relations": {
+        "name": "Relaciones",
+        "help": "Cada fila une dos cosas que ya están en el mapa, como una ciudad y el estado del que fue capital."
+      }
+    },
+    "whose": "De qué estado son",
+    "orExisting": "O busca uno que ya está en el mapa",
+    "englishNameIfAny": "Nombre en inglés (si es distinto)",
+    "isCulture": "Es una cultura arqueológica",
+    "areCultures": "Son culturas arqueológicas",
+    "shorten": "Quitar los años entre paréntesis de los nombres",
+    "columns": "Columnas",
+    "column": "Columna",
+    "goesTo": "Va a",
+    "notImported": "No se importa",
+    "ofRows": "de",
+    "remove": "Quitar",
+    "fields": {
+      "kind": "Qué es",
+      "slug": "Identificador en el mapa",
+      "name": "Nombre en español",
+      "englishName": "Nombre en inglés",
+      "wikidataId": "Identificador en Wikidata",
+      "description": "Descripción",
+      "from": "Primer año",
+      "to": "Último año",
+      "stage": "Nombre de la etapa",
+      "stageEnglishName": "Nombre de la etapa en inglés",
+      "stageDescription": "Descripción de la etapa",
+      "latitude": "Latitud",
+      "longitude": "Longitud",
+      "since": "Qué se sabe de su primer año",
+      "precision": "Exactitud de las fronteras",
+      "type": "Tipo de relación",
+      "object": "Identificador del otro extremo",
+      "holds": "Si existió",
+      "sourceTitle": "Título de la fuente",
+      "sourceUrl": "Dirección web de la fuente",
+      "locator": "Página o apartado de la fuente",
+      "note": "Nota para quien lo revise"
+    },
+    "fieldTexts": {
+      "kind": "state, culture o region si es un polígono, y city o site si es un punto. Si falta, se elige en el panel.",
+      "slug": "Solo si ya está en el mapa, como roman-empire. Va en lugar del nombre.",
+      "name": "Solo si es nuevo.",
+      "englishName": "Si falta, se usa el español.",
+      "wikidataId": "Como Q2277.",
+      "description": "Lo que dirá su ficha, solo si es nuevo. Hasta 4000 caracteres.",
+      "from": "Como 117, 500 a. C. o -500.",
+      "to": "Como el primero. También cuenta.",
+      "stage": "Un nombre con años dentro de la historia del estado, como República.",
+      "stageEnglishName": "Si falta, se usa el español.",
+      "stageDescription": "Lo que pasó en ella. Hasta 4000 caracteres.",
+      "latitude": "En grados. En un GeoJSON basta con el punto.",
+      "longitude": "En grados. En un GeoJSON basta con el punto.",
+      "since": "founded, recorded, occupied, person o capital. Si falta, se elige en el panel.",
+      "precision": "approximate, moderate o legal. Si falta, se elige en el panel.",
+      "type": "Su código, como capital_of. Están en «Tipos de relación».",
+      "object": "El de aquello con lo que se une.",
+      "holds": "Escribe false para decir que no existió.",
+      "sourceTitle": "Si falta, se escribe una vez en el panel.",
+      "sourceUrl": "Una dirección que empieza por https.",
+      "locator": "Como p. 12.",
+      "note": "Pueden ir varias columnas."
+    },
+    "common": "Igual para todos los ficheros",
+    "optional": "(opcional)",
+    "commonHint": "Se usa en las filas que no lo traen.",
+    "negatives": "Los años negativos, como -500, son",
+    "negativeIsBc": "El 500 a. C.",
+    "negativeIsAstronomical": "El 501 a. C., porque el fichero tiene año 0",
+    "hold": "Mantener cada frontera hasta la siguiente",
+    "before": "Antes de guardar",
+    "ready": "filas listas",
+    "gap": "sin fronteras en",
+    "held": "(se mantienen las anteriores)",
+    "notHeld": "(desaparece del mapa esos años)",
+    "outside": "Fuera de las fronteras de estos ficheros en algún año:",
+    "toCorrect": "Falta corregir:",
+    "andMore": "Y más:",
+    "troubles": {
+      "missing": "falta, y es obligatorio.",
+      "notAYear": "no es un año. Escríbelo como 117, 500 a. C. o -500.",
+      "yearsOrder": "es anterior al primer año.",
+      "outOfMap": "está fuera del mapa, que va del 4000 a. C. a hoy.",
+      "notDegrees": "las coordenadas no están en grados. Exporta el fichero en WGS 84 (EPSG:4326).",
+      "wrongShape": "la forma no es la que toca: una frontera es un polígono, y un lugar, un punto.",
+      "overlap": "sus años se pisan con los de las fronteras anteriores del mismo estado."
+    },
+    "refused": "No se ha guardado nada, porque algo no es válido. Está en la lista de arriba.",
+    "save": "Guardar como borradores",
+    "clear": "Vaciar",
+    "saving": "Guardando…",
+    "asDrafts": "No se publica nada todavía.",
+    "noPreview": "Cuando haya algo que dibujar, se verá aquí en el mapa.",
+    "preview": "Cómo quedaría",
+    "play": "Reproducir",
+    "stop": "Parar",
+    "year": "Año",
+    "place": "lugar",
+    "places": "lugares",
+    "nothingYet": "Nada en este año",
+    "help": "Cómo preparar un fichero",
+    "tips": [
+      "Vale cualquier GeoJSON o CSV: el panel propone a qué campo va cada columna, y tú lo corriges. Si usas los nombres de abajo, no hay nada que corregir.",
+      "Las coordenadas van en grados (WGS 84), con la longitud primero, como las exporta QGIS por defecto en GeoJSON.",
+      "La fuente, la exactitud y lo que sea igual en todas las filas no hace falta en el fichero: se escribe una vez.",
+      "Si una etapa acaba el mismo año en que empieza la siguiente, el año se queda en la siguiente."
+    ],
+    "helpAbout": "Qué quieres importar",
+    "downloadExample": "Descargar un ejemplo",
+    "downloadTemplate": "Descargar una plantilla vacía",
+    "template": "plantilla",
+    "whatGoes": "Qué lleva",
+    "required": "Obligatorio."
+  }
 }

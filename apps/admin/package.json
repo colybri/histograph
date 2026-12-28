@@ -13,6 +13,7 @@
     "@histograph/contracts": "workspace:*",
     "@histograph/domain": "workspace:*",
     "@histograph/map": "workspace:*",
+    "csv-parse": "7.0.3",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
