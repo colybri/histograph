@@ -104,12 +104,37 @@ export function Field({ label, hint, ...input }: FieldProps) {
   );
 }
 
+interface FoldProps {
+  title: string;
+  /** What is in it, for whoever does not open it. */
+  summary?: string | false | null | undefined;
+  /** Whether it begins open. Later it is whoever uses it who opens and closes it. */
+  open?: boolean;
+  children: ReactNode;
+}
+/** Something that most changes do not need, or that is already filled in. */
+export function Fold({ title, summary, open = false, children }: FoldProps) {
+  const [startsOpen] = useState(open);
+  return (
+    <fieldset className="fold" aria-label={title}>
+      <details open={startsOpen}>
+        <summary>
+          <strong>{title}</strong> {summary && <small>{summary}</small>}
+        </summary>
+        <div className="inside">{children}</div>
+      </details>
+    </fieldset>
+  );
+}
+
 interface FormProps {
   label: string;
   submit: string;
   className?: string;
   /** Reading, but not writing. */
   disabled?: boolean;
+  /** What to say beside the button, which then stays in sight however long the form is. */
+  status?: string;
   onEdit?: () => void;
   onSubmit: (values: Record<string, string>, form: HTMLFormElement) => Promise<void>;
   children: ReactNode;
@@ -119,16 +144,30 @@ export function Form({
   submit,
   className = 'form',
   disabled,
+  status,
   onEdit,
   onSubmit,
   children,
 }: FormProps) {
   const { busy, error, run } = useAction();
+  const button = !disabled && (
+    <button type="submit" disabled={busy}>
+      {submit}
+    </button>
+  );
   return (
     <form
       className={className}
       aria-label={label}
       onChange={onEdit}
+      onInvalidCapture={({ target }) => {
+        // The browser cannot show what is wrong with a field that is folded.
+        const field = target as HTMLElement;
+        for (let fold = field.closest('details'); fold; ) {
+          fold.open = true;
+          fold = fold.parentElement?.closest('details') ?? null;
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -137,11 +176,17 @@ export function Form({
       }}
     >
       {children}
-      <ErrorMessage>{error}</ErrorMessage>
-      {!disabled && (
-        <button type="submit" disabled={busy}>
-          {submit}
-        </button>
+      {status === undefined || disabled ? (
+        <>
+          <ErrorMessage>{error}</ErrorMessage>
+          {button}
+        </>
+      ) : (
+        <div className="save">
+          <ErrorMessage>{error}</ErrorMessage>
+          {button}
+          <span role="status">{status}</span>
+        </div>
       )}
     </form>
   );

@@ -15,47 +15,49 @@ export function DateField({ label, value, onChange }: Props) {
   return (
     <fieldset>
       <legend>{label}</legend>
-      <YearField
-        label={t.dateYear}
-        value={value.year}
-        onChange={(year) => onChange({ ...value, year })}
-      />
-      <label className="field">
-        {t.dateMonth}
-        <select
-          value={month ?? ''}
-          onChange={({ target }) =>
-            // A day means nothing without its month.
-            onChange(
-              target.value
-                ? { ...value, month: Number(target.value) }
-                : { ...value, month: null, day: null },
-            )
-          }
-        >
-          <option value="">{t.unknownDate}</option>
-          {t.months.map((name, i) => (
-            <option key={name} value={i + 1}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {month !== null && (
-        <div className="field">
-          <label htmlFor={id}>{t.dateDay}</label>
-          <input
-            id={id}
-            type="number"
-            min={1}
-            max={31}
-            value={day ?? ''}
+      <div className="pair">
+        <YearField
+          label={t.dateYear}
+          value={value.year}
+          onChange={(year) => onChange({ ...value, year })}
+        />
+        <label className="field">
+          {t.dateMonth}
+          <select
+            value={month ?? ''}
             onChange={({ target }) =>
-              onChange({ ...value, day: target.value ? Number(target.value) : null })
+              // A day means nothing without its month.
+              onChange(
+                target.value
+                  ? { ...value, month: Number(target.value) }
+                  : { ...value, month: null, day: null },
+              )
             }
-          />
-        </div>
-      )}
+          >
+            <option value="">{t.unknownDate}</option>
+            {t.months.map((name, i) => (
+              <option key={name} value={i + 1}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {month !== null && (
+          <div className="field">
+            <label htmlFor={id}>{t.dateDay}</label>
+            <input
+              id={id}
+              type="number"
+              min={1}
+              max={31}
+              value={day ?? ''}
+              onChange={({ target }) =>
+                onChange({ ...value, day: target.value ? Number(target.value) : null })
+              }
+            />
+          </div>
+        )}
+      </div>
     </fieldset>
   );
 }

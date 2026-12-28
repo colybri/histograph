@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessible.ts';
 import { addAdmin, choosePassword, openForm, signIn } from './access.ts';
 
@@ -6,6 +6,10 @@ const PANEL = process.env.PANEL_URL ?? 'http://localhost:5173';
 const map = (page: Page) => page.getByRole('region', { name: 'Mapa de estados e imperios' });
 const drawn = (page: Page) => page.getByText('Hay fronteras dibujadas.');
 const row = (page: Page, name: string) => page.getByRole('row', { name: new RegExp(`^${name}`) });
+
+/** Opens a part of a form that begins folded. */
+const unfold = (part: Locator) => part.locator('summary').first().click();
+const fold = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 
 const comparison = (page: Page) => page.getByRole('region', { name: 'Antes y después' });
 
@@ -455,6 +459,8 @@ test('changes a disputed land, starting from what the map has', async ({ page })
   await expect(drawn(page)).toBeVisible();
   const georgia = page.getByRole('group', { name: 'Parte 2' });
   await expect(georgia.getByLabel('Nombre', { exact: true })).toHaveValue('Georgia');
+  await expect(georgia.locator('summary')).toContainText('Georgia');
+  await unfold(georgia);
   await georgia.getByLabel('Durante toda la disputa').uncheck();
   await georgia.getByLabel('Primer año', { exact: true }).fill('1900');
   await page.getByRole('button', { name: 'Añadir otra parte' }).click();
@@ -565,6 +571,7 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
     await page.mouse.click(x + right, y + down);
   }
   await expect(page.getByText('Tramos dibujados: 1.')).toBeVisible();
+  await unfold(fold(page, 'Tramo 1'));
   await page.getByRole('button', { name: 'Quitar tramo 1' }).click();
   await expect(page.getByText('Todavía no hay tramos.')).toBeVisible();
 
@@ -576,6 +583,7 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await page.getByRole('button', { name: 'Usar este GeoJSON' }).click();
   await expect(page.getByText('Tramos dibujados: 2.')).toBeVisible();
   const second = page.getByRole('group', { name: 'Tramo 2' });
+  await unfold(second);
   await second.getByLabel('Durante todos los años').uncheck();
   await second.getByLabel('Primer año', { exact: true }).fill('150');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
@@ -587,6 +595,8 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await page.reload();
   await expect(second.getByLabel('Primer año', { exact: true })).toHaveValue('150');
+  // Folded, it says which years it has.
+  await expect(second.locator('summary')).toContainText('150 – 200');
   await expect(page.getByRole('group', { name: 'Imperio romano' })).toBeVisible();
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
   await expect(row(page, name)).toContainText('Vía (ruta nueva)');
@@ -622,12 +632,15 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
 }) => {
   test.setTimeout(240_000);
   await open(page, 'Cambiar un suceso');
+  // However long the form is.
+  await expect(page.getByRole('button', { name: 'Guardar borrador' })).toBeInViewport();
   const name = `Batalla de Cannas ${Date.now().toString(36)}`;
   await page.getByLabel('Nombre en español').fill(name);
   await page.getByLabel('Año', { exact: true }).fill('216');
   await page.getByLabel('Era: Año').selectOption('a. C.');
   await page.getByLabel('Mes (opcional)').selectOption('febrero');
   await page.getByLabel('Día (opcional)').fill('30');
+  await unfold(fold(page, 'Sobre la fecha'));
   await expect(page.getByLabel('Calendario de la fuente')).toHaveValue('julian');
   await page.getByLabel('Terrestre').check();
   await page.getByLabel('Latitud').fill('41.3');
@@ -643,6 +656,7 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
     .first()
     .click();
   await expect(second.getByLabel('Nombre', { exact: true })).toHaveValue('República romana');
+  await unfold(fold(page, 'Resultado'));
   await page.getByLabel('Cómo acabó (opcional)').fill('Victoria cartaginesa');
   await page.getByLabel('Título').fill('Polibio');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
@@ -654,6 +668,7 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Mes (opcional)')).toHaveValue('8');
+  await expect(first.locator('summary')).toContainText('Cartago, atacante');
   await expect(first.getByLabel('Venció')).toBeChecked();
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
   await expect(row(page, name)).toContainText('Batalla (suceso nuevo)');
@@ -726,6 +741,7 @@ test('publishes a war with its sides, sees them on the map, and takes it off', a
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await page.reload();
+  await unfold(side(2));
   await expect(late.getByLabel('Año', { exact: true })).toHaveValue('206');
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
   await expect(row(page, name)).toContainText('Guerra (guerra nueva)');
@@ -781,10 +797,15 @@ test('publishes a campaign, plays it on the map by months, and takes it off', as
   await expect(page.getByText('Movimientos dibujados: 2.')).toBeVisible();
   const movement = (number: number) => page.getByRole('group', { name: `Movimiento ${number}` });
   const month = (number: number, i: number) => movement(number).getByLabel('Mes (opcional)').nth(i);
+  for (const number of [1, 2]) await unfold(movement(number));
   await movement(1).getByLabel('Qué hizo (opcional)').fill('Paso del río');
   for (const i of [0, 1]) await month(1, i).selectOption('marzo');
   for (const i of [0, 1]) await month(2, i).selectOption('enero');
   await movement(2).getByLabel('Tiene la misma fuente que la campaña').uncheck();
+  // What is missing shows, even if it was folded.
+  await unfold(movement(2));
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(movement(2).getByLabel('Título')).toBeFocused();
   await movement(2).getByLabel('Título').fill('Una crónica');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   // The second one leaves before the first one.

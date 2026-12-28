@@ -14,7 +14,7 @@ import type { ChangeOf } from './change.ts';
 import { ChangeForm, TILES_URL } from './change-form.tsx';
 import { DatingFields, useDating } from './dating-fields.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction } from './form.tsx';
+import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { PointFields, toPlace, usePoint } from './point-fields.tsx';
 import { useWars, WarDates, WarPicker } from './war-picker.tsx';
@@ -190,21 +190,24 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
               ))}
             </select>
           </label>
-          {kind === 'BATTLE' &&
-            FORMS.map((form) => (
-              <label key={form} className="choice">
-                <input
-                  type="checkbox"
-                  checked={forms.includes(form)}
-                  onChange={({ target }) =>
-                    setForms((all) =>
-                      FORMS.filter((one) => (one === form ? target.checked : all.includes(one))),
-                    )
-                  }
-                />
-                {t.battleForms[form]}
-              </label>
-            ))}
+          {kind === 'BATTLE' && (
+            <div className="choices">
+              {FORMS.map((form) => (
+                <label key={form} className="choice">
+                  <input
+                    type="checkbox"
+                    checked={forms.includes(form)}
+                    onChange={({ target }) =>
+                      setForms((all) =>
+                        FORMS.filter((one) => (one === form ? target.checked : all.includes(one))),
+                      )
+                    }
+                  />
+                  {t.battleForms[form]}
+                </label>
+              ))}
+            </div>
+          )}
           {kind === 'BATTLE' && <small>{t.battleFormsHint}</small>}
           <Field
             label={t.spanishName}
@@ -223,10 +226,8 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
           />
         </fieldset>
         <DatingFields value={when} />
-        <fieldset>
-          <legend>{t.war}</legend>
+        <Fold title={t.war} summary={[war?.name, siege?.name].filter(Boolean).join(', ')}>
           <WarPicker label={t.ofWar} none={t.noWar} wars={wars} war={war} onChoose={setWar} />
-          <WarDates wars={wars} war={war} from={when.from} to={when.to} />
           {kind === 'BATTLE' && (
             <label className="field">
               {t.ofSiege}
@@ -250,7 +251,8 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
               <small>{t.ofSiegeHint}</small>
             </label>
           )}
-        </fieldset>
+        </Fold>
+        <WarDates wars={wars} war={war} from={when.from} to={when.to} />
         <fieldset>
           <legend>{t.place}</legend>
           <EntityPicker
@@ -291,8 +293,7 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
         >
           {t.addParticipant}
         </button>
-        <fieldset>
-          <legend>{t.result}</legend>
+        <Fold title={t.result} summary={result}>
           <Field
             label={t.howItEnded}
             name="result"
@@ -302,7 +303,7 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
             value={result}
             onChange={({ target }) => setResult(target.value)}
           />
-        </fieldset>
+        </Fold>
       </ChangeForm>
 
       <section className="map-column" aria-label={t.place}>
@@ -333,8 +334,11 @@ interface ParticipantFieldsProps {
 function ParticipantFields({ title, participant, onEdit, onRemove }: ParticipantFieldsProps) {
   const { key, role, name, slug, leaders, won } = participant;
   return (
-    <fieldset>
-      <legend>{title}</legend>
+    <Fold
+      title={title}
+      summary={name && `${name}, ${t.eventRoles[role].toLowerCase()}`}
+      open={!name}
+    >
       <label className="field">
         {t.eventRole}
         <select value={role} onChange={({ target }) => onEdit({ role: target.value as EventRole })}>
@@ -383,6 +387,6 @@ function ParticipantFields({ title, participant, onEdit, onRemove }: Participant
       <button type="button" className="secondary" onClick={onRemove}>
         {`${t.remove} ${title.toLowerCase()}`}
       </button>
-    </fieldset>
+    </Fold>
   );
 }

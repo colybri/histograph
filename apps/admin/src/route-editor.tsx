@@ -11,11 +11,11 @@ import { useBefore } from './before.ts';
 import type { ChangeOf } from './change.ts';
 import { ChangeForm, TILES_URL, YearsFields } from './change-form.tsx';
 import { EntityPicker } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction } from './form.tsx';
+import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { PasteGeojson } from './shape-fields.tsx';
 import { isOut, SomeYears, toSome, type Years } from './some-years.tsx';
-import { formatYear } from './years.ts';
+import { formatPeriod, formatYear } from './years.ts';
 
 const KINDS: RouteKind[] = ['ROAD', 'RIVER', 'TRADE'];
 
@@ -33,6 +33,8 @@ interface State {
 type Found = Pick<NonNullable<RouteQuery['route']>, 'from' | 'to' | 'legs' | 'states'>;
 
 let lastKey = 0;
+/** The years of a part, if it does not have all of them. */
+const partOf = (years: Years | null) => years && formatPeriod(years.from, years.to);
 const newLeg = (line: Line, years: Years | null = null): Leg => ({ key: ++lastKey, line, years });
 const readLegs = (route: Found): Leg[] =>
   route.legs.map(({ line, ...years }) => newLeg(line, toSome(years, route)));
@@ -182,8 +184,7 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
           />
         </fieldset>
         {states.map((state) => (
-          <fieldset key={state.slug}>
-            <legend>{state.name}</legend>
+          <Fold key={state.slug} title={state.name} summary={partOf(state.years)}>
             <SomeYears
               label={t.routeAllYears}
               years={state.years}
@@ -201,7 +202,7 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
             >
               {t.remove} {state.name}
             </button>
-          </fieldset>
+          </Fold>
         ))}
         <fieldset>
           <legend>{t.legs}</legend>
@@ -210,8 +211,7 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
           <PasteGeojson read={readLines} onPaste={addLines} wrong={t.wrongLines} />
         </fieldset>
         {legs.map((leg, i) => (
-          <fieldset key={leg.key}>
-            <legend>{`${t.leg} ${i + 1}`}</legend>
+          <Fold key={leg.key} title={`${t.leg} ${i + 1}`} summary={partOf(leg.years)}>
             <SomeYears
               label={t.routeAllYears}
               years={leg.years}
@@ -227,7 +227,7 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
             >
               {`${t.remove} ${t.leg.toLowerCase()} ${i + 1}`}
             </button>
-          </fieldset>
+          </Fold>
         ))}
       </ChangeForm>
 

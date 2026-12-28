@@ -7,6 +7,7 @@ import {
 import { useMemo, useState } from 'react';
 import { ApiError } from './api.ts';
 import { DateField } from './date-field.tsx';
+import { Fold } from './form.tsx';
 import t from './i18n/es.json';
 
 const CALENDARS = { julian: 'JULIAN', gregorian: 'GREGORIAN' } as const;
@@ -74,6 +75,7 @@ export function requireDates(first: HistoricalDate, last: HistoricalDate, calend
 export function DatingFields({ value }: { value: ReturnType<typeof useDating> }) {
   const { dates, dating, setDates } = value;
   const { first, last, approximate } = dates;
+  const hasMonth = first.month !== null || (last !== null && last.month !== null);
   const edit = (changed: Partial<Dates>) => setDates((all) => ({ ...all, ...changed }));
   return (
     <>
@@ -85,16 +87,20 @@ export function DatingFields({ value }: { value: ReturnType<typeof useDating> })
       {last && (
         <DateField label={t.lastDate} value={last} onChange={(date) => edit({ last: date })} />
       )}
-      <fieldset>
-        <legend>{t.aboutDate}</legend>
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={last !== null}
-            onChange={({ target }) => edit({ last: target.checked ? first : null })}
-          />
-          {t.lasted}
-        </label>
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={last !== null}
+          onChange={({ target }) => edit({ last: target.checked ? first : null })}
+        />
+        {t.lasted}
+      </label>
+      <Fold
+        title={t.aboutDate}
+        summary={[approximate && t.approximateShort, hasMonth && t.calendars[dating.calendar]]
+          .filter(Boolean)
+          .join(', ')}
+      >
         <label className="choice">
           <input
             type="checkbox"
@@ -104,7 +110,7 @@ export function DatingFields({ value }: { value: ReturnType<typeof useDating> })
           {t.approximateDate}
         </label>
         {/* A whole year is the same one in both. */}
-        {(first.month !== null || (last && last.month !== null)) && (
+        {hasMonth && (
           <label className="field">
             {t.calendar}
             <select
@@ -117,7 +123,7 @@ export function DatingFields({ value }: { value: ReturnType<typeof useDating> })
             <small>{t.calendarHint}</small>
           </label>
         )}
-      </fieldset>
+      </Fold>
     </>
   );
 }

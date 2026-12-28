@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api.ts';
 import type { Change, ChangeOf } from './change.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
-import { Field, Form, YearField } from './form.tsx';
+import { Field, Fold, Form, YearField } from './form.tsx';
 import t from './i18n/es.json';
 import { ReviewSection } from './review.tsx';
 import type { Start } from './start.ts';
@@ -84,6 +84,7 @@ export function ChangeForm(props: Props) {
         label={label}
         submit={t.saveDraft}
         disabled={readOnly}
+        status={saved ? t.draftSaved : unsaved ? t.notSavedYet : ''}
         onSubmit={save}
         onEdit={() => {
           setSaved(false);
@@ -94,7 +95,6 @@ export function ChangeForm(props: Props) {
         {children}
         {sourced && <SourceFields change={change} />}
         <NoteField change={change} />
-        <p role="status">{saved && t.draftSaved}</p>
       </Form>
       {!readOnly && review}
     </div>
@@ -112,28 +112,35 @@ export const SourceFields = ({ change }: Saved) => (
       maxLength={300}
       defaultValue={change?.sourceTitle}
     />
-    <Field
-      label={t.sourceUrl}
-      name="sourceUrl"
-      type="url"
-      maxLength={2000}
-      required={false}
-      defaultValue={change?.sourceUrl ?? ''}
-    />
-    <Field
-      label={t.locator}
-      name="locator"
-      maxLength={300}
-      required={false}
-      defaultValue={change?.locator}
-    />
+    <Fold
+      title={t.sourceDetails}
+      summary={[change?.locator, change?.sourceUrl].filter(Boolean).join(', ')}
+    >
+      <Field
+        label={t.sourceUrl}
+        name="sourceUrl"
+        type="url"
+        maxLength={2000}
+        required={false}
+        defaultValue={change?.sourceUrl ?? ''}
+      />
+      <Field
+        label={t.locator}
+        name="locator"
+        maxLength={300}
+        required={false}
+        defaultValue={change?.locator}
+      />
+    </Fold>
   </fieldset>
 );
 export const NoteField = ({ change }: Saved) => (
-  <label className="field">
-    {t.note}
-    <textarea name="note" rows={3} maxLength={2000} defaultValue={change?.note} />
-  </label>
+  <Fold title={t.noteTitle} summary={change?.note}>
+    <label className="field">
+      {t.note}
+      <textarea name="note" rows={3} maxLength={2000} defaultValue={change?.note} />
+    </label>
+  </Fold>
 );
 
 interface EntityFieldsProps {
@@ -241,8 +248,10 @@ export function YearsFields({ from, to, onFrom, onTo }: YearsFieldsProps) {
   return (
     <fieldset>
       <legend>{t.when}</legend>
-      <YearField label={t.from} value={from} onChange={onFrom} />
-      <YearField label={t.to} value={to} onChange={onTo} />
+      <div className="pair">
+        <YearField label={t.from} value={from} onChange={onFrom} />
+        <YearField label={t.to} value={to} onChange={onTo} />
+      </div>
     </fieldset>
   );
 }

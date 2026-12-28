@@ -11,7 +11,7 @@ import { useBefore } from './before.ts';
 import type { ChangeOf } from './change.ts';
 import { ChangeForm, TILES_URL, Tools, YearsFields } from './change-form.tsx';
 import { EntityPicker } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction } from './form.tsx';
+import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { ShapeFields } from './shape-fields.tsx';
 import { isOut, SomeYears, toSome, type Years } from './some-years.tsx';
@@ -214,8 +214,11 @@ interface PartyFieldsProps {
 function PartyFields({ title, party, all, onEdit, onRemove }: PartyFieldsProps) {
   const { key, role, name, slug, years } = party;
   return (
-    <fieldset>
-      <legend>{title}</legend>
+    <Fold
+      title={title}
+      summary={name && `${name}: ${t.partyRoles[role].toLowerCase()}`}
+      open={!name}
+    >
       <label className="field">
         {t.partyRole}
         <select
@@ -254,6 +257,6 @@ function PartyFields({ title, party, all, onEdit, onRemove }: PartyFieldsProps) 
       <button type="button" className="secondary" onClick={onRemove}>
         {t.removeParty} {title.toLowerCase()}
       </button>
-    </fieldset>
+    </Fold>
   );
 }
