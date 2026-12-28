@@ -37,6 +37,8 @@ import {
   saveRouteChange,
   saveStagesChange,
   saveStateChange,
+  saveWarChange,
+  type WarChange,
 } from './changes.ts';
 import type { Citation } from './citation.ts';
 import {
@@ -99,6 +101,7 @@ import {
 } from './routes.ts';
 import { type Stage, stagesOfChange } from './stages.ts';
 import { transferRegion } from './transfers.ts';
+import { findWar, listWars, sidesOf, type War, type WarMember, type WarSide } from './wars.ts';
 
 const builder = createBuilder();
 
@@ -497,6 +500,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
       ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
       ...{ placeName: 'PlaceNameChange', route: 'RouteChange', event: 'EventChange' },
+      war: 'WarChange',
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -801,6 +805,15 @@ const EventKindType = builder.enumType('EventKind', {
     OTHER: { value: 'other' },
   },
 } as const);
+const FORMS = 'How a battle was fought. Empty for the rest, and if nobody has said it.';
+const BattleFormType = builder.enumType('BattleForm', {
+  values: {
+    LAND: { value: 'land' },
+    NAVAL: { value: 'naval' },
+    AIR: { value: 'air' },
+    BOMBARDMENT: { value: 'bombardment' },
+  },
+} as const);
 const EventRoleType = builder.enumType('EventRole', {
   values: {
     ATTACKER: { value: 'attacker' },
@@ -834,12 +847,15 @@ const EventPartyType = builder.objectRef<EventParty>('EventParty').implement({
 const LAST_DATE = 'The same as the first one if it was over at once.';
 const APPROXIMATE = 'It was around that date.';
 const SOURCE_CALENDAR = 'The one of the source.';
+const OF_SIEGE = 'The siege that a battle was part of, if it is on the map.';
+const OF_WAR = 'The slug of the war that it was part of.';
 const EVENT_PLACE = 'The slug of the city where it happened, if it is on the map.';
 const EventType = builder.objectRef<HistoricalEvent>('Event').implement({
   description: 'What happened in a place on a date, such as a battle.',
   fields: (t) => ({
     slug: t.exposeString('slug'),
     kind: t.field({ type: EventKindType, resolve: ({ kind }) => kind }),
+    forms: t.field({ type: [BattleFormType], description: FORMS, resolve: ({ forms }) => forms }),
     name: t.exposeString('name', { description: 'In Spanish.' }),
     englishName: t.exposeString('englishName', { nullable: true }),
     first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
@@ -858,6 +874,10 @@ const EventType = builder.objectRef<HistoricalEvent>('Event').implement({
     latitude: t.exposeFloat('latitude'),
     citySlug: t.exposeString('placeSlug', { nullable: true, description: EVENT_PLACE }),
     cityName: t.exposeString('placeName', { nullable: true, description: 'In Spanish.' }),
+    ofWarSlug: t.exposeString('warSlug', { nullable: true, description: OF_WAR }),
+    ofWarName: t.exposeString('warName', { nullable: true, description: 'In Spanish.' }),
+    ofSiegeSlug: t.exposeString('siegeSlug', { nullable: true, description: OF_SIEGE }),
+    ofSiegeName: t.exposeString('siegeName', { nullable: true, description: 'In Spanish.' }),
     result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
     participants: t.field({
       type: [EventPartyType],
@@ -871,6 +891,7 @@ builder.objectRef<EventChange>('EventChange').implement({
   interfaces: [ChangeType],
   fields: (t) => ({
     eventKind: t.field({ type: EventKindType, resolve: ({ eventKind }) => eventKind }),
+    forms: t.field({ type: [BattleFormType], description: FORMS, resolve: ({ forms }) => forms }),
     eventName: t.exposeString('eventName', { description: 'In Spanish.' }),
     eventEnglishName: t.exposeString('eventEnglishName', { nullable: true }),
     first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
@@ -889,6 +910,10 @@ builder.objectRef<EventChange>('EventChange').implement({
     latitude: t.exposeFloat('latitude'),
     citySlug: t.exposeString('eventPlaceSlug', { nullable: true, description: EVENT_PLACE }),
     cityName: t.exposeString('eventPlaceName', { nullable: true, description: 'In Spanish.' }),
+    ofWarSlug: t.exposeString('ofWarSlug', { nullable: true, description: OF_WAR }),
+    ofWarName: t.exposeString('ofWarName', { nullable: true, description: 'In Spanish.' }),
+    ofSiegeSlug: t.exposeString('ofSiegeSlug', { nullable: true, description: OF_SIEGE }),
+    ofSiegeName: t.exposeString('ofSiegeName', { nullable: true, description: 'In Spanish.' }),
     result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
     holds: t.exposeBoolean('eventHolds', {
       description: 'False to take the event from the map.',
@@ -897,6 +922,97 @@ builder.objectRef<EventChange>('EventChange').implement({
       type: [EventPartyType],
       complexity: 50,
       resolve: ({ id }, _args, { database }) => partiesOfEventChange(database, id),
+    }),
+  }),
+});
+
+const WarKindType = builder.enumType('WarKind', {
+  values: {
+    WAR: { value: 'war' },
+    CIVIL_WAR: { value: 'civil_war' },
+    REVOLT: { value: 'revolt' },
+    OTHER: { value: 'other' },
+  },
+} as const);
+const JOINED = 'In the calendar of the war. Nothing if it was in it from the start.';
+const WITHDREW = 'In the calendar of the war. Nothing if it was in it until the end.';
+const WarMemberType = builder.objectRef<WarMember>('WarMember').implement({
+  fields: (t) => ({
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    slug: t.exposeString('slug', {
+      nullable: true,
+      description: 'Its state or its region on the map. Nothing if it is not one.',
+    }),
+    joined: t.field({
+      type: EventDateType,
+      nullable: true,
+      description: JOINED,
+      resolve: ({ joined }) => joined,
+    }),
+    withdrew: t.field({
+      type: EventDateType,
+      nullable: true,
+      description: WITHDREW,
+      resolve: ({ withdrew }) => withdrew,
+    }),
+  }),
+});
+const WarSideType = builder.objectRef<WarSide>('WarSide').implement({
+  fields: (t) => ({
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    won: t.exposeBoolean('won'),
+    members: t.field({ type: [WarMemberType], resolve: ({ members }) => members }),
+  }),
+});
+const LARGER_WAR = 'The slug of the larger war that it is part of.';
+const WarType = builder.objectRef<War>('War').implement({
+  description: 'A conflict that lasts for a time. It can be part of a larger one.',
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    kind: t.field({ type: WarKindType, resolve: ({ kind }) => kind }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    englishName: t.exposeString('englishName', { nullable: true }),
+    first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
+    last: t.field({ type: EventDateType, description: LAST_DATE, resolve: ({ last }) => last }),
+    approximate: t.exposeBoolean('approximate', { description: APPROXIMATE }),
+    calendar: t.field({
+      type: CalendarType,
+      description: SOURCE_CALENDAR,
+      resolve: ({ calendar }) => calendar,
+    }),
+    parentSlug: t.exposeString('parentSlug', { nullable: true, description: LARGER_WAR }),
+    parentName: t.exposeString('parentName', { nullable: true, description: 'In Spanish.' }),
+    result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
+    sides: t.field({
+      type: [WarSideType],
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => sidesOf(database, 'war', id),
+    }),
+  }),
+});
+builder.objectRef<WarChange>('WarChange').implement({
+  description: 'There was a war in those dates. It replaces all that the map has of it.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    warKind: t.field({ type: WarKindType, resolve: ({ warKind }) => warKind }),
+    warName: t.exposeString('warName', { description: 'In Spanish.' }),
+    warEnglishName: t.exposeString('warEnglishName', { nullable: true }),
+    first: t.field({ type: EventDateType, resolve: ({ first }) => first }),
+    last: t.field({ type: EventDateType, description: LAST_DATE, resolve: ({ last }) => last }),
+    approximate: t.exposeBoolean('approximate', { description: APPROXIMATE }),
+    calendar: t.field({
+      type: CalendarType,
+      description: SOURCE_CALENDAR,
+      resolve: ({ calendar }) => calendar,
+    }),
+    parentSlug: t.exposeString('parentSlug', { nullable: true, description: LARGER_WAR }),
+    parentName: t.exposeString('parentName', { nullable: true, description: 'In Spanish.' }),
+    result: t.exposeString('result', { nullable: true, description: 'In Spanish.' }),
+    holds: t.exposeBoolean('warHolds', { description: 'False to take the war from the map.' }),
+    sides: t.field({
+      type: [WarSideType],
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => sidesOf(database, 'change_war', id),
     }),
   }),
 });
@@ -1171,6 +1287,7 @@ const EventChangeInput = builder.inputType('EventChangeInput', {
   fields: (t) => ({
     slug: t.string({ description: 'Nothing for a new one.' }),
     kind: t.field({ type: EventKindType, required: true }),
+    forms: t.field({ type: [BattleFormType], description: 'Only for a battle.' }),
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string(),
     holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
@@ -1181,8 +1298,49 @@ const EventChangeInput = builder.inputType('EventChangeInput', {
     longitude: t.float({ required: true }),
     latitude: t.float({ required: true }),
     city: t.string({ description: EVENT_PLACE }),
+    siege: t.string({ description: 'The siege that a battle was part of.' }),
+    war: t.string({ description: OF_WAR }),
     result: t.string({ description: 'In Spanish.' }),
     participants: t.field({ type: [EventPartyInput], required: true }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
+const WarMemberInput = builder.inputType('WarMemberInput', {
+  fields: (t) => ({
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    slug: t.string({ description: 'Its state or its region on the map, if it is one.' }),
+    joined: t.field({ type: EventDateInput, description: JOINED }),
+    withdrew: t.field({ type: EventDateInput, description: WITHDREW }),
+  }),
+});
+const WarSideInput = builder.inputType('WarSideInput', {
+  fields: (t) => ({
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    won: t.boolean({ required: true }),
+    members: t.field({ type: [WarMemberInput], required: true, description: 'At least one.' }),
+  }),
+});
+const WarChangeInput = builder.inputType('WarChangeInput', {
+  description: 'All that the map will have of the war.',
+  fields: (t) => ({
+    slug: t.string({ description: 'Nothing for a new one.' }),
+    kind: t.field({ type: WarKindType, required: true }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string(),
+    holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
+    first: t.field({ type: EventDateInput, required: true }),
+    last: t.field({ type: EventDateInput, description: 'Nothing if it was over at once.' }),
+    approximate: t.boolean({ required: true, description: APPROXIMATE }),
+    calendar: t.field({ type: CalendarType, required: true, description: SOURCE_CALENDAR }),
+    parent: t.string({ description: LARGER_WAR }),
+    result: t.string({ description: 'In Spanish.' }),
+    sides: t.field({
+      type: [WarSideInput],
+      required: true,
+      description: 'At least two. The same member can be in several, in different dates.',
+    }),
     source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),
@@ -1515,6 +1673,18 @@ builder.queryType({
       args: { slug: t.arg.string({ required: true }) },
       resolve: (_root, { slug }, { database }) => findEvent(database, slug),
     }),
+    wars: t.field({
+      type: [WarType],
+      description: 'Of all the years, by name.',
+      complexity: { field: 1, multiplier: 50 },
+      resolve: (_root, _args, { database }) => listWars(database),
+    }),
+    war: t.field({
+      type: WarType,
+      nullable: true,
+      args: { slug: t.arg.string({ required: true }) },
+      resolve: (_root, { slug }, { database }) => findWar(database, slug),
+    }),
     relationTypes: t.field({
       type: [RelationKinds],
       resolve: (_root, _args, { database }) => listRelationTypes(database),
@@ -1703,6 +1873,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: EventChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveEventChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveWarChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: WarChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveWarChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveStagesChange: t.field({
       type: ChangeType,

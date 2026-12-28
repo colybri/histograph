@@ -48,7 +48,7 @@
     "toponyms": "Topónimos",
     "ethnonyms": "Etnónimos",
     "routes": "Rutas",
-    "events": "Sucesos",
+    "events": "Guerras y sucesos",
     "relief": "Relieve"
   },
   "border": "De dónde sale esta frontera",
@@ -99,7 +99,28 @@
   "ledBy": "Al mando:",
   "result": "Resultado",
   "eventPlace": "Lugar",
-  "allEvents": "Sucesos de todos los años",
+  "allEvents": "Guerras y sucesos de todos los años",
+  "events": "Sucesos",
+  "wars": "Guerras",
+  "warKind": {
+    "war": "Guerra",
+    "civil_war": "Guerra civil",
+    "revolt": "Revuelta",
+    "other": "Conflicto"
+  },
+  "partOf": "Es parte de:",
+  "warParts": "Guerras que contiene",
+  "warEvents": "Qué pasó en ella",
+  "eventWar": "Guerra",
+  "eventSiege": "Asedio",
+  "siegeEvents": "Combates del asedio",
+  "until": "hasta",
+  "battleForm": {
+    "land": "terrestre",
+    "naval": "marítima",
+    "air": "aérea",
+    "bombardment": "con bombardeo"
+  },
   "usedBy": "Lo usaba",
   "refersTo": "Se refiere a",
   "approximatePoint": "El punto es aproximado.",

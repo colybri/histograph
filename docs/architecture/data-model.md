@@ -4,110 +4,13 @@ Este documento describe lo que está programado. El modelo acordado, al que hay 
 
 Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una persona, una familia o una religión. Lo que cambia con el tiempo se guarda aparte con su intervalo de fechas. Añadir un tipo nuevo no obliga a rehacer lo anterior.
 
-## Esquema conceptual
+## Las tablas
 
-```mermaid
-erDiagram
-  ENTITY ||--o{ NAME_VERSION : "se llama"
-  ENTITY ||--o{ COLOUR_VERSION : "ha tenido el color"
-  ENTITY ||--o{ TERRITORY_VERSION : "ocupa"
-  ENTITY ||--o{ CITY_VERSION : "es una ciudad"
-  ENTITY ||--o{ ENTITY_RELATION : "origen"
-  ENTITY ||--o{ ENTITY_RELATION : "destino"
-  RELATION_TYPE ||--o{ ENTITY_RELATION : "clasifica"
-  ENTITY ||--o{ RESOURCE_LINK : "tiene"
-  RESOURCE ||--o{ RESOURCE_LINK : "se asocia"
-  SOURCE ||--o{ CITATION : "respalda"
-  TERRITORY_VERSION ||--o{ CITATION : "cita"
-  ENTITY_RELATION ||--o{ CITATION : "cita"
-  CITY_VERSION ||--o{ CITATION : "cita"
-  IMPORT_BATCH ||--o{ TERRITORY_VERSION : "aporta"
+Todas las tablas, con sus columnas y sus relaciones, están en [data-model.html](data-model.html). Es una página que se abre en el navegador sin servidor, con buscador, diagramas y una ficha por tabla. GitHub solo enseña su código, así que hay que descargarla o abrirla desde el repositorio clonado.
 
-  ENTITY {
-    uuid id PK
-    text kind "polity, city, region, person..."
-    text slug UK
-    text wikidata_id
-    text status "draft, review, published, merged"
-    uuid merged_into "el estado que lo tiene ahora"
-    int hue "color en el mapa"
-    int shade "tono dentro de un imperio"
-  }
-  NAME_VERSION {
-    uuid entity_id FK
-    text lang
-    text name
-    daterange valid
-    datemultirange shown
-    bigint layer
-  }
-  COLOUR_VERSION {
-    uuid entity_id FK
-    bigint layer
-    int hue
-    int shade
-  }
-  TERRITORY_VERSION {
-    uuid id PK
-    uuid entity_id FK
-    text hypothesis
-    daterange valid
-    datemultirange shown "lo que no tapa otra versión"
-    bigint layer
-    text date_precision
-    geometry geom "MultiPolygon, EPSG 4326"
-    text border_precision "approximate, moderate, legal"
-    boolean composed
-    text status
-  }
-  CITY_VERSION {
-    uuid id PK
-    uuid entity_id FK
-    boolean current
-    geometry location "Point, EPSG 4326"
-    daterange valid
-    text since "qué pasó en su primer año"
-    int prominence
-  }
-  ENTITY_RELATION {
-    uuid subject_id FK
-    uuid object_id FK
-    text type FK
-    daterange valid
-    datemultirange shown
-    bigint layer
-    boolean holds
-    jsonb attributes
-  }
-  RELATION_TYPE {
-    text code PK
-    text subject_kind
-    text object_kind
-  }
-  RESOURCE {
-    uuid id PK
-    text kind "plan, model3d, timelapse, image"
-    daterange valid
-    text url
-    text license
-  }
-  SOURCE {
-    uuid id PK
-    text title
-    text version
-    text license
-  }
-  CITATION {
-    uuid source_id FK
-    text locator
-  }
-  IMPORT_BATCH {
-    uuid id PK
-    text checksum
-  }
-```
+La página se genera de la propia base de datos y de las descripciones de `packages/db/docs/model.json`. Después de una migración, `pnpm docs:model` la vuelve a escribir. Las pruebas fallan si no está al día o si a una columna le falta su descripción.
 
-En la fase 1 solo se crean las tablas de entidades, nombres, territorios, relaciones, fuentes e importaciones. Las demás llegan con su fase.
+Aquí se explican las reglas que no se ven en las tablas.
 
 ## Tiempo
 
@@ -210,8 +113,6 @@ Una ruta es una vía, un río o una ruta comercial. Tampoco es una entidad: `rou
 
 No se importa ninguna: se añaden desde el panel, donde cada línea que se dibuja o se pega es un tramo. Se publican en un único fichero para todos los años, que el mapa solo pide al encender su capa. Un año sin tramos no muestra la ruta. La API las da en `routes` y `route`.
 
-Las campañas, que llevan fechas de mes o de día, llegarán después.
-
 ## Sucesos
 
 Un suceso es una batalla, un asedio, un tratado u otra cosa que pasó en un punto. Tampoco es una entidad: `event_version` guarda su clase, su nombre, su fecha, un punto aproximado, la ciudad donde fue (`place_id`), si está en el mapa, y el resultado. Quién participó está en `event_party`, cada uno con su papel, quién lo mandaba y si venció. Un participante puede no ser un estado ni una región del mapa, y entonces solo tiene nombre.
@@ -223,6 +124,21 @@ La fecha es tan exacta como la fuente: un año, un mes o un día, o dos fechas s
 - `valid` son los días en que pudo ocurrir, en el calendario gregoriano. Sirve para ordenarlos y compararlos. Los años que se ven son los de `dated`, para que un día de finales de diciembre no cambie de año al convertirlo.
 
 No se importa ninguno: se añaden desde el panel. Se publican en un único fichero para todos los años, que el mapa solo pide al encender su capa. Casi todos duran un año o menos, así que el mapa tiene además una lista con los de todos los años. La API los da en `events` y `event`.
+
+Una batalla dice en `forms` cómo se luchó: por tierra, por mar, por aire o con bombardeo, o de varias formas a la vez. También puede ser parte de un asedio, `siege_id`, y entonces el mapa la enseña en su ficha.
+
+## Guerras
+
+Una guerra dura un tiempo y puede ser parte de otra mayor, `parent_id`. Como un suceso, no es una entidad: `war_version` guarda su clase, su nombre, sus fechas y cómo acabó. Tiene al menos dos bandos, en `war_side`, y cada uno, al menos un miembro, en `war_member`. Un miembro puede entrar tarde (`joined`), salir antes (`withdrew`) o estar en los dos bandos en años distintos.
+
+- Una batalla, un asedio o un tratado dice en `war_id` de qué guerra fue parte. Una batalla sin guerra toma la de su asedio.
+- Si una guerra o un asedio sale del mapa, lo que contenía se queda, sin él. Si vuelve, lo recupera. Por eso `war_id`, `siege_id` y `parent_id` no tienen clave ajena.
+- La API no deja que una guerra acabe dentro de sí misma, pero deshacer cambios puede cerrar un círculo. Quien recorra las guerras tiene que recordar por cuáles ha pasado.
+- El panel avisa cuando algo queda fuera de los años de su guerra, y deja guardarlo.
+
+Se publican en un único fichero, que el mapa pide con los sucesos. Al abrir una guerra, el mapa da un color a cada bando y atenúa el resto. Las fronteras no cambian. La API las da en `wars` y `war`.
+
+Las campañas, con los movimientos de cada ejército, llegarán después.
 
 ## Ciudades
 
@@ -264,6 +180,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
 - `change_place_name`: todo lo que el mapa tendrá de un topónimo o un etnónimo. Con `holds` a falso, lo quita.
 - `change_route`: todo lo que el mapa tendrá de una ruta, con sus tramos en `change_route_leg` y sus estados en `change_route_state`. Con `holds` a falso, la quita.
+- `change_war`: todo lo que el mapa tendrá de una guerra, con sus bandos en `change_war_side` y sus miembros en `change_war_member`. Con `holds` a falso, la quita.
 - `change_dated_event`: todo lo que el mapa tendrá de un suceso, con sus participantes en `change_dated_event_party`. Con `holds` a falso, lo quita. No se llama `change_event` porque así se llama el historial.
 - `change_kind`: si una entidad es un estado o una región. Tampoco cita una fuente.
 - `change_merge`: el estado o la región que recibe lo de otro, que sale del mapa.

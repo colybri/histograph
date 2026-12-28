@@ -14,6 +14,7 @@ import { buildPlaceNames } from '../src/tiles/place-names.ts';
 import { buildRoutes } from '../src/tiles/routes.ts';
 import type { Storage } from '../src/tiles/storage.ts';
 import { prepareTerritories } from '../src/tiles/territories.ts';
+import { buildWars } from '../src/tiles/wars.ts';
 import { sourceFile } from './source-file.ts';
 
 const source = (code: string) => ({
@@ -798,11 +799,16 @@ async function publishEvent(
     holds = true,
     year = 100,
     place = null,
+    war = null,
+    siege = null,
   }: {
     event?: string;
     holds?: boolean;
     year?: number;
     place?: string | null;
+    war?: string | null;
+    /** The one that it was part of. Or true for a siege. */
+    siege?: string | true | null;
   } = {},
 ): Promise<string> {
   const { id } = await database
@@ -820,9 +826,22 @@ async function publishEvent(
   await database
     .insertInto('change_dated_event')
     .values({
-      ...{ change_id: id, kind: 'battle', name_es: name, name_en: null, holds },
+      ...{
+        change_id: id,
+        kind: siege === true ? 'siege' : 'battle',
+        name_es: name,
+        name_en: null,
+        holds,
+      },
       ...{ valid: toPostgresDays(dating), dated: toEdtf(dating), calendar: 'julian' },
-      ...{ location: 'SRID=4326;POINT(5 5)', place_id: place, result: 'Victoria imperial' },
+      ...{
+        location: 'SRID=4326;POINT(5 5)',
+        place_id: place,
+        result: 'Victoria imperial',
+        forms: siege === true ? [] : ['land', 'naval'],
+        war_id: war,
+        siege_id: siege === true ? null : siege,
+      },
     })
     .execute();
   await database
@@ -852,9 +871,16 @@ it('adds a battle, changes it, takes it away, and gives back each version', asyn
   await updateMap(database, storage);
   const date = { year: 100, month: 5, day: 3 };
   const first = {
-    ...{ slug: 'batalla-del-valle', name: 'Batalla del Valle', kind: 'battle', point: [5, 5] },
+    ...{
+      slug: 'batalla-del-valle',
+      name: 'Batalla del Valle',
+      kind: 'battle',
+      forms: ['land', 'naval'],
+      point: [5, 5],
+    },
     ...{ first: date, last: date, approximate: true, calendar: 'julian', from: 100, to: 100 },
     ...{ place: { slug: 'enclave-city', name: 'Enclave' }, result: 'Victoria imperial' },
+    ...{ war: null, siege: null },
     parties: [
       {
         ...{ role: 'attacker', name: 'Imperio', state: 'empire' },
@@ -886,6 +912,132 @@ it('adds a battle, changes it, takes it away, and gives back each version', asyn
   await undo(removed);
   expect(await buildEvents(database)).toEqual([first]);
   await undo(added);
+  expect(await everything()).toEqual(before);
+});
+
+/** A change of a war from 100 to 110, where one changes sides. Without `war`, a new one. */
+async function publishWar(
+  name: string,
+  {
+    war,
+    parent = null,
+    holds = true,
+  }: { war?: string; parent?: string | null; holds?: boolean } = {},
+): Promise<string> {
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      ...{ author_id: author, entity_id: war ?? null, new_wikidata_id: null },
+      ...{ new_name_es: war ? null : name, new_name_en: null },
+      ...{ source_title: 'Annals', source_url: null, locator: '' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await database
+    .insertInto('change_war')
+    .values({
+      ...{ change_id: id, kind: 'war', name_es: name, name_en: null, holds, parent_id: parent },
+      ...{ valid: toPostgresRange(100, 110), dated: '0100/0110', calendar: 'julian', result: null },
+    })
+    .execute();
+  await database
+    .insertInto('change_war_side')
+    .values([
+      { change_id: id, position: 0, name: 'Imperiales', won: true },
+      { change_id: id, position: 1, name: 'Rebeldes', won: false },
+    ])
+    .execute();
+  const turncoat = { change_id: id, name: 'Los de la isla', entity_id: null };
+  await database
+    .insertInto('change_war_member')
+    .values([
+      {
+        ...{ change_id: id, side: 0, position: 0, name: 'Imperio' },
+        ...{ entity_id: await idOf('empire'), joined: null, withdrew: null },
+      },
+      { ...turncoat, side: 0, position: 1, joined: '0105-09-08', withdrew: null },
+      { ...turncoat, side: 1, position: 0, joined: null, withdrew: '0105-09' },
+    ])
+    .execute();
+  return id;
+}
+
+it('adds wars inside others, with their battles, which stay without them', async () => {
+  const before = await everything();
+  const larger = await publishWar('Guerras imperiales');
+  const war = await publishWar('Segunda guerra imperial', { parent: larger });
+  const battle = await publishEvent('Batalla del Valle', { war });
+  await updateMap(database, storage);
+  const wars = await buildWars(database);
+  expect(wars).toMatchObject([
+    { slug: 'guerras-imperiales', parent: null },
+    { slug: 'segunda-guerra-imperial', parent: 'guerras-imperiales' },
+  ]);
+  const all = { joined: null, withdrew: null, from: 100, to: 110 };
+  const isle = { name: 'Los de la isla', state: null };
+  expect(wars[1]).toMatchObject({
+    ...{ from: 100, to: 110, source: 'Annals', reference: null },
+    sides: [
+      {
+        ...{ name: 'Imperiales', won: true },
+        members: [
+          { name: 'Imperio', state: 'empire', ...all },
+          { ...isle, joined: { year: 105, month: 9, day: 8 }, withdrew: null, from: 105, to: 110 },
+        ],
+      },
+      {
+        ...{ name: 'Rebeldes', won: false },
+        members: [
+          {
+            ...isle,
+            joined: null,
+            withdrew: { year: 105, month: 9, day: null },
+            from: 100,
+            to: 105,
+          },
+        ],
+      },
+    ],
+  });
+  expect(await buildEvents(database)).toMatchObject([{ war: 'segunda-guerra-imperial' }]);
+
+  // What was in it stays, and comes back to it if it does.
+  const goes = await publishWar('Guerras imperiales', { war: larger, holds: false });
+  const alsoGoes = await publishWar('Segunda guerra imperial', { war, holds: false });
+  await updateMap(database, storage);
+  expect(await buildWars(database)).toEqual([]);
+  expect(await buildEvents(database)).toMatchObject([{ slug: 'batalla-del-valle', war: null }]);
+  await undo(alsoGoes);
+  expect(await buildWars(database)).toMatchObject([
+    { slug: 'segunda-guerra-imperial', parent: null },
+  ]);
+  await undo(goes);
+  expect(await buildWars(database)).toEqual(wars);
+  expect(await buildEvents(database)).toMatchObject([{ war: 'segunda-guerra-imperial' }]);
+  for (const id of [battle, war, larger]) await undo(id);
+  expect(await everything()).toEqual(before);
+});
+
+it('puts battles in a siege, with its war, and they stay without it', async () => {
+  const before = await everything();
+  const war = await publishWar('Guerra del Valle');
+  const siege = await publishEvent('Asedio del Valle', { siege: true, war });
+  const battle = await publishEvent('Bombardeo del Valle', { siege });
+  await updateMap(database, storage);
+  const seen = async () =>
+    (await buildEvents(database)).map((one) => [one.slug, one.siege, one.war]);
+  const all = [
+    ['asedio-del-valle', null, 'guerra-del-valle'],
+    ['bombardeo-del-valle', 'asedio-del-valle', 'guerra-del-valle'],
+  ];
+  expect(await seen()).toEqual(all);
+  const goes = await publishEvent('Asedio del Valle', { event: siege, siege: true, holds: false });
+  await updateMap(database, storage);
+  expect(await seen()).toEqual([['bombardeo-del-valle', null, null]]);
+  await undo(goes);
+  expect(await seen()).toEqual(all);
+  for (const id of [battle, siege, war]) await undo(id);
   expect(await everything()).toEqual(before);
 });
 

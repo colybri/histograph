@@ -16,6 +16,7 @@ import { RelationEditor } from './relation-editor.tsx';
 import { RouteEditor } from './route-editor.tsx';
 import { StagesEditor } from './stages-editor.tsx';
 import { RegionEditor, StateEditor } from './state-editor.tsx';
+import { WarEditor } from './war-editor.tsx';
 
 const NEW = {
   estado: { title: t.newChanges.estado, Editor: StateEditor },
@@ -29,6 +30,7 @@ const NEW = {
   toponimo: { title: t.newChanges.toponimo, Editor: PlaceNameEditor },
   ruta: { title: t.newChanges.ruta, Editor: RouteEditor },
   suceso: { title: t.newChanges.suceso, Editor: EventEditor },
+  guerra: { title: t.newChanges.guerra, Editor: WarEditor },
   disputa: { title: t.newChanges.disputa, Editor: DisputeEditor },
 };
 
@@ -65,6 +67,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {change?.__typename === 'PlaceNameChange' && <PlaceNameEditor change={change} />}
       {change?.__typename === 'RouteChange' && <RouteEditor change={change} />}
       {change?.__typename === 'EventChange' && <EventEditor change={change} />}
+      {change?.__typename === 'WarChange' && <WarEditor change={change} />}
       {change?.__typename === 'KindChange' && <KindEditor change={change} />}
       {change?.__typename === 'MergeChange' && <MergeEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}

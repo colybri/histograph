@@ -1,12 +1,17 @@
 query Event($slug: String!) {
   event(slug: $slug) {
     kind
+    forms
     name
     englishName
     longitude
     latitude
     citySlug
     cityName
+    ofWarSlug
+    ofWarName
+    ofSiegeSlug
+    ofSiegeName
     first {
       year
       month

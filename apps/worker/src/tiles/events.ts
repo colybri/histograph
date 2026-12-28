@@ -7,6 +7,8 @@ export type EventsFile = (Dating & {
   slug: string;
   name: string;
   kind: 'battle' | 'siege' | 'treaty' | 'other';
+  /** How a battle was fought. Empty for the rest, and if nobody has said it. */
+  forms: ('land' | 'naval' | 'air' | 'bombardment')[];
   /** Longitude and latitude, in degrees. */
   point: [number, number];
   /** The years of its dates, as its source gives them. */
@@ -15,6 +17,10 @@ export type EventsFile = (Dating & {
   /** The city where it happened, if it is on the map. */
   place: { slug: string; name: string } | null;
   result: string | null;
+  /** The address of its war, or of the one of its siege. */
+  war: string | null;
+  /** The address of the siege that a battle was part of. */
+  siege: string | null;
   parties: {
     role: 'attacker' | 'defender' | 'signatory' | 'mediator' | 'other';
     name: string;
@@ -34,8 +40,9 @@ type Row = Omit<EventsFile[number], keyof Dating | 'from' | 'to'> & {
 
 export async function buildEvents(database: Database): Promise<EventsFile> {
   const { rows } = await sql<Row>`
-    SELECT v.slug, name_es AS name, v.kind, dated, calendar, result,
-      ARRAY[round(ST_X(location)::numeric, 4)::float8, round(ST_Y(location)::numeric, 4)::float8] AS point,
+    SELECT v.slug, v.name_es AS name, v.kind, v.forms, v.dated, v.calendar, v.result, war.slug AS war,
+      siege.slug AS siege,
+      ARRAY[round(ST_X(v.location)::numeric, 4)::float8, round(ST_Y(v.location)::numeric, 4)::float8] AS point,
       CASE WHEN p.id IS NOT NULL THEN
         json_build_object('slug', p.slug, 'name', coalesce(name_of(p.id, 'es'), name_of(p.id, 'en')))
       END AS place,
@@ -48,7 +55,9 @@ export async function buildEvents(database: Database): Promise<EventsFile> {
       ) AS parties,
       s.title AS source, nullif(s.url, '') AS reference
     FROM event v
-    LEFT JOIN entity p ON p.id = place_id
+    LEFT JOIN entity p ON p.id = v.place_id
+    LEFT JOIN event siege ON siege.id = v.siege_id
+    LEFT JOIN war ON war.id = coalesce(v.war_id, siege.war_id)
     JOIN citation c ON c.event_version_id = v.version_id JOIN source s ON s.id = c.source_id
     ORDER BY v.valid, v.slug
   `.execute(database);

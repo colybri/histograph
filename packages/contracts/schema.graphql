@@ -57,6 +57,13 @@ enum BatchStep {
   UNDO
 }
 
+enum BattleForm {
+  AIR
+  BOMBARDMENT
+  LAND
+  NAVAL
+}
+
 type BorderMismatch {
   from: Int!
 
@@ -573,6 +580,11 @@ type Event {
   citySlug: String
   englishName: String
   first: EventDate!
+
+  """
+  How a battle was fought. Empty for the rest, and if nobody has said it.
+  """
+  forms: [BattleForm!]!
   kind: EventKind!
 
   """The same as the first one if it was over at once."""
@@ -582,6 +594,18 @@ type Event {
 
   """In Spanish."""
   name: String!
+
+  """In Spanish."""
+  ofSiegeName: String
+
+  """The siege that a battle was part of, if it is on the map."""
+  ofSiegeSlug: String
+
+  """In Spanish."""
+  ofWarName: String
+
+  """The slug of the war that it was part of."""
+  ofWarSlug: String
   participants: [EventParty!]!
 
   """In Spanish."""
@@ -620,6 +644,11 @@ type EventChange implements Change {
   """In Spanish."""
   eventName: String!
   first: EventDate!
+
+  """
+  How a battle was fought. Empty for the rest, and if nobody has said it.
+  """
+  forms: [BattleForm!]!
   from: Int!
   history: [ChangeEvent!]!
 
@@ -641,6 +670,18 @@ type EventChange implements Change {
   longitude: Float!
   name: String!
   note: String!
+
+  """In Spanish."""
+  ofSiegeName: String
+
+  """The siege that a battle was part of, if it is on the map."""
+  ofSiegeSlug: String
+
+  """In Spanish."""
+  ofWarName: String
+
+  """The slug of the war that it was part of."""
+  ofWarSlug: String
   participants: [EventParty!]!
   problem: ChangeProblem
 
@@ -675,6 +716,9 @@ input EventChangeInput {
   englishName: String
   first: EventDateInput!
 
+  """Only for a battle."""
+  forms: [BattleForm!]
+
   """False to take it from the map."""
   holds: Boolean!
   kind: EventKind!
@@ -692,9 +736,15 @@ input EventChangeInput {
   """In Spanish."""
   result: String
 
+  """The siege that a battle was part of."""
+  siege: String
+
   """Nothing for a new one."""
   slug: String
   source: SourceInput!
+
+  """The slug of the war that it was part of."""
+  war: String
 }
 
 """
@@ -1036,6 +1086,9 @@ type Mutation {
   """Creates a draft or, with an id, replaces the content of one."""
   saveStateChange(change: StateChangeInput!, id: ID): StateChange!
 
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveWarChange(change: WarChangeInput!, id: ID): Change!
+
   """Opens or closes their access. Closing it ends their sessions."""
   setMemberActive(active: Boolean!, memberId: ID!): Member!
   setMemberRole(memberId: ID!, role: MemberRole!): Member!
@@ -1358,6 +1411,10 @@ type Query {
 
   """Who is asking. Nothing for the public."""
   viewer: Member
+  war(slug: String!): War
+
+  """Of all the years, by name."""
+  wars: [War!]!
 }
 
 input RegionTransferInput {
@@ -1904,4 +1961,193 @@ type Territory {
   citations: [Citation!]!
   from: Int!
   to: Int!
+}
+
+"""A conflict that lasts for a time. It can be part of a larger one."""
+type War {
+  """It was around that date."""
+  approximate: Boolean!
+
+  """The one of the source."""
+  calendar: Calendar!
+  englishName: String
+  first: EventDate!
+  kind: WarKind!
+
+  """The same as the first one if it was over at once."""
+  last: EventDate!
+
+  """In Spanish."""
+  name: String!
+
+  """In Spanish."""
+  parentName: String
+
+  """The slug of the larger war that it is part of."""
+  parentSlug: String
+
+  """In Spanish."""
+  result: String
+  sides: [WarSide!]!
+  slug: String!
+}
+
+"""
+There was a war in those dates. It replaces all that the map has of it.
+"""
+type WarChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+
+  """It was around that date."""
+  approximate: Boolean!
+  author: String!
+
+  """The file or the transfer that it came in."""
+  batchId: ID
+  batchRow: Int
+
+  """The one of the source."""
+  calendar: Calendar!
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  first: EventDate!
+  from: Int!
+  history: [ChangeEvent!]!
+
+  """False to take the war from the map."""
+  holds: Boolean!
+  id: ID!
+
+  """The same as the first one if it was over at once."""
+  last: EventDate!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+
+  """In Spanish."""
+  parentName: String
+
+  """The slug of the larger war that it is part of."""
+  parentSlug: String
+  problem: ChangeProblem
+
+  """In Spanish."""
+  result: String
+  sides: [WarSide!]!
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+  warEnglishName: String
+  warKind: WarKind!
+
+  """In Spanish."""
+  warName: String!
+}
+
+"""All that the map will have of the war."""
+input WarChangeInput {
+  """It was around that date."""
+  approximate: Boolean!
+
+  """The one of the source."""
+  calendar: Calendar!
+  englishName: String
+  first: EventDateInput!
+
+  """False to take it from the map."""
+  holds: Boolean!
+  kind: WarKind!
+
+  """Nothing if it was over at once."""
+  last: EventDateInput
+
+  """In Spanish."""
+  name: String!
+  note: String
+
+  """The slug of the larger war that it is part of."""
+  parent: String
+
+  """In Spanish."""
+  result: String
+
+  """At least two. The same member can be in several, in different dates."""
+  sides: [WarSideInput!]!
+
+  """Nothing for a new one."""
+  slug: String
+  source: SourceInput!
+}
+
+enum WarKind {
+  CIVIL_WAR
+  OTHER
+  REVOLT
+  WAR
+}
+
+type WarMember {
+  """In the calendar of the war. Nothing if it was in it from the start."""
+  joined: EventDate
+
+  """In Spanish."""
+  name: String!
+
+  """Its state or its region on the map. Nothing if it is not one."""
+  slug: String
+
+  """In the calendar of the war. Nothing if it was in it until the end."""
+  withdrew: EventDate
+}
+
+input WarMemberInput {
+  """In the calendar of the war. Nothing if it was in it from the start."""
+  joined: EventDateInput
+
+  """In Spanish."""
+  name: String!
+
+  """Its state or its region on the map, if it is one."""
+  slug: String
+
+  """In the calendar of the war. Nothing if it was in it until the end."""
+  withdrew: EventDateInput
+}
+
+type WarSide {
+  members: [WarMember!]!
+
+  """In Spanish."""
+  name: String!
+  won: Boolean!
+}
+
+input WarSideInput {
+  """At least one."""
+  members: [WarMemberInput!]!
+
+  """In Spanish."""
+  name: String!
+  won: Boolean!
 }

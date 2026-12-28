@@ -23,6 +23,7 @@ import {
   fetchRelief,
   fetchRoutes,
   fetchTerritories,
+  fetchWars,
   type HistoricalEvent,
   inYear,
   type Manifest,
@@ -33,6 +34,7 @@ import {
   type RouteKind,
   type Territory,
   territoriesIn,
+  type War,
 } from './data.ts';
 import { EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
@@ -46,7 +48,7 @@ import {
   RELIEF,
   ROUTE_INK,
   SEA,
-  territoryColour,
+  shownColour,
   WATER,
   whenExact,
   whenOn,
@@ -84,10 +86,14 @@ const TERRITORIES_END = 'territories-end';
 /** From ADR 0005: the borders are not exact enough to go any closer. */
 const MAX_ZOOM = 8;
 
+/** Its side in a war, counting from 1. Or 0 for its own colour, and -1 for a dim one. */
+type Look = number;
+const DIM: Look = -1;
+
 interface LoadedEpoch {
   territories: Territory[];
-  /** Ids turned on in the map, and whether each one is dim. */
-  on: Map<number, boolean>;
+  /** Ids turned on in the map, and how each one is seen. */
+  on: Map<number, Look>;
 }
 
 export interface HistoryMapOptions {
@@ -107,7 +113,7 @@ export interface HistoryMapOptions {
   onDisputes?: (disputes: Dispute[]) => void;
   onPlaceNames?: (kind: PlaceNameKind, placeNames: PlaceName[]) => void;
   onRoutes?: (routes: Route[]) => void;
-  onEvents?: (events: HistoricalEvent[]) => void;
+  onEvents?: (events: HistoricalEvent[], wars: War[]) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief?: (relief: Relief) => void;
   /** The layers that start off. */
@@ -128,8 +134,8 @@ export class HistoryMap {
   readonly #asked = new Set<Layer>();
   /** The layers wait until the map has drawn the states for the first time. */
   #drawn = false;
-  /** The state that stands out from the rest. */
-  #highlight: string | null = null;
+  /** The states that stand out from the rest, and how. */
+  #highlight: ReadonlyMap<string, Look> | null = null;
   #cities: Promise<City[]> | undefined;
   #citiesShown = '';
   #disputes: Disputes | undefined;
@@ -387,18 +393,24 @@ export class HistoryMap {
     if (on && layer === 'cities') void this.#showCities();
   }
 
-  /** Makes a state, with its members and its regions, stand out from the rest. Null for none. */
-  highlight(slug: string | null): void {
-    if (this.#highlight === slug) return;
-    this.#highlight = slug;
+  /**
+   * Makes some states, with their members and their regions, stand out from the rest: with the
+   * colour of their side in a war, or with their own one if it is 0. Null for none.
+   */
+  highlight(states: ReadonlyMap<string, Look> | null): void {
+    const write = (all: typeof states) => all && JSON.stringify([...all]);
+    if (write(this.#highlight) === write(states)) return;
+    this.#highlight = states;
     const index = this.#current;
     void this.#epochs.get(index)?.then((epoch) => {
       if (index === this.#current && !this.#removed) this.#showTerritories(index, epoch);
     });
   }
 
-  #isDim = ({ slug, realmSlug }: Territory): boolean =>
-    this.#highlight !== null && slug !== this.#highlight && realmSlug !== this.#highlight;
+  #lookOf = ({ slug, realmSlug }: Territory): Look => {
+    if (!this.#highlight) return 0;
+    return this.#highlight.get(slug) ?? this.#highlight.get(realmSlug ?? '') ?? DIM;
+  };
 
   #showTerritories(index: number, epoch: LoadedEpoch): Territory[] {
     const territories = territoriesIn(epoch.territories, this.#year);
@@ -406,7 +418,7 @@ export class HistoryMap {
     this.#turnOn(index, epoch, territories);
     this.#map.getSource<GeoJSONSource>('labels')?.setData({
       type: 'FeatureCollection',
-      features: toLabels(territories, this.#isDim),
+      features: toLabels(territories, (one) => this.#lookOf(one) === DIM),
     });
     return territories;
   }
@@ -415,12 +427,16 @@ export class HistoryMap {
    * Moves the map to see all of these borders, given as west, south, east and north. `left` is
    * how much of it is covered on that side, in pixels.
    */
-  frame([west, south, east, north]: [number, number, number, number], left = 0): void {
+  frame(
+    [west, south, east, north]: [number, number, number, number],
+    left = 0,
+    maxZoom = MAX_ZOOM - 1,
+  ): void {
     const { clientWidth, clientHeight } = this.#map.getContainer();
     const around = Math.min(60, clientWidth / 8, clientHeight / 8);
     const padding = { top: around, right: around, bottom: around, left: left + around };
     this.#map.fitBounds([west, Math.max(south, -80), east, Math.min(north, 83)], {
-      ...{ padding, maxZoom: MAX_ZOOM - 1 },
+      ...{ padding, maxZoom },
     });
   }
 
@@ -684,7 +700,10 @@ export class HistoryMap {
 
   async #addEvents(): Promise<void> {
     const { tilesUrl, manifest, onEvents } = this.#options;
-    const events = await fetchEvents(tilesUrl, manifest);
+    const [events, wars] = await Promise.all([
+      fetchEvents(tilesUrl, manifest),
+      fetchWars(tilesUrl, manifest),
+    ]);
     if (this.#removed) return;
     this.#map.addSource('events', {
       type: 'geojson',
@@ -720,7 +739,7 @@ export class HistoryMap {
     );
     this.#events = events;
     this.#showEvents();
-    onEvents?.(events);
+    onEvents?.(events, wars);
   }
 
   #showEvents(): void {
@@ -742,6 +761,15 @@ export class HistoryMap {
         properties: { name, kind },
       })),
     });
+  }
+
+  /** Moves the map to see all of these points. */
+  focusPoints(points: readonly City['point'][], left = 0): void {
+    const bounds = new LngLatBounds();
+    for (const point of points) bounds.extend(point);
+    if (bounds.isEmpty()) return;
+    const [west, south, east, north] = bounds.toArray().flat() as [number, number, number, number];
+    this.frame([west, south, east, north], left, 5);
   }
 
   /** Moves the map to see the legs that it has in this year. */
@@ -834,7 +862,7 @@ export class HistoryMap {
           'source-layer': 'territories',
           paint: {
             'fill-antialias': false,
-            'fill-color': territoryColour,
+            'fill-color': shownColour,
             'fill-opacity': whenOn(0.8),
           },
         },
@@ -905,15 +933,15 @@ export class HistoryMap {
   /** Touches only the territories that change. */
   #turnOn(index: number, epoch: LoadedEpoch, territories: readonly Territory[]): void {
     const source = sourceOf(index);
-    const next = new Map(territories.map((one) => [one.id, this.#isDim(one)]));
+    const next = new Map(territories.map((one) => [one.id, this.#lookOf(one)]));
     const composed = new Set(epoch.territories.filter((x) => x.composed).map(({ id }) => id));
-    const set = (id: number, on: boolean, dim: boolean) =>
+    const set = (id: number, on: boolean, look: Look) =>
       this.#map.setFeatureState(
         { source, sourceLayer: composed.has(id) ? 'realms' : 'territories', id },
-        { on, dim },
+        { on, dim: look === DIM, side: Math.max(look, 0) },
       );
-    for (const id of epoch.on.keys()) if (!next.has(id)) set(id, false, false);
-    for (const [id, dim] of next) if (epoch.on.get(id) !== dim) set(id, true, dim);
+    for (const id of epoch.on.keys()) if (!next.has(id)) set(id, false, 0);
+    for (const [id, look] of next) if (epoch.on.get(id) !== look) set(id, true, look);
     epoch.on = next;
   }
 }

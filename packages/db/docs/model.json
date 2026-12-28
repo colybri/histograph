@@ -1,0 +1,919 @@
+{
+  "common": {
+    "id": "Identificador.",
+    "slug": "Dirección en el mapa y en la API. No cambia aunque cambie el nombre.",
+    "name_es": "Nombre en español.",
+    "name_en": "Nombre en inglés, si se conoce.",
+    "valid": "Días en que vale. Incluye el primero y excluye el último, en calendario gregoriano.",
+    "layer": "Orden en que se aplicó. La versión de más arriba tapa a las demás, y lo importado va debajo de todo.",
+    "current": "Si es la versión que cuenta. Solo hay una.",
+    "holds": "Falso si dice que nunca existió, y entonces sale del mapa.",
+    "shown": "Los años de `valid` que ninguna versión posterior tapa.",
+    "change_id": "Cambio del panel del que viene. Vacío si es importado.",
+    "import_batch_id": "Importación de la que viene. Vacío si es de un cambio.",
+    "position": "Orden dentro de su grupo, desde 0.",
+    "version_id": "Versión a la que pertenece.",
+    "entity_id": "Entidad a la que se refiere.",
+    "created_at": "Cuándo se creó.",
+    "updated_at": "Cuándo se tocó por última vez.",
+    "locator": "Página, capítulo o registro dentro de la fuente.",
+    "dated": "La fecha como la da la fuente, en EDTF. `1200~` es hacia 1200.",
+    "calendar": "Calendario de la fuente.",
+    "result": "Cómo acabó, en español.",
+    "location": "Punto, con longitud y latitud.",
+    "geom": "Su forma, con longitud y latitud.",
+    "hue": "Color en el mapa.",
+    "shade": "Tono del color, para distinguir a los miembros de un imperio."
+  },
+  "groups": [
+    { "id": "estados", "name": "Estados y regiones" },
+    { "id": "lugares", "name": "Ciudades, nombres y disputas" },
+    { "id": "rutas", "name": "Rutas" },
+    { "id": "guerras", "name": "Guerras y sucesos" },
+    { "id": "fuentes", "name": "Fuentes" },
+    { "id": "cambios", "name": "Cambios del panel" },
+    { "id": "acceso", "name": "Personas y acceso" }
+  ],
+  "tables": {
+    "entity": {
+      "group": "estados",
+      "text": "Todo lo que tiene página propia: un estado, una región o una ciudad. Lo que cambia con los años está en sus versiones.",
+      "columns": {
+        "kind": "Qué es: `polity` (estado), `region` o `city`.",
+        "wikidata_id": "Su identificador en Wikidata.",
+        "status": "Si está publicada, o `merged` si se unió a otra.",
+        "merged_into": "La que tiene ahora lo suyo, si se unió a otra.",
+        "general_name_es": "Cómo se llama donde no hay año, como «Francia». Vacío si basta el último nombre.",
+        "general_name_en": "Lo mismo, en inglés.",
+        "change_id": "Cambio que la creó. Vacío si es importada."
+      }
+    },
+    "territory_version": {
+      "group": "estados",
+      "text": "Unas fronteras durante unos años. Una entidad no puede mostrar dos a la vez: lo impide la base de datos.",
+      "columns": {
+        "hypothesis": "Para guardar versiones que se contradicen. El mapa muestra `main`.",
+        "date_precision": "Lo exactas que son sus fechas.",
+        "area_km2": "Superficie, que calcula la base de datos.",
+        "border_precision": "Lo exactas que son las fronteras. El mapa las dibuja más o menos difusas.",
+        "composed": "Si es el contorno de un imperio, cuyo terreno tienen sus miembros.",
+        "status": "Si está publicada."
+      }
+    },
+    "name_version": {
+      "group": "estados",
+      "text": "Cómo se llamó una entidad durante unos años.",
+      "columns": { "lang": "Idioma: `es` o `en`.", "name": "El nombre." }
+    },
+    "general_name_version": {
+      "group": "estados",
+      "text": "Cada nombre general que ha tenido una entidad. El que cuenta está en `entity`."
+    },
+    "colour_version": {
+      "group": "estados",
+      "text": "Cada color que se ha dado a una entidad. El que cuenta está en `entity`."
+    },
+    "kind_version": {
+      "group": "estados",
+      "text": "Cada vez que una entidad ha pasado de estado a región, o al revés.",
+      "columns": { "kind": "En qué se convirtió." }
+    },
+    "stage_version": {
+      "group": "estados",
+      "text": "Una versión de todas las etapas de un estado. Se editan juntas para que siempre encajen."
+    },
+    "stage": {
+      "group": "estados",
+      "text": "Una etapa: un nombre con años, como la República en Roma. No tiene fronteras y puede ir dentro de otra.",
+      "columns": {
+        "parent": "Posición de la etapa que la contiene.",
+        "source_id": "Fuente de esta etapa."
+      }
+    },
+    "entity_relation": {
+      "group": "estados",
+      "text": "Que una entidad tuvo una relación con otra durante unos años: ser vasallo, capital o parte de ella.",
+      "columns": {
+        "subject_id": "Quién la tiene.",
+        "object_id": "Con quién.",
+        "type": "De qué tipo es.",
+        "attributes": "Datos propios del tipo, como si se dedujo de las fronteras."
+      }
+    },
+    "relation_type": {
+      "group": "estados",
+      "text": "Los tipos de relación. Los administradores añaden otros desde el panel.",
+      "columns": {
+        "code": "Identificador del tipo.",
+        "subject_kind": "Qué clase de entidad la tiene.",
+        "object_kind": "Con qué clase de entidad.",
+        "name": "Cómo se lee desde quien la tiene: «Vasallo de».",
+        "inverse": "Cómo se lee desde el otro lado: «Sus vasallos».",
+        "both_ways": "Si vale igual en los dos sentidos, como una alianza.",
+        "custom": "Si se añadió desde el panel.",
+        "regions": "Si también la puede tener una región, y no solo un estado."
+      }
+    },
+    "entity_name": {
+      "group": "estados",
+      "text": "Los nombres que se ven, sin los años que tapa otro.",
+      "columns": { "lang": "Idioma.", "name": "El nombre." }
+    },
+    "state_territory": {
+      "group": "estados",
+      "text": "Las fronteras publicadas de los estados, con el imperio al que pertenecen. De ellas se deduce el estado de cada ciudad.",
+      "columns": {
+        "realm_id": "Imperio del que forma parte en esos años.",
+        "area_km2": "Superficie.",
+        "composed": "Si es el contorno de un imperio.",
+        "border_precision": "Lo exactas que son las fronteras."
+      }
+    },
+    "map_territory": {
+      "group": "estados",
+      "text": "Lo que se dibuja: las fronteras de estados y regiones, partidas cada vez que cambia su color.",
+      "columns": {
+        "realm_id": "Imperio del que forma parte en esos años.",
+        "area_km2": "Superficie.",
+        "composed": "Si es el contorno de un imperio.",
+        "border_precision": "Lo exactas que son las fronteras.",
+        "painted_as": "Estado cuyo color toma: el suyo, o el del que tiene la región."
+      }
+    },
+    "map_relation": {
+      "group": "estados",
+      "text": "Las relaciones que se ven, sin los años que tapa otra versión.",
+      "columns": {
+        "subject_id": "Quién la tiene.",
+        "object_id": "Con quién.",
+        "type": "De qué tipo es.",
+        "attributes": "Datos propios del tipo."
+      }
+    },
+    "city_version": {
+      "group": "lugares",
+      "text": "El punto de una ciudad y sus años. A qué estado pertenece es una relación, `located_in`.",
+      "columns": {
+        "since": "Qué se sabe de su primer año: si se fundó, si aparece en un texto o si ya estaba habitada.",
+        "prominence": "Importancia, para decidir qué ciudades se ven de lejos."
+      }
+    },
+    "city": {
+      "group": "lugares",
+      "text": "La versión actual de cada ciudad.",
+      "columns": { "since": "Qué se sabe de su primer año.", "prominence": "Importancia." }
+    },
+    "place_name_version": {
+      "group": "lugares",
+      "text": "Un topónimo o un etnónimo: un nombre en un punto aproximado, sin fronteras.",
+      "columns": {
+        "place_name_id": "El nombre, que es el mismo en todas sus versiones.",
+        "kind": "Si nombra un lugar (`toponym`) o un pueblo (`ethnonym`).",
+        "used_by_id": "Estado que usaba ese nombre.",
+        "refers_to_id": "Ciudad o región a la que se refiere, si se sabe."
+      }
+    },
+    "place_name": {
+      "group": "lugares",
+      "text": "La versión actual de cada topónimo y etnónimo.",
+      "columns": {
+        "kind": "Si nombra un lugar o un pueblo.",
+        "used_by_id": "Estado que usaba ese nombre. Si se unió a otro, el que lo recibió.",
+        "refers_to_id": "Ciudad o región a la que se refiere."
+      }
+    },
+    "dispute_version": {
+      "group": "lugares",
+      "text": "Una zona en disputa. No es de nadie en el modelo: el mapa la raya sobre el color que dé la fuente.",
+      "columns": {
+        "dispute_id": "La disputa, que es la misma en todas sus versiones.",
+        "reference_url": "Dónde se explican las fechas y las partes de una importada."
+      }
+    },
+    "dispute_party": {
+      "group": "lugares",
+      "text": "Quién controla una zona en disputa y quién la reclama.",
+      "columns": {
+        "role": "Si la controla (`controls`) o la reclama (`claims`).",
+        "name": "Nombre, en español.",
+        "entity_id": "Su estado o su región, si está en el mapa."
+      }
+    },
+    "dispute": {
+      "group": "lugares",
+      "text": "La versión actual de cada disputa.",
+      "columns": { "reference_url": "Dónde se explican las fechas y las partes." }
+    },
+    "sea": { "group": "lugares", "text": "El mar, para recortar lo que se dibuja en el panel." },
+    "route_version": {
+      "group": "rutas",
+      "text": "Una vía, un río o una ruta comercial.",
+      "columns": {
+        "route_id": "La ruta, que es la misma en todas sus versiones.",
+        "kind": "Qué es: vía, río o ruta comercial."
+      }
+    },
+    "route_leg": { "group": "rutas", "text": "Un tramo de una ruta: una línea con sus años." },
+    "route_state": {
+      "group": "rutas",
+      "text": "Un estado o una región asociados a una ruta. Solo un río puede no tener ninguno."
+    },
+    "route": {
+      "group": "rutas",
+      "text": "La versión actual de cada ruta.",
+      "columns": { "kind": "Qué es." }
+    },
+    "war_version": {
+      "group": "guerras",
+      "text": "Una guerra, una guerra civil o una revuelta. Dura un tiempo, y puede ser parte de otra mayor.",
+      "columns": {
+        "war_id": "La guerra, que es la misma en todas sus versiones.",
+        "kind": "Qué es: guerra, guerra civil, revuelta u otro conflicto.",
+        "parent_id": "Guerra mayor de la que es parte: la segunda guerra púnica, de las guerras púnicas."
+      }
+    },
+    "war_side": {
+      "group": "guerras",
+      "text": "Un bando de una guerra. Hay al menos dos.",
+      "columns": { "name": "Nombre del bando, en español.", "won": "Si venció." }
+    },
+    "war_member": {
+      "group": "guerras",
+      "text": "Quién estuvo en un bando y cuándo. El mismo puede estar en los dos, en años distintos, como Italia en 1943.",
+      "columns": {
+        "side": "Posición de su bando.",
+        "name": "Nombre, en español.",
+        "entity_id": "Su estado o su región, si está en el mapa.",
+        "joined": "Cuándo entró, en EDTF. Vacío si estuvo desde el principio.",
+        "withdrew": "Cuándo salió, en EDTF. Vacío si estuvo hasta el final."
+      }
+    },
+    "war": {
+      "group": "guerras",
+      "text": "La versión actual de cada guerra.",
+      "columns": { "kind": "Qué es.", "parent_id": "Guerra mayor de la que es parte." }
+    },
+    "event_version": {
+      "group": "guerras",
+      "text": "Lo que pasó en un punto: una batalla, un asedio, un tratado u otra cosa. Puede durar un día o varios años.",
+      "columns": {
+        "event_id": "El suceso, que es el mismo en todas sus versiones.",
+        "kind": "Qué es: batalla, asedio, tratado u otra cosa.",
+        "place_id": "Ciudad donde fue, si está en el mapa.",
+        "war_id": "Guerra de la que fue parte. Si la guerra sale del mapa, el suceso se queda sin ella.",
+        "forms": "Cómo se luchó en una batalla: por tierra, por mar, por aire o con bombardeo. Puede ser de varias formas a la vez.",
+        "siege_id": "Asedio del que fue parte una batalla."
+      }
+    },
+    "event_party": {
+      "group": "guerras",
+      "text": "Quién participó en un suceso.",
+      "columns": {
+        "role": "Su papel: atacante, defensor, firmante, mediador u otro.",
+        "name": "Nombre, en español.",
+        "entity_id": "Su estado o su región, si está en el mapa.",
+        "leaders": "Quién lo mandaba.",
+        "won": "Si venció."
+      }
+    },
+    "event": {
+      "group": "guerras",
+      "text": "La versión actual de cada suceso.",
+      "columns": {
+        "kind": "Qué es.",
+        "place_id": "Ciudad donde fue.",
+        "war_id": "Guerra de la que fue parte.",
+        "forms": "Cómo se luchó en una batalla.",
+        "siege_id": "Asedio del que fue parte una batalla."
+      }
+    },
+    "source": {
+      "group": "fuentes",
+      "text": "Un libro, una web o un conjunto de datos, con su licencia.",
+      "columns": {
+        "code": "Identificador corto.",
+        "title": "Título.",
+        "version": "Edición o versión.",
+        "url": "Dirección en la web.",
+        "license": "Licencia.",
+        "attribution": "Cómo hay que citarla.",
+        "change_id": "Cambio que la cita. Vacío si es de una importación."
+      }
+    },
+    "import_batch": {
+      "group": "fuentes",
+      "text": "Una importación de datos.",
+      "columns": {
+        "source_id": "Fuente importada.",
+        "checksum": "Huella del fichero, para no importarlo dos veces.",
+        "imported_at": "Cuándo se hizo."
+      }
+    },
+    "citation": {
+      "group": "fuentes",
+      "text": "Qué fuente respalda una versión. Cada fila señala una sola.",
+      "columns": {
+        "source_id": "La fuente.",
+        "territory_version_id": "Las fronteras que respalda.",
+        "entity_relation_id": "La relación que respalda.",
+        "city_version_id": "La ciudad que respalda.",
+        "dispute_version_id": "La disputa que respalda.",
+        "place_name_version_id": "El topónimo o el etnónimo que respalda.",
+        "route_version_id": "La ruta que respalda.",
+        "event_version_id": "El suceso que respalda.",
+        "war_version_id": "La guerra que respalda."
+      }
+    },
+    "change": {
+      "group": "cambios",
+      "text": "Un cambio hecho en el panel o en la API. No toca el mapa hasta que se publica. Lo que cambia está en la tabla de su clase.",
+      "columns": {
+        "status": "En qué punto está, de borrador a publicado, rechazado o deshecho.",
+        "author_id": "Quién lo hizo.",
+        "entity_id": "Lo que cambia. Vacío si añade algo nuevo.",
+        "new_name_es": "Nombre en español de lo que añade.",
+        "new_name_en": "Nombre en inglés de lo que añade.",
+        "new_wikidata_id": "Identificador en Wikidata de lo que añade.",
+        "new_region": "Si lo que añade es una región, y no un estado.",
+        "source_title": "Título de su fuente, obligatorio.",
+        "source_url": "Dirección de su fuente.",
+        "note": "Nota para quien lo revise.",
+        "published_at": "Cuándo se publicó.",
+        "applied_at": "Cuándo llegó al mapa.",
+        "problem": "Por qué no se pudo aplicar.",
+        "api_key_id": "Clave de la API con que se envió.",
+        "idempotency_key": "Para que repetir un envío no lo duplique.",
+        "batch_id": "Lote al que pertenece.",
+        "batch_row": "Su fila en el fichero del lote."
+      }
+    },
+    "change_event": {
+      "group": "cambios",
+      "text": "El historial de un cambio: quién dio cada paso y cuándo.",
+      "columns": {
+        "change_id": "El cambio.",
+        "member_id": "Quién dio el paso.",
+        "step": "Qué paso fue: enviar, reabrir, rechazar, publicar o deshacer.",
+        "note": "Lo que escribió al darlo."
+      }
+    },
+    "change_batch": {
+      "group": "cambios",
+      "text": "Un lote de cambios que se revisan y se publican juntos. Sale de un fichero, de pasar una región a otro estado o de unir estados.",
+      "columns": {
+        "name": "Nombre del lote.",
+        "format": "De qué sale.",
+        "content": "El fichero, hasta que se procesa.",
+        "status": "Si espera, está hecho o ha fallado.",
+        "errors": "Los errores de cada fila.",
+        "member_id": "Quién lo envió.",
+        "api_key_id": "Clave de la API con que se envió.",
+        "idempotency_key": "Para que repetir un envío no lo duplique."
+      }
+    },
+    "map_update": {
+      "group": "cambios",
+      "text": "Una sola fila: lo que los ficheros del mapa aún no tienen.",
+      "columns": {
+        "single": "Siempre verdadero, para que solo haya una fila.",
+        "pending": "Si hay algo por publicar.",
+        "years": "Años que hay que volver a generar.",
+        "imported_at": "Cuándo terminó la importación. Antes no se aplica ningún cambio."
+      }
+    },
+    "change_territory": {
+      "group": "cambios",
+      "text": "Las fronteras de un estado o de una región.",
+      "columns": {
+        "area_km2": "Superficie, que calcula la base de datos.",
+        "border_precision": "Lo exactas que son las fronteras.",
+        "composed": "Si es el contorno de un imperio."
+      }
+    },
+    "change_name": {
+      "group": "cambios",
+      "text": "Cómo se llamó una entidad.",
+      "columns": { "is_general": "Si es el nombre general, y no el de unos años." }
+    },
+    "change_colour": { "group": "cambios", "text": "El color de un estado y su tono." },
+    "change_kind": {
+      "group": "cambios",
+      "text": "Pasar una entidad de estado a región, o al revés.",
+      "columns": { "kind": "En qué se convierte." }
+    },
+    "change_merge": {
+      "group": "cambios",
+      "text": "Unir un estado o una región a otro.",
+      "columns": { "into_id": "El que se queda." }
+    },
+    "change_stages": { "group": "cambios", "text": "Todas las etapas que tendrá un estado." },
+    "change_stage": {
+      "group": "cambios",
+      "text": "Cada una de esas etapas.",
+      "columns": { "parent": "Posición de la etapa que la contiene." }
+    },
+    "change_relation": {
+      "group": "cambios",
+      "text": "Que una entidad tuvo una relación con otra, o que no la tuvo.",
+      "columns": { "type": "Tipo de relación.", "object_id": "Con quién." }
+    },
+    "change_city": {
+      "group": "cambios",
+      "text": "El punto de una ciudad y sus años.",
+      "columns": { "since": "Qué se sabe de su primer año." }
+    },
+    "change_place_name": {
+      "group": "cambios",
+      "text": "Todo lo que el mapa tendrá de un topónimo o un etnónimo.",
+      "columns": {
+        "kind": "Si nombra un lugar o un pueblo.",
+        "used_by_id": "Estado que usaba ese nombre.",
+        "refers_to_id": "Ciudad o región a la que se refiere."
+      }
+    },
+    "change_dispute": {
+      "group": "cambios",
+      "text": "Todo lo que el mapa tendrá de una zona en disputa."
+    },
+    "change_dispute_party": {
+      "group": "cambios",
+      "text": "Quién la controla y quién la reclama.",
+      "columns": {
+        "role": "Si la controla o la reclama.",
+        "name": "Nombre, en español.",
+        "valid": "Sus años. Vacío para todos los de la disputa."
+      }
+    },
+    "change_route": {
+      "group": "cambios",
+      "text": "Todo lo que el mapa tendrá de una ruta.",
+      "columns": { "kind": "Vía, río o ruta comercial." }
+    },
+    "change_route_leg": {
+      "group": "cambios",
+      "text": "Sus tramos.",
+      "columns": { "valid": "Sus años. Vacío para todos los de la ruta." }
+    },
+    "change_route_state": {
+      "group": "cambios",
+      "text": "Sus estados y sus regiones.",
+      "columns": { "valid": "Sus años. Vacío para todos los de la ruta." }
+    },
+    "change_war": {
+      "group": "cambios",
+      "text": "Todo lo que el mapa tendrá de una guerra.",
+      "columns": {
+        "kind": "Guerra, guerra civil, revuelta u otro conflicto.",
+        "parent_id": "Guerra mayor de la que es parte."
+      }
+    },
+    "change_war_side": {
+      "group": "cambios",
+      "text": "Sus bandos.",
+      "columns": { "name": "Nombre del bando, en español.", "won": "Si venció." }
+    },
+    "change_war_member": {
+      "group": "cambios",
+      "text": "Los miembros de cada bando.",
+      "columns": {
+        "side": "Posición de su bando.",
+        "name": "Nombre, en español.",
+        "joined": "Cuándo entró. Vacío si estuvo desde el principio.",
+        "withdrew": "Cuándo salió. Vacío si estuvo hasta el final."
+      }
+    },
+    "change_dated_event": {
+      "group": "cambios",
+      "text": "Todo lo que el mapa tendrá de una batalla, un asedio, un tratado u otro suceso. No es `change_event`, que es el historial.",
+      "columns": {
+        "kind": "Batalla, asedio, tratado u otra cosa.",
+        "place_id": "Ciudad donde fue.",
+        "war_id": "Guerra de la que fue parte.",
+        "forms": "Cómo se luchó en una batalla.",
+        "siege_id": "Asedio del que fue parte una batalla."
+      }
+    },
+    "change_dated_event_party": {
+      "group": "cambios",
+      "text": "Quién participó.",
+      "columns": {
+        "role": "Su papel.",
+        "name": "Nombre, en español.",
+        "leaders": "Quién lo mandaba.",
+        "won": "Si venció."
+      }
+    },
+    "member": {
+      "group": "acceso",
+      "text": "Quién puede usar el panel.",
+      "columns": {
+        "name": "Nombre.",
+        "email": "Correo, con el que entra.",
+        "role": "Lector, editor o administrador.",
+        "active": "Si puede entrar.",
+        "email_verified": "Lo pide Better Auth.",
+        "image": "Lo pide Better Auth. No se usa."
+      }
+    },
+    "api_key": {
+      "group": "acceso",
+      "text": "Una clave para usar la API en nombre de una persona.",
+      "columns": {
+        "name": "Para qué es.",
+        "hash": "La clave, con hash.",
+        "member_id": "De quién es.",
+        "can_publish": "Si puede publicar, y no solo proponer.",
+        "expires_at": "Cuándo caduca.",
+        "revoked_at": "Cuándo se anuló.",
+        "last_used_at": "Cuándo se usó por última vez."
+      }
+    },
+    "member_session": {
+      "group": "acceso",
+      "text": "Una sesión abierta. La gestiona Better Auth.",
+      "columns": {
+        "member_id": "De quién es.",
+        "token": "Lo que identifica la sesión en el navegador.",
+        "expires_at": "Cuándo caduca.",
+        "ip_address": "Dirección desde la que se abrió.",
+        "user_agent": "Navegador desde el que se abrió."
+      }
+    },
+    "member_credential": {
+      "group": "acceso",
+      "text": "La contraseña de una persona. La gestiona Better Auth, que pide varias columnas que aquí no se usan.",
+      "columns": {
+        "member_id": "De quién es.",
+        "provider_id": "Forma de entrar.",
+        "account_id": "Identificador en esa forma de entrar.",
+        "password_hash": "La contraseña, con hash.",
+        "access_token": "No se usa.",
+        "refresh_token": "No se usa.",
+        "id_token": "No se usa.",
+        "access_token_expires_at": "No se usa.",
+        "refresh_token_expires_at": "No se usa.",
+        "scope": "No se usa."
+      }
+    },
+    "member_link": {
+      "group": "acceso",
+      "text": "Un enlace de un solo uso para elegir la contraseña. Lo gestiona Better Auth.",
+      "columns": {
+        "identifier": "Para qué es, con hash.",
+        "value": "De quién es.",
+        "expires_at": "Cuándo caduca."
+      }
+    }
+  },
+  "links": {
+    "event_version.war_id": "war_version.war_id",
+    "event_version.siege_id": "event_version.event_id",
+    "war_version.parent_id": "war_version.war_id",
+    "change_dated_event.war_id": "war_version.war_id",
+    "change_dated_event.siege_id": "event_version.event_id",
+    "change_dated_event.place_id": "entity.id",
+    "change_dated_event_party.entity_id": "entity.id",
+    "change_war.parent_id": "war_version.war_id",
+    "change_war_member.entity_id": "entity.id",
+    "change.entity_id": "entity.id",
+    "change_relation.object_id": "entity.id",
+    "change_merge.into_id": "entity.id",
+    "change_place_name.used_by_id": "entity.id",
+    "change_place_name.refers_to_id": "entity.id",
+    "change_route_state.entity_id": "entity.id",
+    "change_dispute_party.entity_id": "entity.id"
+  },
+  "diagrams": [
+    {
+      "id": "estados",
+      "title": "Estados y regiones",
+      "text": "Todo gira alrededor de `entity`. El nombre, las fronteras, las etapas y las relaciones valen durante unos años.",
+      "columns": [
+        ["name_version", "general_name_version", "colour_version", "kind_version"],
+        ["entity"],
+        ["territory_version", "entity_relation"],
+        ["stage_version", "stage", "relation_type"]
+      ]
+    },
+    {
+      "id": "guerras",
+      "title": "Guerras y sucesos",
+      "text": "Una guerra puede contener otras y tiene bandos con miembros. Una batalla puede ser de una guerra, de un asedio, de los dos o de ninguno.",
+      "columns": [
+        ["war_member", "war_side"],
+        ["war_version"],
+        ["event_version"],
+        ["event_party", "entity"]
+      ]
+    },
+    {
+      "id": "lugares",
+      "title": "Ciudades, nombres y disputas",
+      "text": "Una ciudad es una entidad. Los topónimos, los etnónimos y las disputas no lo son, pero señalan a las que nombran.",
+      "columns": [
+        ["city_version", "place_name_version"],
+        ["entity"],
+        ["dispute_party", "dispute_version"]
+      ]
+    },
+    {
+      "id": "rutas",
+      "title": "Rutas",
+      "text": "Una ruta se compone de tramos, y tanto los tramos como los estados pueden tener sus propios años.",
+      "columns": [["route_leg", "route_version"], ["route_state"], ["entity"]]
+    },
+    {
+      "id": "fuentes",
+      "title": "Fuentes",
+      "text": "Todo lo que el mapa muestra cita su fuente.",
+      "columns": [
+        ["import_batch", "source"],
+        ["citation"],
+        ["territory_version", "entity_relation", "city_version"],
+        ["place_name_version", "route_version"],
+        ["event_version", "war_version", "dispute_version"]
+      ]
+    },
+    {
+      "id": "cambios",
+      "title": "Cambios y acceso",
+      "text": "Un cambio tiene autor, fuente e historial. Lo que cambia está en la tabla de su clase, que se ve en el recorrido de un dato.",
+      "columns": [
+        ["change_event", "change_batch"],
+        ["change"],
+        ["member", "api_key"],
+        ["member_session", "member_credential"]
+      ]
+    }
+  ],
+  "flow": [
+    {
+      "editor": "Fronteras de un estado o de una región",
+      "change": ["change_territory"],
+      "version": ["entity", "territory_version"],
+      "view": ["state_territory", "map_territory"],
+      "map": "Fronteras"
+    },
+    {
+      "editor": "Nombre",
+      "change": ["change_name"],
+      "version": ["name_version", "general_name_version"],
+      "view": ["entity_name"],
+      "map": "Fronteras"
+    },
+    {
+      "editor": "Color",
+      "change": ["change_colour"],
+      "version": ["colour_version", "entity"],
+      "view": ["map_territory"],
+      "map": "Fronteras"
+    },
+    {
+      "editor": "Estado o región",
+      "change": ["change_kind"],
+      "version": ["kind_version", "entity"],
+      "view": ["map_territory"],
+      "map": "Fronteras"
+    },
+    {
+      "editor": "Unir estados",
+      "change": ["change_merge", "change_stages"],
+      "version": ["entity", "territory_version", "stage_version"],
+      "view": ["map_territory"],
+      "map": "Fronteras"
+    },
+    {
+      "editor": "Etapas",
+      "change": ["change_stages", "change_stage"],
+      "version": ["stage_version", "stage"],
+      "view": [],
+      "map": "Fichas"
+    },
+    {
+      "editor": "Relación",
+      "change": ["change_relation"],
+      "version": ["entity_relation"],
+      "view": ["map_relation"],
+      "map": "Fichas"
+    },
+    {
+      "editor": "Ciudad",
+      "change": ["change_city"],
+      "version": ["entity", "city_version"],
+      "view": ["city"],
+      "map": "Ciudades"
+    },
+    {
+      "editor": "Topónimo o etnónimo",
+      "change": ["change_place_name"],
+      "version": ["place_name_version"],
+      "view": ["place_name"],
+      "map": "Topónimos y etnónimos"
+    },
+    {
+      "editor": "Zona en disputa",
+      "change": ["change_dispute", "change_dispute_party"],
+      "version": ["dispute_version", "dispute_party"],
+      "view": ["dispute"],
+      "map": "Zonas en disputa"
+    },
+    {
+      "editor": "Ruta",
+      "change": ["change_route", "change_route_leg", "change_route_state"],
+      "version": ["route_version", "route_leg", "route_state"],
+      "view": ["route"],
+      "map": "Rutas"
+    },
+    {
+      "editor": "Guerra",
+      "change": ["change_war", "change_war_side", "change_war_member"],
+      "version": ["war_version", "war_side", "war_member"],
+      "view": ["war"],
+      "map": "Guerras y sucesos"
+    },
+    {
+      "editor": "Suceso",
+      "change": ["change_dated_event", "change_dated_event_party"],
+      "version": ["event_version", "event_party"],
+      "view": ["event"],
+      "map": "Guerras y sucesos"
+    }
+  ],
+  "concepts": {
+    "columns": [
+      ["cargo", "persona", "casa", "dinastia"],
+      ["estado", "region", "lugar", "nombre", "ruta"],
+      ["bando", "guerra", "disputa"],
+      ["batalla", "asedio", "tratado"],
+      ["campana", "movimiento", "fuente"]
+    ],
+    "nodes": {
+      "estado": {
+        "name": "Estado",
+        "state": "done",
+        "text": "Un reino, un imperio o una república, con sus fronteras de cada año.",
+        "rows": [
+          ["Nombre de cada época", "1..n"],
+          ["Fronteras con años", "0..n"],
+          ["Etapas", "0..n"],
+          ["Color", "1"],
+          ["Da lugar a", "0..n", "estado"]
+        ]
+      },
+      "region": {
+        "name": "Región",
+        "state": "done",
+        "text": "Una satrapía, un condado o una provincia. Conserva su historia cuando cambia de estado.",
+        "rows": [
+          ["Nombre de cada época", "1..n"],
+          ["Fronteras con años", "0..n"],
+          ["Parte, vasalla o controlada por", "0..n", "estado"],
+          ["Dentro de", "0..n", "region"]
+        ]
+      },
+      "lugar": {
+        "name": "Ciudad",
+        "state": "done",
+        "text": "Un punto con sus años.",
+        "rows": [
+          ["Punto y años", "1"],
+          ["Pertenece a", "0..n", "estado"],
+          ["Capital de", "0..n", "estado"]
+        ]
+      },
+      "nombre": {
+        "name": "Topónimo o etnónimo",
+        "state": "done",
+        "text": "Cómo llamaba un estado a un lugar o a un pueblo.",
+        "rows": [
+          ["Punto y años", "1"],
+          ["Lo usaba", "1", "estado"],
+          ["Se refiere a", "0..1", "lugar"]
+        ]
+      },
+      "ruta": {
+        "name": "Ruta",
+        "state": "done",
+        "text": "Una vía, un río o una ruta comercial.",
+        "rows": [["Tipo", "1"], ["Tramos con años", "1..n"], ["Asociada a", "0..n", "estado"]]
+      },
+      "disputa": {
+        "name": "Zona en disputa",
+        "state": "done",
+        "text": "Un terreno que reclaman varios.",
+        "rows": [
+          ["Zona y años", "1"],
+          ["La controla", "0..n", "estado"],
+          ["La reclama", "0..n", "estado"]
+        ]
+      },
+      "guerra": {
+        "name": "Guerra",
+        "state": "done",
+        "text": "Un conflicto con inicio y final, que puede contener otros.",
+        "rows": [
+          ["Tipo", "1"],
+          ["Inicio y final", "1"],
+          ["Resultado", "0..1"],
+          ["Parte de", "0..1", "guerra"]
+        ]
+      },
+      "bando": {
+        "name": "Bando",
+        "state": "done",
+        "text": "Quienes lucharon juntos. Cada miembro puede entrar tarde, salir antes o cambiar de bando.",
+        "rows": [
+          ["De la guerra", "1", "guerra"],
+          ["Venció", "sí / no"],
+          ["Miembros, con entrada y salida", "1..n", "estado"]
+        ]
+      },
+      "campana": {
+        "name": "Campaña",
+        "state": "next",
+        "text": "El avance de un ejército. Es de un solo bando, y la respuesta del rival es otra campaña.",
+        "rows": [
+          ["De la guerra", "0..1", "guerra"],
+          ["Del bando", "1", "bando"],
+          ["Inicio y final", "1"],
+          ["Quién la dirigió", "0..n"],
+          ["Resultado", "0..1"]
+        ]
+      },
+      "movimiento": {
+        "name": "Movimiento",
+        "state": "next",
+        "text": "Una flecha en el mapa, del color de su bando.",
+        "rows": [
+          ["De la campaña", "1", "campana"],
+          ["Trazado", "1"],
+          ["Salida y llegada", "1"],
+          ["Fuente propia", "1", "fuente"]
+        ]
+      },
+      "batalla": {
+        "name": "Batalla",
+        "state": "done",
+        "text": "Terrestre, marítima, aérea o bombardeo, o varias cosas a la vez.",
+        "rows": [
+          ["Lugar y fecha", "1"],
+          ["Tipos", "0..4"],
+          ["Participantes y resultado", "0..n"],
+          ["De la guerra", "0..1", "guerra"],
+          ["En el asedio", "0..1", "asedio"],
+          ["En las campañas (falta)", "0..n", "campana"]
+        ]
+      },
+      "asedio": {
+        "name": "Asedio",
+        "state": "done",
+        "text": "Tiene inicio y final, y puede contener batallas y bombardeos.",
+        "rows": [
+          ["Lugar, inicio y final", "1"],
+          ["Participantes y resultado", "0..n"],
+          ["De la guerra", "0..1", "guerra"]
+        ]
+      },
+      "tratado": {
+        "name": "Tratado",
+        "state": "done",
+        "text": "Un acuerdo con sus firmantes.",
+        "rows": [["Lugar y fecha", "1"], ["Firmantes", "0..n"], ["De la guerra", "0..1", "guerra"]]
+      },
+      "fuente": {
+        "name": "Fuente",
+        "state": "done",
+        "text": "Respalda cada dato del mapa.",
+        "rows": [["Título, dirección y licencia", "1"], ["Página o registro", "1"]]
+      },
+      "persona": {
+        "name": "Persona",
+        "state": "later",
+        "text": "Nacimiento, muerte, padres y uniones.",
+        "rows": [
+          ["Ocupa", "0..n", "cargo"],
+          ["Miembro de", "0..n", "casa"],
+          ["Gobernante de", "0..n", "dinastia"]
+        ]
+      },
+      "casa": {
+        "name": "Casa",
+        "state": "later",
+        "text": "Una familia, con sus ramas y sus escudos.",
+        "rows": [["Rama de", "0..1", "casa"]]
+      },
+      "dinastia": {
+        "name": "Dinastía",
+        "state": "later",
+        "text": "Gobernantes que la historiografía reúne bajo un nombre.",
+        "rows": [["Gobierna", "1..n", "estado"]]
+      },
+      "cargo": {
+        "name": "Cargo",
+        "state": "later",
+        "text": "Rey, cónsul o conde, con sus titulares.",
+        "rows": [["Gobierna", "1", "estado"]]
+      }
+    }
+  }
+}

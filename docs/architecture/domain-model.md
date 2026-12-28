@@ -1,6 +1,6 @@
 # Modelo conceptual
 
-Qué cosas existen en Histograph y cómo se relacionan, sin hablar de tablas. Mario lo aprobó el 27 de diciembre de 2026, y el porqué está en el [ADR 0014](../adr/0014-own-data-model.md). Se programa por partes, y lo que ya hay se describe en el [modelo de datos](data-model.md).
+Qué cosas existen en Histograph y cómo se relacionan, sin hablar de tablas. Mario lo aprobó el 27 de diciembre de 2026, y el porqué está en el [ADR 0014](../adr/0014-own-data-model.md). Se programa por partes, y lo que ya hay se describe en el [modelo de datos](data-model.md). El diagrama con las propiedades de cada pieza está en [data-model.html](data-model.html).
 
 El centro es una capa de territorios, con estados y regiones. Todo lo demás se vincula a ellos durante unos años.
 
@@ -13,6 +13,8 @@ flowchart RL
     nombre["Topónimo o etnónimo"]
     ruta["Ruta"]
     suceso["Suceso"]
+    guerra["Guerra<br/>con bandos"]
+    campana["Campaña"]
   end
   subgraph pantalla["En otra pantalla"]
     cargo["Cargo"]
@@ -29,6 +31,11 @@ flowchart RL
   nombre -->|lo usaba| estado
   ruta -->|asociada a| estado
   suceso -->|ocurre en| lugar
+  suceso -->|parte de| guerra
+  suceso -->|parte de| campana
+  campana -->|parte de| guerra
+  guerra -->|parte de| guerra
+  guerra -->|enfrenta a| estado
   cargo -->|gobierna| estado
   cargo -->|gobierna| region
   persona -->|ocupa| cargo
@@ -60,15 +67,28 @@ Una región tiene su propio inicio, su final y sus fronteras, y conserva su hist
 
 ## Otras capas del mapa
 
-Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos, las rutas y los sucesos, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
+Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos, las rutas, y las guerras con sus sucesos, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
 
 | Pieza | Qué tiene | Con qué se vincula |
 | --- | --- | --- |
 | Lugar | Un punto, un tipo, inicio y fin. Puede ser una ciudad, un castillo, un templo o un yacimiento | Un estado, una región o los dos. El vínculo puede cambiar o terminar |
 | Topónimo | Un nombre en un punto aproximado, inicio y fin. Sin fronteras ni evolución | El estado que usaba ese nombre y, si se sabe, el lugar o la región a que se refiere |
 | Etnónimo | Lo mismo que un topónimo, pero nombra a un pueblo | Igual que un topónimo |
-| Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río, una ruta comercial o una campaña | Uno o varios estados, salvo un río, que puede no tener ninguno. Una campaña, además, con quien la dirigió y sus batallas |
-| Suceso | Lugar, fecha tan exacta como la fuente, resultado y participantes con papeles distintos | Los que participan. Puede causar un vínculo, como un tratado que inicia una alianza |
+| Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río o una ruta comercial | Uno o varios estados, salvo un río, que puede no tener ninguno |
+| Suceso | Lugar, fecha tan exacta como la fuente, resultado y participantes con papeles distintos | Los que participan. Una guerra, un asedio o una campaña. Puede causar un vínculo, como un tratado que inicia una alianza |
+| Guerra | Un tipo, inicio, final, resultado y al menos dos bandos | Los miembros de cada bando, con sus fechas, y una guerra mayor |
+| Campaña | Inicio, final, quién la dirigió, resultado y los movimientos de un ejército | Una guerra, un solo bando y varias batallas |
+
+## Guerras y campañas
+
+Mario aprobó este reparto el 28 de diciembre de 2026.
+
+- Una **guerra** puede contener otras: la segunda guerra púnica es parte de las guerras púnicas.
+- Cada **bando** tiene sus miembros, que pueden entrar tarde, salir antes o cambiar de bando, como Italia en 1943.
+- Una **campaña** es de un solo bando y sigue a un ejército. La respuesta del rival es otra campaña. Se compone de movimientos, cada uno con su trazado, sus fechas y su fuente.
+- Una **batalla** es terrestre, marítima, aérea o un bombardeo, o varias cosas a la vez, como un desembarco. Puede durar meses, y puede estar en varias campañas, porque suele ser donde se cruzan.
+- Un **asedio** tiene inicio y final, y puede contener batallas y bombardeos.
+- La evolución de una guerra se ve en el mapa con sus bandos resaltados, las batallas en su fecha y, si se conoce el avance de las tropas, flechas de cada bando. No se dibuja un frente: las fronteras son las de los estados.
 
 ## Personas, casas, dinastías y cargos
 
@@ -97,8 +117,10 @@ Todo lo anterior se resuelve editando entidades y vínculos, sin tocar el códig
 | Una región se convierte en estado | Crea el estado y lo une a la región con «da lugar a» |
 | Dos estados sobre una región | Añade los dos vínculos en los mismos años, cada uno con su clase |
 | Añadir un topónimo o un etnónimo | Pone el punto en el mapa, los años y el estado que usaba ese nombre |
-| Trazar una ruta o una campaña | Dibuja los tramos con sus años, y enlaza estados, personas y batallas |
-| Añadir una batalla, un asedio o un tratado | Pone el punto en el mapa, la fecha que dé la fuente, quién participó y cómo acabó |
+| Trazar una ruta | Dibuja los tramos con sus años, y enlaza sus estados |
+| Añadir una guerra | Pone sus fechas, sus bandos y quién estuvo en cada uno, y la une a otra mayor si es parte de ella |
+| Trazar una campaña | Dibuja los movimientos de un ejército con sus fechas, y la une a su bando y a sus batallas |
+| Añadir una batalla, un asedio o un tratado | Pone el punto en el mapa, la fecha que dé la fuente, quién participó y cómo acabó, y lo une a su guerra o a su asedio |
 | Varios titulares o pretendientes | Añade un mandato por persona, con sus años y su condición |
 | Una dinastía de varias casas | Crea la dinastía, la vincula a sus estados y añade a cada gobernante, sea de la casa que sea |
 | Fuentes que se contradicen | Añade otra versión del dato y marca la principal |
