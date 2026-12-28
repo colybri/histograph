@@ -12,6 +12,7 @@ query Change($id: ID!) {
     locator
     note
     ... on StateChange {
+      isRegion
       englishName
       wikidataId
       borderPrecision

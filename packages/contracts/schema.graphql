@@ -460,7 +460,7 @@ enum DisputeRole {
   CONTROLS
 }
 
-"""A state, a name that groups several, or a city."""
+"""A state, a region, a name that groups several states, or a city."""
 type Entity {
   """The ones of a state in a year."""
   borders(year: Int!): MultiPolygon
@@ -512,6 +512,11 @@ enum EntityKind {
 
   """A state, or an empire made of several."""
   POLITY
+
+  """
+  A part of a state, such as a county. It can go from one state to another.
+  """
+  REGION
 }
 
 """Someone who can use the panel."""
@@ -754,6 +759,9 @@ input NewCity {
 
 input NewState {
   englishName: String!
+
+  """A region, and not a state."""
+  isRegion: Boolean
 
   """In Spanish."""
   name: String!
@@ -1081,7 +1089,7 @@ input StagesChangeInput {
   stages: [StageInput!]!
 }
 
-"""In those years, the state had these borders."""
+"""In those years, the state or the region had these borders."""
 type StateChange implements Change {
   """The name of the key that sent it. Nothing if it comes from the panel."""
   apiKey: String
@@ -1103,6 +1111,7 @@ type StateChange implements Change {
   from: Int!
   history: [ChangeEvent!]!
   id: ID!
+  isRegion: Boolean!
 
   """
   How many later published changes say something else about the same. Undoing this one leaves them as they are.
@@ -1134,7 +1143,7 @@ type StateChange implements Change {
 }
 
 """
-It has either `slug` or `newState`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+Of a state or of a region. It has either `slug` or `newState`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 input StateChangeInput {
   borderPrecision: BorderPrecision!

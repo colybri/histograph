@@ -139,6 +139,22 @@ Se ha probado en PostgreSQL 16 con fechas desde 4000 a. C.: acepta intervalos co
 
 Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes y condominios. No se trata como error.
 
+## Regiones
+
+Una región es una entidad de clase `region`, con sus nombres y sus versiones de fronteras, como un estado. Sus vínculos son relaciones con años:
+
+| Tipo | Va a | Se lee |
+| --- | --- | --- |
+| `region_part_of` | un estado | Parte del estado |
+| `region_vassal_of` | un estado | Región vasalla de |
+| `region_held_by` | un estado | Controlada de hecho por |
+| `region_inside` | otra región | Dentro de la región |
+| `gives_rise_to` | un estado | Da lugar a |
+
+- El mapa la pinta del color de quien la controla de hecho o, si no hay nadie, del estado del que es parte o, por último, vasalla. Sin vínculo propio sigue a la región que la contiene, y sin ninguno tiene su color.
+- `map_territory` da ese estado en `painted_as`, y parte los años de unas fronteras cada vez que cambia. Lo mismo hace con un estado cuando entra en un imperio o sale de él. Las fronteras guardadas siguen siendo una sola versión.
+- Las ciudades se deducen solo de las fronteras de los estados.
+
 ## Etapas
 
 Una etapa es un nombre con sus años en la historia de un estado, como la República en Roma. No tiene fronteras, puede ir dentro de otra y no comparte años con las de su nivel.
@@ -183,7 +199,7 @@ Los parentescos se guardan en PostgreSQL como cualquier otra relación, con sus 
 
 Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, con su autor, su fuente y su situación. Cada cambio tiene además una fila en una de estas tablas, con sus años:
 
-- `change_territory`: las fronteras de un estado.
+- `change_territory`: las fronteras de un estado o de una región. Si es nueva y es una región, `new_region` lo dice.
 - `change_city`: el punto de una ciudad y qué se sabe de su primer año.
 - `change_relation`: que una entidad tuvo una relación con otra o, con `holds` a falso, que no la tuvo.
 - `change_name`: cómo se llamó un estado o una ciudad, en español, en inglés o en los dos.

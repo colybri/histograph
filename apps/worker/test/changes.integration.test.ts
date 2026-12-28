@@ -90,7 +90,7 @@ async function publish(
     name?: string;
     years?: [number, number];
   } & (
-    | { box: [number, number, number, number] }
+    | { box: [number, number, number, number]; region?: boolean }
     | { point: [number, number] }
     | { type: string; object: string; holds?: boolean }
     | { es?: string; en?: string }
@@ -104,6 +104,7 @@ async function publish(
       author_id: author,
       entity_id: entity ? await idOf(entity) : null,
       ...{ new_name_es: name, new_name_en: name, new_wikidata_id: null },
+      new_region: 'region' in what && what.region,
       ...{ source_title: 'An atlas', source_url: null, locator: 'p. 1' },
       ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
     })
@@ -615,4 +616,84 @@ it('replaces all the stages of a state, and each one keeps its source', async ()
   await undo(second);
   expect(await stages()).toEqual([]);
   expect(await everything()).toEqual(before);
+});
+
+/** The state whose colour a territory takes in each period, and the empire of that state. */
+const painted = (slug: string) =>
+  list(sql`
+    SELECT concat_ws(' ', p.slug, realm.slug, ${years}) AS row
+    FROM map_territory t JOIN entity e ON e.id = t.entity_id JOIN entity p ON p.id = t.painted_as
+    LEFT JOIN entity realm ON realm.id = t.realm_id
+    WHERE e.slug = ${slug} ORDER BY valid
+  `);
+
+it('gives a region the colour of the state that has it each year', async () => {
+  await publish({ name: 'Anjou', region: true, box: [6, 4, 12, 6] });
+  await updateMap(database, storage);
+  const anjou = { entity: 'anjou' };
+  // It is not a state, so the cities stay in theirs.
+  expect(await painted('anjou')).toEqual(['anjou 1-200']);
+  expect(await relations('middle-city')).toEqual(['empire 1-200']);
+
+  await publish({ ...anjou, type: 'region_part_of', object: 'empire', years: [11, 100] });
+  await publish({ ...anjou, type: 'region_vassal_of', object: 'neighbour', years: [90, 150] });
+  const held = await publish({
+    ...{ ...anjou, type: 'region_held_by', object: 'neighbour', years: [41, 50] },
+  });
+  await publish({ entity: 'empire', type: 'part_of', object: 'neighbour', years: [61, 70] });
+  await updateMap(database, storage);
+  expect(await painted('anjou')).toEqual([
+    ...['anjou 1-10', 'empire 11-40', 'neighbour 41-50', 'empire 51-60'],
+    ...['empire neighbour 61-70', 'empire 71-100', 'neighbour 101-150', 'anjou 151-200'],
+  ]);
+  // The borders themselves are one version, whoever had them.
+  expect(
+    await list(sql`
+    SELECT count(*)::text AS row FROM territory_version JOIN entity e ON e.id = entity_id
+    WHERE slug = 'anjou'
+  `),
+  ).toEqual(['1']);
+
+  await undo(held);
+  expect((await painted('anjou')).slice(1, 3)).toEqual(['empire 11-60', 'empire neighbour 61-70']);
+});
+
+it('lets a region follow the one that it is inside of', async () => {
+  await publish({ name: 'Touraine', region: true, box: [1, 1, 5, 5] });
+  await publish({ name: 'Loches', region: true, box: [2, 2, 3, 3], years: [1, 100] });
+  await updateMap(database, storage);
+  await publish({ entity: 'loches', type: 'region_inside', object: 'touraine' });
+  // Even if someone has said by mistake that they are one inside the other.
+  await publish({ entity: 'touraine', type: 'region_inside', object: 'loches' });
+  await publish({
+    ...{ entity: 'touraine', type: 'region_part_of', object: 'empire', years: [21, 200] },
+  });
+  await publish({
+    ...{ entity: 'loches', type: 'region_vassal_of', object: 'neighbour', years: [51, 60] },
+  });
+  await updateMap(database, storage);
+  expect(await painted('loches')).toEqual([
+    ...['loches 1-20', 'empire 21-50', 'neighbour 51-60', 'empire 61-100'],
+  ]);
+});
+
+it('draws a region with the colour of its state, and again when that one changes', async () => {
+  await publish({ name: 'Blois', region: true, box: [6, 4, 12, 6] });
+  await updateMap(database, storage);
+  await publish({ entity: 'blois', type: 'region_part_of', object: 'empire', years: [11, 100] });
+  await updateMap(database, storage);
+  await publish({ entity: 'empire', hue: 9, shade: 2 });
+  await updateMap(database, storage);
+  const rows = await database.connection().execute(async (one) => {
+    await prepareTerritories(one, [{ from: 1, to: 200 }]);
+    return sql<{ from: number; realm: string | null; hue: number; region: boolean }>`
+      SELECT from_year AS "from", realm, hue, region FROM pg_temp.tile_territory
+      WHERE slug = 'blois' ORDER BY from_year
+    `.execute(one);
+  });
+  expect(rows.rows).toMatchObject([
+    { from: 1, realm: null, region: true },
+    { from: 11, realm: 'empire', hue: 9, region: true },
+    { from: 101, realm: null, region: true },
+  ]);
 });

@@ -29,6 +29,7 @@ interface Published {
   nameEs: string | null;
   nameEn: string | null;
   wikidataId: string | null;
+  newRegion: boolean;
   sourceTitle: string;
   sourceUrl: string | null;
   locator: string;
@@ -80,7 +81,7 @@ export async function applyChanges(database: Database): Promise<void> {
 async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promise<Published[]> {
   const { rows } = await sql<Published>`
     SELECT id, entity_id AS "entityId", new_name_es AS "nameEs", new_name_en AS "nameEn",
-      new_wikidata_id AS "wikidataId", source_title AS "sourceTitle",
+      new_wikidata_id AS "wikidataId", new_region AS "newRegion", source_title AS "sourceTitle",
       source_url AS "sourceUrl", locator, r.type, r.object_id AS "objectId", r.holds,
       CASE WHEN t.change_id IS NOT NULL THEN 'state'
         WHEN y.change_id IS NOT NULL THEN 'city'
@@ -187,18 +188,25 @@ async function forgetSources(tx: Transaction<Schema>): Promise<void> {
   `.execute(tx);
 }
 
+/** The relations that say which colour the map gives to a state or to a region. */
+const COLOURING = [
+  ...['part_of', 'region_part_of', 'region_vassal_of', 'region_held_by', 'region_inside'],
+];
+
 /** Which years of the map have to be drawn again. */
 async function redraw(
   tx: Transaction<Schema>,
   { id, kind, type, valid }: Published,
   entity: string,
 ): Promise<void> {
-  // The map draws the borders, and gives the members of an empire its colour.
+  // The map draws the borders, and gives the members of an empire and the regions its colour.
   const drawn =
-    kind === 'state' || type === 'part_of' ? sql`${valid}::daterange::datemultirange` : null;
+    kind === 'state' || (type !== null && COLOURING.includes(type))
+      ? sql`${valid}::daterange::datemultirange`
+      : null;
   const life = sql`(
     SELECT range_agg(valid) FROM map_territory
-    WHERE entity_id = ${entity} OR (${kind === 'colour'} AND realm_id = ${entity})
+    WHERE entity_id = ${entity} OR (${kind === 'colour'} AND ${entity} IN (realm_id, painted_as))
   )`;
   const years =
     kind === 'colour'
@@ -216,9 +224,9 @@ async function requireEntity(tx: Transaction<Schema>, id: string): Promise<void>
   if (!rows.length) throw new CannotApply('no_entity');
 }
 
-/** A state or a city that is not on the map. Its id is the one of the change that adds it. */
+/** A state, a region or a city that is not on the map. Its id is the one of the change that adds it. */
 async function addEntity(tx: Transaction<Schema>, change: Published): Promise<string> {
-  const { id, kind, nameEs, nameEn, wikidataId } = change;
+  const { id, kind, nameEs, nameEn, wikidataId, newRegion } = change;
   if (nameEs === null || nameEn === null) throw new CannotApply('no_entity');
   const base = [toSlug(nameEn) || id.slice(0, 8), ...(kind === 'city' ? ['city'] : [])].join('-');
   const taken = await tx.selectFrom('entity').select('id').where('slug', '=', base).execute();
@@ -226,7 +234,7 @@ async function addEntity(tx: Transaction<Schema>, change: Published): Promise<st
     .insertInto('entity')
     .values({
       ...{ id, change_id: id, wikidata_id: wikidataId, status: 'published' },
-      kind: kind === 'city' ? 'city' : 'polity',
+      kind: kind === 'city' ? 'city' : newRegion ? 'region' : 'polity',
       slug: taken.length ? `${base}-${id.slice(0, 8)}` : base,
     })
     .execute();

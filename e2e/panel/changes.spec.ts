@@ -96,6 +96,32 @@ test('draws a new state, and deletes the draft', async ({ page }) => {
   await expect(row(page, name)).toHaveCount(0);
 });
 
+test('proposes a region and chooses the state that had it', async ({ page }) => {
+  await open(page, 'Cambiar una región');
+  const name = `Blois ${Date.now().toString(36)}`;
+  await page.getByLabel('Una nueva').check();
+  await page.getByLabel('Nombre en español').fill(name);
+  await page.getByLabel('Nombre en inglés').fill('Blois');
+  await page.getByText('Pegar un GeoJSON').click();
+  const ring = '[[1,47],[2,47],[2,48],[1,48],[1,47]]';
+  await page
+    .getByLabel('GeoJSON', { exact: true })
+    .fill(`{"type":"Polygon","coordinates":[${ring}]}`);
+  await page.getByRole('button', { name: 'Usar este GeoJSON' }).click();
+  await expect(drawn(page)).toBeVisible();
+  await page.getByLabel('Título').fill('Un atlas');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.getByRole('link', { name: 'Volver a los cambios' }).click();
+  await expect(row(page, name)).toContainText('Región nueva');
+
+  await page.getByRole('link', { name: 'Cambiar una relación' }).click();
+  await page.getByLabel('Tipo de relación').selectOption('Parte del estado');
+  await expect(page.getByLabel('Buscar una región')).toBeVisible();
+  await expect(page.getByLabel('Parte del estado (estado)')).toBeVisible();
+});
+
 test('moves a city that is on the map, and places a new one', async ({ page }) => {
   test.setTimeout(120_000);
   await open(page, 'Cambiar una ciudad');
@@ -156,7 +182,7 @@ test('says that a relation did not exist', async ({ page }) => {
 
 test('changes a name and a colour', async ({ page }) => {
   await page.getByRole('link', { name: 'Cambiar un nombre' }).click();
-  await page.getByLabel('Buscar un estado o una ciudad').fill('imperio romano');
+  await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await expect(page.getByText('Ahora se llama Imperio romano')).toBeVisible();
   await expect(page.getByLabel('Primer año', { exact: true })).toHaveValue('31');

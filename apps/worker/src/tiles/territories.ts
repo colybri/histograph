@@ -17,7 +17,7 @@ export interface EpochIndex {
     to: number,
     /** Position in `entities`. */
     entity: number,
-    /** Position in `entities` of the realm that it belongs to, or -1. */
+    /** Position in `entities` of the realm that it belongs to, or of the state of a region, or -1. */
     realm: number,
     /** 1 if the map draws its members instead. */
     composed: 0 | 1,
@@ -26,6 +26,8 @@ export interface EpochIndex {
     longitude: number,
     latitude: number,
     radius: number,
+    /** Only a region has it. */
+    region?: 1,
   ][];
 }
 
@@ -54,16 +56,21 @@ export async function prepareTerritories(
   await sql`DROP TABLE IF EXISTS pg_temp.tile_territory`.execute(database);
   await sql`
     CREATE TEMP TABLE tile_territory AS
-    SELECT t.id, t.entity_id, t.realm_id, t.composed, t.area_km2, t.geom, named.valid,
+    SELECT t.id, t.entity_id, t.composed, t.area_km2, t.geom, named.valid,
       t.border_precision <> 'approximate' AS exact,
       ${yearOf(sql`lower(named.valid)`)} AS from_year,
       ${yearOf(sql`upper(named.valid) - 1`)} AS to_year,
       e.slug, coalesce(es.name, en.name, e.slug) AS name,
-      coalesce(realm.hue, e.hue) AS hue,
-      CASE WHEN t.realm_id IS NULL THEN 1 ELSE e.shade END AS shade,
+      e.kind = 'region' AS region,
+      -- A region goes with the state that has it.
+      CASE WHEN e.kind <> 'region' THEN realm.slug
+        WHEN painted.id <> e.id THEN painted.slug END AS realm,
+      coalesce(realm.hue, painted.hue) AS hue,
+      CASE WHEN t.realm_id IS NULL THEN 1 ELSE painted.shade END AS shade,
       ST_Transform(label.center, 4326) AS label, label.radius / 40075016.7 AS radius
     FROM map_territory t
     JOIN entity e ON e.id = t.entity_id
+    JOIN entity painted ON painted.id = t.painted_as
     LEFT JOIN entity realm ON realm.id = t.realm_id
     -- The same borders go once for each name that the state had while it kept them.
     CROSS JOIN LATERAL (
@@ -99,6 +106,7 @@ export async function buildEpoch(
     slug: string;
     name: string;
     realm: string | null;
+    region: boolean;
     composed: boolean;
     area: number;
     longitude: number;
@@ -110,7 +118,7 @@ export async function buildEpoch(
     geometry: string;
   }>`
     SELECT row_number() OVER o::int AS id, from_year AS "from", to_year AS "to", slug, name,
-      (SELECT slug FROM entity WHERE id = realm_id) AS realm, composed, area_km2 AS area,
+      realm, region, composed, area_km2 AS area,
       ST_X(label) AS longitude, ST_Y(label) AS latitude, radius, hue, shade, exact,
       ST_AsGeoJSON(geom, 5) AS geometry
     FROM tile_territory
@@ -139,6 +147,7 @@ export async function buildEpoch(
     round(row.longitude, 3),
     round(row.latitude, 3),
     round(row.radius, 6),
+    ...((row.region ? [1] : []) as [1?]),
   ]);
 
   const feature = (row: (typeof rows)[number]) =>

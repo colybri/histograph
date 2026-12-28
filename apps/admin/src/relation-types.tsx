@@ -4,7 +4,7 @@ import { ApiError, ask } from './api.ts';
 import { ErrorMessage, Field, Form, useAction } from './form.tsx';
 import t from './i18n/es.json';
 
-const KINDS: EntityKind[] = ['POLITY', 'CITY', 'GROUP'];
+const KINDS: EntityKind[] = ['POLITY', 'REGION', 'CITY', 'GROUP'];
 const kindOptions = KINDS.map((kind) => (
   <option key={kind} value={kind}>
     {t.kinds[kind].name}

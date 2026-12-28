@@ -120,6 +120,10 @@ const EntityKind = builder.enumType('EntityKind', {
   values: {
     POLITY: { value: 'polity', description: 'A state, or an empire made of several.' },
     GROUP: { value: 'group', description: 'A name for independent states.' },
+    REGION: {
+      value: 'region',
+      description: 'A part of a state, such as a county. It can go from one state to another.',
+    },
     CITY: { value: 'city' },
   },
 } as const);
@@ -272,7 +276,7 @@ function checkYear(year: number): number {
 }
 
 EntityType.implement({
-  description: 'A state, a name that groups several, or a city.',
+  description: 'A state, a region, a name that groups several states, or a city.',
   fields: (t) => ({
     kind: t.field({ type: EntityKind, resolve: ({ kind }) => kind }),
     slug: t.exposeString('slug', { description: 'Identifies it in addresses.' }),
@@ -505,9 +509,10 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
 
 const ONLY_NEW = 'Only if it is not on the map yet.';
 const StateChangeType = builder.objectRef<StateChange>('StateChange').implement({
-  description: 'In those years, the state had these borders.',
+  description: 'In those years, the state or the region had these borders.',
   interfaces: [ChangeType],
   fields: (t) => ({
+    isRegion: t.boolean({ resolve: ({ entityKind }) => entityKind === 'region' }),
     englishName: t.exposeString('englishName', { nullable: true, description: ONLY_NEW }),
     wikidataId: t.exposeString('wikidataId', { nullable: true, description: ONLY_NEW }),
     borderPrecision: t.field({
@@ -671,6 +676,7 @@ const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement
 
 const NewState = builder.inputType('NewState', {
   fields: (t) => ({
+    isRegion: t.boolean({ description: 'A region, and not a state.' }),
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string({ required: true }),
     wikidataId: t.string(),
@@ -691,7 +697,7 @@ const SourceInput = builder.inputType('SourceInput', {
   }),
 });
 const StateChangeInput = builder.inputType('StateChangeInput', {
-  description: `It has either \`slug\` or \`newState\`. ${YEAR}`,
+  description: `Of a state or of a region. It has either \`slug\` or \`newState\`. ${YEAR}`,
   fields: (t) => ({
     slug: t.string(),
     newState: t.field({ type: NewState }),

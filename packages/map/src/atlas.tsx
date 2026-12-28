@@ -440,7 +440,7 @@ function StateList({
               <li key={territory.id}>
                 <button type="button" onClick={() => onChoose(territory)}>
                   {territory.name}
-                  {territory.realm && territory.realm !== territory.name && (
+                  {territory.realm && (territory.region || territory.realm !== territory.name) && (
                     <small> {territory.realm}</small>
                   )}
                 </button>

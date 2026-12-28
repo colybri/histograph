@@ -19,7 +19,16 @@ import { formatYear } from './years.ts';
 
 const PRECISIONS: BorderPrecision[] = ['APPROXIMATE', 'MODERATE', 'LEGAL'];
 
-export function StateEditor({ change }: { change: ChangeOf<'StateChange'> | null }) {
+interface Props {
+  change: ChangeOf<'StateChange'> | null;
+}
+export const StateEditor = ({ change }: Props) => (
+  <BordersEditor change={change} isRegion={change?.isRegion ?? false} />
+);
+export const RegionEditor = ({ change }: Props) => <BordersEditor change={change} isRegion />;
+
+/** A state and a region are the same here: borders with their years. */
+function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
   const readOnly = change !== null && !change.editable;
   const [isNew, setIsNew] = useState(change !== null && !change.slug);
   const [state, setState] = useState<Entity | null>(
@@ -39,18 +48,18 @@ export function StateEditor({ change }: { change: ChangeOf<'StateChange'> | null
     setMapError('');
     setShapes((all) => [...all, next]);
   };
-  const press = (chosen: Entity) => {
+  const press = (chosen: Entity & { region: boolean }) => {
     if (readOnly) return;
     setPressed(chosen);
     // Once there is one, pressing another serves to copy its borders.
-    setState((current) => current ?? chosen);
+    if (chosen.region === isRegion) setState((current) => current ?? chosen);
   };
 
   return (
     <div className="editor">
       <ChangeForm
         change={change}
-        label={t.newChanges.estado}
+        label={isRegion ? t.newChanges.region : t.newChanges.estado}
         from={from}
         to={to}
         drawn={shape}
@@ -58,13 +67,14 @@ export function StateEditor({ change }: { change: ChangeOf<'StateChange'> | null
           const { slug, fresh } = readEntity(isNew, state, values);
           if (!shape) throw new ApiError('NO_BORDERS', 'No borders');
           const borderPrecision = values.precision as BorderPrecision;
-          const input = { ...common, slug, newState: fresh, borderPrecision, borders: shape };
+          const newState = fresh && { ...fresh, isRegion };
+          const input = { ...common, slug, newState, borderPrecision, borders: shape };
           const { saveStateChange } = await ask(operations.SaveStateChange, { id, change: input });
           return saveStateChange.id;
         }}
       >
         <EntityFields
-          kind="POLITY"
+          kind={isRegion ? 'REGION' : 'POLITY'}
           change={change}
           isNew={isNew}
           onNew={setIsNew}
@@ -78,6 +88,7 @@ export function StateEditor({ change }: { change: ChangeOf<'StateChange'> | null
         <fieldset>
           <legend>{t.bordersTitle}</legend>
           <small>{t.bordersHint}</small>
+          {isRegion && <small>{t.regionHint}</small>}
           {pressed && (
             <button
               type="button"

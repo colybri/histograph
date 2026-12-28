@@ -24,7 +24,9 @@ export type EntityKind =
   /** A name for independent states. */
   | 'GROUP'
   /** A state, or an empire made of several. */
-  | 'POLITY';
+  | 'POLITY'
+  /** A part of a state, such as a county. It can go from one state to another. */
+  | 'REGION';
 
 export type CityCardQueryVariables = Exact<{
   slug: string;
@@ -71,6 +73,7 @@ export type StateCardQueryVariables = Exact<{
 
 export type StateCardQuery = {
   entity: {
+    kind: EntityKind;
     name: string;
     englishName: string | null;
     wikidataId: string | null;
@@ -131,7 +134,7 @@ export const queries = {
     SearchQuery,
     SearchQueryVariables
   >,
-  StateCard: '680fc43fb06436381b68b28f98a96f14caa32bd059774b2cb1162d0403fa6e52' as QueryHash<
+  StateCard: '27e8b12ecd773b8ccad7cb4b4633c16bb3cf38a5a0b2c9c2b5d932b992d82934' as QueryHash<
     StateCardQuery,
     StateCardQueryVariables
   >,

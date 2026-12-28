@@ -10,10 +10,11 @@ import t from './i18n/es.json';
 import { NameEditor } from './name-editor.tsx';
 import { RelationEditor } from './relation-editor.tsx';
 import { StagesEditor } from './stages-editor.tsx';
-import { StateEditor } from './state-editor.tsx';
+import { RegionEditor, StateEditor } from './state-editor.tsx';
 
 const NEW = {
   estado: { title: t.newChanges.estado, Editor: StateEditor },
+  region: { title: t.newChanges.region, Editor: RegionEditor },
   etapas: { title: t.newChanges.etapas, Editor: StagesEditor },
   ciudad: { title: t.newChanges.ciudad, Editor: CityEditor },
   relacion: { title: t.newChanges.relacion, Editor: RelationEditor },

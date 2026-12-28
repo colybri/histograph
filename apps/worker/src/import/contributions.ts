@@ -215,7 +215,7 @@ export async function colour(tx: Transaction<Schema>, entity: string): Promise<v
         SELECT coalesce(realm.hue, e.hue) AS used FROM map_territory own
         JOIN map_territory t ON t.entity_id <> own.entity_id AND t.valid && own.valid
           AND ST_DWithin(t.geom, own.geom, 3)
-        JOIN entity e ON e.id = t.entity_id
+        JOIN entity e ON e.id = t.painted_as
         LEFT JOIN entity realm ON realm.id = t.realm_id
         WHERE own.entity_id = ${entity}
       ) AS near ON used = hue

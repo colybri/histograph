@@ -25,9 +25,10 @@ const FIT = (2 * 2.2) / 0.5;
  * core: the name of France belongs on France, not on its largest colony.
  */
 export function toLabels(territories: readonly Territory[]): Label[] {
-  const cores = new Map(territories.filter((t) => t.name === t.realm).map((t) => [t.name, t]));
+  const isCore = ({ name, realm, region }: Territory) => name === realm && !region;
+  const cores = new Map(territories.filter(isCore).map((t) => [t.name, t]));
   return territories
-    .filter((t) => t.name !== t.realm)
+    .filter((territory) => !isCore(territory))
     .map((territory) => {
       const { name, composed, areaKm2 } = territory;
       const { center, radius } = (composed && cores.get(name)) || territory;

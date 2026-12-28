@@ -34,6 +34,7 @@ interface EpochIndex {
     longitude: number,
     latitude: number,
     radius: number,
+    region?: 1,
   ][];
 }
 
@@ -44,10 +45,12 @@ export interface Territory {
   to: number;
   slug: string;
   name: string;
-  /** Name of the empire that it is part of. */
+  /** Name of the empire that it is part of, or of the state of a region. */
   realm: string | null;
   /** Its address, or the one of the empire when it is the heart of one with the same name. */
   cardSlug: string;
+  /** Not a state, but a part of one or more over time, with its own borders. */
+  region: boolean;
   /** It is the sum of others, which the map draws instead. */
   composed: boolean;
   areaKm2: number;
@@ -120,7 +123,7 @@ export const readCities = (index: CityIndex): City[] =>
 
 export function readIndex({ entities, territories }: EpochIndex): Territory[] {
   return territories.map(
-    ([id, from, to, entity, realm, composed, areaKm2, longitude, latitude, radius]) => {
+    ([id, from, to, entity, realm, composed, areaKm2, longitude, latitude, radius, region]) => {
       const [slug, name] = entities[entity] ?? ['', ''];
       return {
         id,
@@ -129,7 +132,8 @@ export function readIndex({ entities, territories }: EpochIndex): Territory[] {
         slug,
         name,
         realm: entities[realm]?.[1] ?? null,
-        cardSlug: entities[realm]?.[1] === name ? (entities[realm]?.[0] ?? slug) : slug,
+        region: region === 1,
+        cardSlug: !region && entities[realm]?.[1] === name ? (entities[realm]?.[0] ?? slug) : slug,
         composed: composed === 1,
         areaKm2,
         center: [longitude, latitude],

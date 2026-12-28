@@ -88,6 +88,8 @@ export interface Schema {
     area_km2: GeneratedAlways<number>;
     composed: GeneratedAlways<boolean>;
     border_precision: GeneratedAlways<'approximate' | 'moderate' | 'legal'>;
+    /** The state whose colour it takes: its own, or the one that holds the region. */
+    painted_as: GeneratedAlways<string>;
   };
   city_version: {
     id: Generated<string>;
@@ -205,6 +207,8 @@ export interface Schema {
     batch_id: Generated<string | null>;
     batch_row: Generated<number | null>;
     entity_id: string | null;
+    /** Whether the new entity is a region, and not a state. */
+    new_region: Generated<boolean>;
     new_name_es: string | null;
     new_name_en: string | null;
     new_wikidata_id: string | null;

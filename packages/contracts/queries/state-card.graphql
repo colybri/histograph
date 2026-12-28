@@ -1,5 +1,6 @@
 query StateCard($slug: String!) {
   entity(slug: $slug) {
+    kind
     name
     englishName
     wikidataId
