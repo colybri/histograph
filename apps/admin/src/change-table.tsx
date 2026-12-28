@@ -17,6 +17,7 @@ function describe(change: Change): string {
     const names = [change.newName, change.newEnglishName].filter(Boolean).join(' / ');
     return `${t.newChanges.nombre}: ${names}`;
   }
+  if (change.__typename === 'StagesChange') return t.newChanges.etapas;
   if (change.__typename === 'ColourChange') return t.newChanges.color;
   if (change.__typename === 'DisputeChange' && !change.holds) return t.disputeGoes;
   const [kind = '', fresh = ''] = t.changeKinds[change.__typename];

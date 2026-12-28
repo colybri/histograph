@@ -84,6 +84,13 @@ export type StateCardQuery = {
       borderPrecision: BorderPrecision;
       citations: Array<{ locator: string; title: string; url: string; license: string }>;
     }>;
+    stages: Array<{
+      name: string;
+      from: number;
+      to: number;
+      parent: number | null;
+      citation: { locator: string; title: string; url: string; license: string } | null;
+    }>;
     relations: Array<{
       typeCode: string;
       label: string;
@@ -124,7 +131,7 @@ export const queries = {
     SearchQuery,
     SearchQueryVariables
   >,
-  StateCard: 'fd39898fd3b2b19b3907f10d2ec1ae6d67345de2bb087a17acccca4f2cbb8acc' as QueryHash<
+  StateCard: '680fc43fb06436381b68b28f98a96f14caa32bd059774b2cb1162d0403fa6e52' as QueryHash<
     StateCardQuery,
     StateCardQueryVariables
   >,

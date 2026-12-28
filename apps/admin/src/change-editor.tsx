@@ -9,10 +9,12 @@ import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { NameEditor } from './name-editor.tsx';
 import { RelationEditor } from './relation-editor.tsx';
+import { StagesEditor } from './stages-editor.tsx';
 import { StateEditor } from './state-editor.tsx';
 
 const NEW = {
   estado: { title: t.newChanges.estado, Editor: StateEditor },
+  etapas: { title: t.newChanges.etapas, Editor: StagesEditor },
   ciudad: { title: t.newChanges.ciudad, Editor: CityEditor },
   relacion: { title: t.newChanges.relacion, Editor: RelationEditor },
   nombre: { title: t.newChanges.nombre, Editor: NameEditor },
@@ -41,6 +43,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {!fresh && change === undefined && !error && <p>{t.loading}</p>}
       {fresh && <fresh.Editor change={null} />}
       {change?.__typename === 'StateChange' && <StateEditor change={change} />}
+      {change?.__typename === 'StagesChange' && <StagesEditor change={change} />}
       {change?.__typename === 'CityChange' && <CityEditor change={change} />}
       {change?.__typename === 'RelationChange' && <RelationEditor change={change} />}
       {change?.__typename === 'NameChange' && <NameEditor change={change} />}

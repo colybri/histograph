@@ -28,6 +28,15 @@ query Change($id: ID!) {
       newName
       newEnglishName
     }
+    ... on StagesChange {
+      stages {
+        name
+        englishName
+        from
+        to
+        parent
+      }
+    }
     ... on DisputeChange {
       disputeName
       disputeEnglishName

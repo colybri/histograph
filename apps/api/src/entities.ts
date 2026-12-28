@@ -2,6 +2,7 @@ import type { Database } from '@histograph/db';
 import { fromPostgresYear, toPostgresDate } from '@histograph/domain';
 import DataLoader from 'dataloader';
 import { type RawBuilder, sql } from 'kysely';
+import { type Stage, stagesOf } from './stages.ts';
 
 /** Years are astronomical and both ends are included. */
 export interface Period {
@@ -189,6 +190,8 @@ export function createLoaders(database: Database) {
       `.execute(database);
       return rows.map(toPeriod);
     }),
+
+    stages: many<Stage>((ids) => stagesOf(database, ids)),
 
     city: new DataLoader<string, City | null>(async (ids) => {
       const { rows } = await sql<City & { key: string }>`

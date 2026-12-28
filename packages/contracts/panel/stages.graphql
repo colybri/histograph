@@ -1,0 +1,13 @@
+query Stages($slug: String!) {
+  entity(slug: $slug) {
+    firstYear
+    lastYear
+    stages {
+      name
+      englishName
+      from
+      to
+      parent
+    }
+  }
+}

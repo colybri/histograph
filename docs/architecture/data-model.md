@@ -139,6 +139,12 @@ Se ha probado en PostgreSQL 16 con fechas desde 4000 a. C.: acepta intervalos co
 
 Dos entidades distintas sí pueden ocupar el mismo suelo, porque hubo vasallajes y condominios. No se trata como error.
 
+## Etapas
+
+Una etapa es un nombre con sus años en la historia de un estado, como la República en Roma. No tiene fronteras, puede ir dentro de otra y no comparte años con las de su nivel.
+
+`stage_version` es una versión de todas las etapas de un estado, y `stage`, cada una de ellas. Se editan juntas, en un solo cambio, para que siempre encajen: mover el límite entre dos toca las dos a la vez. Cada etapa guarda su fuente, y conserva la que tenía si el cambio no la toca.
+
 ## Disputas
 
 Una zona en disputa no es de nadie en el modelo: `dispute_version` guarda su forma y sus años, y `dispute_party`, quién la controla (`controls`) y quién la reclama (`claims`), cada uno con sus años. Una parte puede no ser un estado del mapa, como Palestina, y entonces solo tiene nombre.
@@ -181,6 +187,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_city`: el punto de una ciudad y qué se sabe de su primer año.
 - `change_relation`: que una entidad tuvo una relación con otra o, con `holds` a falso, que no la tuvo.
 - `change_name`: cómo se llamó un estado o una ciudad, en español, en inglés o en los dos.
+- `change_stages`: todas las etapas que tendrá un estado, que están en `change_stage`.
 - `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
 - `change_colour`: el color de un estado y su tono dentro de un imperio. No cita ninguna fuente, porque es una decisión de quien edita el mapa.
 
@@ -204,7 +211,7 @@ El worker aplica los cambios en el orden en que se publicaron:
 
 - Las filas que crea un cambio llevan su `change_id`. Un estado o una ciudad nuevos toman el identificador del cambio que los añade.
 - Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
-- De una ciudad o de una zona en disputa solo cuenta la última versión entera, la que tiene `current`.
+- De una ciudad, de una zona en disputa o de las etapas de un estado solo cuenta la última versión entera, la que tiene `current`.
 - Un nombre que llega a un extremo de la vida de lo que nombra no tiene límite por ese lado. Así sigue siendo el último, y vale también para los años que se añadan después. El `slug` no cambia con el nombre, para que las direcciones sigan funcionando.
 - Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación.
 - Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.

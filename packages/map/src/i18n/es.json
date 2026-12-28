@@ -34,6 +34,8 @@
   "cardLoading": "Cargando la ficha…",
   "cardFailed": "No se ha podido cargar el resto de la ficha.",
   "existed": "Existió",
+  "stage": "Etapa",
+  "stages": "Etapas de su historia",
   "largest": "Mayor extensión",
   "goToLargest": "Ver en el mapa",
   "border": "De dónde sale esta frontera",

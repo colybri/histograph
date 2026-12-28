@@ -1,6 +1,6 @@
 # Modelo conceptual
 
-Qué cosas existen en Histograph y cómo se relacionan, sin hablar de tablas. Mario lo aprobó el 27 de diciembre de 2026, y el porqué está en el [ADR 0014](../adr/0014-own-data-model.md). Todavía no está programado: lo que hay hoy se describe en el [modelo de datos](data-model.md).
+Qué cosas existen en Histograph y cómo se relacionan, sin hablar de tablas. Mario lo aprobó el 27 de diciembre de 2026, y el porqué está en el [ADR 0014](../adr/0014-own-data-model.md). Se programa por partes, y lo que ya hay se describe en el [modelo de datos](data-model.md).
 
 El centro es una capa de territorios, con estados y regiones. Todo lo demás se vincula a ellos durante unos años.
 

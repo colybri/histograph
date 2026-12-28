@@ -562,3 +562,57 @@ it('keeps an island in dispute that is too small for the sea of the map', async 
   expect(await disputes()).toMatchObject([{ reference: 'https://example.com', source: null }]);
   await database.deleteFrom('dispute_version').execute();
 });
+
+it('replaces all the stages of a state, and each one keeps its source', async () => {
+  type Stage = [name: string, from: number, to: number, parent?: number];
+  const publishStages = async (title: string, ...stages: Stage[]) => {
+    const { id } = await database
+      .insertInto('change')
+      .values({
+        ...{ author_id: author, entity_id: await idOf('empire'), new_wikidata_id: null },
+        ...{ new_name_es: null, new_name_en: null },
+        ...{ source_title: title, source_url: null, locator: 'p. 1' },
+        ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await database
+      .insertInto('change_stages')
+      .values({ change_id: id, valid: toPostgresRange(1, 200) })
+      .execute();
+    await database
+      .insertInto('change_stage')
+      .values(
+        stages.map(([name, from, to, parent = null], position) => ({
+          ...{ change_id: id, position, parent, name_es: name, name_en: name },
+          valid: toPostgresRange(from, to),
+        })),
+      )
+      .execute();
+    await updateMap(database, storage);
+    return id;
+  };
+  const stages = () =>
+    list(sql`
+      SELECT concat_ws(' ', name_es, ${years}, parent, s.title) AS row
+      FROM stage JOIN stage_version v ON v.id = version_id JOIN source s ON s.id = source_id
+      WHERE current ORDER BY position
+    `);
+  const before = await everything();
+  const first = await publishStages('Atlas', ['Early', 1, 100], ['Late', 101, 200]);
+  const second = await publishStages('Book', ['Late', 101, 200], ['End', 150, 200, 0]);
+  expect(await stages()).toEqual(['Late 101-200 Atlas', 'End 150-200 0 Book']);
+
+  // The later one stays as it is, with the source of what it kept.
+  await undo(first);
+  expect(await stages()).toEqual(['Late 101-200 Atlas', 'End 150-200 0 Book']);
+  await sql`
+    UPDATE change SET status = 'published', source_title = 'New atlas' WHERE id = ${first}
+  `.execute(database);
+  await updateMap(database, storage);
+  expect(await problemOf(first)).toBeNull();
+  await undo(first);
+  await undo(second);
+  expect(await stages()).toEqual([]);
+  expect(await everything()).toEqual(before);
+});

@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, las ciudades, sus relaciones, sus nombres, sus colores y las zonas en disputa, y los envía a revisión."
+      "can": "Prepara cambios en los estados, sus etapas, las ciudades, sus relaciones, sus nombres, sus colores y las zonas en disputa, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -69,6 +69,8 @@
     "NOT_CHOSEN": "Elige a qué afecta el cambio.",
     "NO_PARTIES": "Añade al menos una parte.",
     "PARTY_YEARS": "Los años de cada parte tienen que estar dentro de los de la disputa.",
+    "STAGE_OUT": "Una etapa se sale de los años de la que la contiene.",
+    "STAGES_OVERLAP": "Dos etapas del mismo nivel comparten años. Cambia los años, o pon una dentro de la otra.",
     "NO_NAME": "Escribe al menos uno de los dos nombres.",
     "NOT_BOTH": "Elige los dos extremos de la relación.",
     "NO_REASON": "Escribe por qué lo rechazas.",
@@ -145,6 +147,7 @@
   "change": "Cambio",
   "newChanges": {
     "estado": "Cambiar un estado",
+    "etapas": "Cambiar las etapas de un estado",
     "ciudad": "Cambiar una ciudad",
     "relacion": "Cambiar una relación",
     "nombre": "Cambiar un nombre",
@@ -200,6 +203,12 @@
   "shade": "Tono",
   "shadeHint": "Solo se ve mientras forma parte de un imperio, para distinguirlo de las demás partes.",
   "shades": ["Oscuro", "Medio", "Claro"],
+  "stage": "Etapa",
+  "stagesHint": "Una etapa es un nombre con sus años, como la República en Roma. Puede ir dentro de otra. El cambio guarda todas las del estado, y las que no toques conservan su fuente.",
+  "addStage": "Añadir una etapa",
+  "removeStage": "Quitar la",
+  "insideOf": "Dentro de",
+  "insideNone": "De ninguna otra",
   "dispute": "Zona en disputa",
   "whichDispute": "Qué zona",
   "newDispute": "Una nueva",
