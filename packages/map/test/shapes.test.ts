@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { boundsOf, readShape, redraw, type Shape } from '../src/shapes.ts';
+import { boundsOf, readLines, readShape, redraw, type Shape } from '../src/shapes.ts';
 
 const box = (west: number, east: number) => [
   [
@@ -41,5 +41,42 @@ it('reads borders from any GeoJSON', () => {
     '{"type":"Polygon"}',
   ]) {
     expect(readShape(wrong), wrong).toBeNull();
+  }
+});
+
+it('reads lines from any GeoJSON', () => {
+  const line = (...coordinates: number[][]) => ({ type: 'LineString', coordinates });
+  const points = [
+    [0, 1, 200],
+    [0, 1, 210],
+    [2, 3.1234567],
+  ];
+  // Without heights, nor points that repeat the one before.
+  const clean = line([0, 1], [2, 3.12346]);
+  expect(readLines(JSON.stringify(line(...points)))).toEqual([clean]);
+  const several = {
+    type: 'MultiLineString',
+    coordinates: [
+      points,
+      [
+        [4, 5],
+        [6, 7],
+      ],
+    ],
+  };
+  const feature = { type: 'Feature', properties: {}, geometry: several };
+  expect(readLines(JSON.stringify({ type: 'FeatureCollection', features: [feature] }))).toEqual([
+    clean,
+    line([4, 5], [6, 7]),
+  ]);
+  for (const wrong of [
+    '',
+    'null',
+    '{"type":"LineString"}',
+    '{"type":"LineString","coordinates":[[0,0]]}',
+    '{"type":"LineString","coordinates":[["a","b"],[1,2]]}',
+    '{"type":"Point","coordinates":[0,0]}',
+  ]) {
+    expect(readLines(wrong)).toBeNull();
   }
 });

@@ -9,9 +9,10 @@ import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import { ChangeForm, type ChangeOf, TILES_URL, Tools, YearsFields } from './change-form.tsx';
 import { EntityPicker } from './entity-picker.tsx';
-import { ErrorMessage, Field, useAction, YearField } from './form.tsx';
+import { ErrorMessage, Field, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { ShapeFields } from './shape-fields.tsx';
+import { isOut, SomeYears, toSome, type Years } from './some-years.tsx';
 
 /** One of the forms, with a key because they come and go. */
 interface Party {
@@ -20,7 +21,7 @@ interface Party {
   name: string;
   slug: string | null;
   /** Nothing if it was there all the years of the dispute. */
-  years: { from: number; to: number } | null;
+  years: Years | null;
 }
 type Found = NonNullable<DisputeQuery['dispute']>;
 
@@ -31,7 +32,7 @@ const newParty = (role: DisputeRole): Party => ({
 const readParties = ({ from, to, parties }: Pick<Found, 'from' | 'to' | 'parties'>): Party[] =>
   parties.map(({ role, name, slug, ...years }) => ({
     ...{ key: ++lastKey, role, name, slug },
-    years: years.from === from && years.to === to ? null : years,
+    years: toSome(years, { from, to }),
   }));
 
 export function DisputeEditor({ change }: { change: ChangeOf<'DisputeChange'> | null }) {
@@ -86,7 +87,7 @@ export function DisputeEditor({ change }: { change: ChangeOf<'DisputeChange'> | 
         onSave={async (id, common) => {
           if (!shape) throw new ApiError('NO_BORDERS', 'No borders');
           if (!parties.length) throw new ApiError('NO_PARTIES', 'No parties');
-          if (parties.some(({ years }) => years && (years.from < from || years.to > to)))
+          if (parties.some(({ years }) => isOut(years, { from, to })))
             throw new ApiError('PARTY_YEARS', 'Years out of the dispute');
           const input = {
             ...common,
@@ -202,7 +203,7 @@ interface PartyFieldsProps {
   title: string;
   party: Party;
   /** The years of the dispute. */
-  all: { from: number; to: number };
+  all: Years;
   onEdit: (changed: Partial<Party>) => void;
   onRemove: () => void;
 }
@@ -240,28 +241,12 @@ function PartyFields({ title, party, all, onEdit, onRemove }: PartyFieldsProps) 
           {t.partyWithoutState}
         </button>
       )}
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={!years}
-          onChange={({ target }) => onEdit({ years: target.checked ? null : all })}
-        />
-        {t.partyAllYears}
-      </label>
-      {years && (
-        <>
-          <YearField
-            label={t.from}
-            value={years.from}
-            onChange={(from) => onEdit({ years: { ...years, from } })}
-          />
-          <YearField
-            label={t.to}
-            value={years.to}
-            onChange={(to) => onEdit({ years: { ...years, to } })}
-          />
-        </>
-      )}
+      <SomeYears
+        label={t.partyAllYears}
+        years={years}
+        whole={all}
+        onYears={(changed) => onEdit({ years: changed })}
+      />
       <button type="button" className="secondary" onClick={onRemove}>
         {t.removeParty} {title.toLowerCase()}
       </button>

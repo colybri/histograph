@@ -275,6 +275,48 @@ export type RelationType =
   | 'PERSONAL_UNION_WITH'
   | 'VASSAL_OF';
 
+/** All that the map will have of the route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type RouteChangeInput = {
+  englishName: string | null | undefined;
+  from: number;
+  /** False to take it from the map. */
+  holds: boolean;
+  kind: RouteKind;
+  legs: Array<RouteLegInput>;
+  /** In Spanish. */
+  name: string;
+  note: string | null | undefined;
+  /** Nothing for a new one. */
+  slug: string | null | undefined;
+  source: SourceInput;
+  /** The ones that it belonged to, or that used it. Only a river can have none. */
+  states: Array<RouteStateInput>;
+  to: number;
+};
+
+export type RouteKind =
+  /** The only one that can have no states. */
+  | 'RIVER'
+  | 'ROAD'
+  /** A trade route. */
+  | 'TRADE';
+
+export type RouteLegInput = {
+  /** Nothing for the first year of the route. */
+  from: number | null | undefined;
+  line: { type: 'LineString'; coordinates: number[][] };
+  /** Nothing for the last one. */
+  to: number | null | undefined;
+};
+
+export type RouteStateInput = {
+  /** Nothing for the first year of the route. */
+  from: number | null | undefined;
+  slug: string;
+  /** Nothing for the last one. */
+  to: number | null | undefined;
+};
+
 export type RowProblem =
   | 'EMPTY'
   /** Anything else. The message says what. */
@@ -585,6 +627,30 @@ export type ChangeQuery = {
         note: string;
       }
     | {
+        __typename: 'RouteChange';
+        routeKind: RouteKind;
+        routeName: string;
+        routeEnglishName: string | null;
+        holds: boolean;
+        id: string;
+        editable: boolean;
+        batchId: string | null;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+        legs: Array<{
+          line: { type: 'LineString'; coordinates: number[][] };
+          from: number;
+          to: number;
+        }>;
+        states: Array<{ slug: string | null; name: string; from: number; to: number }>;
+      }
+    | {
         __typename: 'StagesChange';
         id: string;
         editable: boolean;
@@ -767,6 +833,25 @@ export type ChangesQuery = {
         typeName: string;
         holds: boolean;
         objectName: string;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'RouteChange';
+        routeKind: RouteKind;
+        holds: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -1053,6 +1138,15 @@ export type ReviewQuery = {
         history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
       }
     | {
+        __typename: 'RouteChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
         __typename: 'StagesChange';
         status: ChangeStatus;
         steps: Array<ChangeStep>;
@@ -1080,6 +1174,32 @@ export type RevokeApiKeyMutationVariables = Exact<{
 }>;
 
 export type RevokeApiKeyMutation = { revokeApiKey: { id: string } };
+
+export type RouteQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type RouteQuery = {
+  route: {
+    kind: RouteKind;
+    name: string;
+    englishName: string | null;
+    from: number;
+    to: number;
+    legs: Array<{
+      line: { type: 'LineString'; coordinates: number[][] };
+      from: number;
+      to: number;
+    }>;
+    states: Array<{ slug: string | null; name: string; from: number; to: number }>;
+  } | null;
+};
+
+export type RoutesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type RoutesQuery = {
+  routes: Array<{ slug: string; kind: RouteKind; name: string; from: number; to: number }>;
+};
 
 export type SaveCityChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -1136,6 +1256,13 @@ export type SaveRelationChangeMutationVariables = Exact<{
 }>;
 
 export type SaveRelationChangeMutation = { saveRelationChange: { id: string } };
+
+export type SaveRouteChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: RouteChangeInput;
+}>;
+
+export type SaveRouteChangeMutation = { saveRouteChange: { id: string } };
 
 export type SaveStagesChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -1246,12 +1373,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -1333,6 +1460,15 @@ export const operations = {
     RevokeApiKeyMutation,
     RevokeApiKeyMutationVariables
   >,
+  Route:
+    'query Route($slug:String!){route(slug:$slug){kind name englishName from to legs{line from to}states{slug name from to}}}' as Operation<
+      RouteQuery,
+      RouteQueryVariables
+    >,
+  Routes: 'query Routes{routes{slug kind name from to}}' as Operation<
+    RoutesQuery,
+    RoutesQueryVariables
+  >,
   SaveCityChange:
     'mutation SaveCityChange($id:ID$change:CityChangeInput!){saveCityChange(id:$id change:$change){id}}' as Operation<
       SaveCityChangeMutation,
@@ -1372,6 +1508,11 @@ export const operations = {
     'mutation SaveRelationChange($id:ID$change:RelationChangeInput!){saveRelationChange(id:$id change:$change){id}}' as Operation<
       SaveRelationChangeMutation,
       SaveRelationChangeMutationVariables
+    >,
+  SaveRouteChange:
+    'mutation SaveRouteChange($id:ID$change:RouteChangeInput!){saveRouteChange(id:$id change:$change){id}}' as Operation<
+      SaveRouteChangeMutation,
+      SaveRouteChangeMutationVariables
     >,
   SaveStagesChange:
     'mutation SaveStagesChange($id:ID$change:StagesChangeInput!){saveStagesChange(id:$id change:$change){id}}' as Operation<

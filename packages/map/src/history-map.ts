@@ -20,12 +20,15 @@ import {
   fetchDisputes,
   fetchPlaceNames,
   fetchRelief,
+  fetchRoutes,
   fetchTerritories,
   inYear,
   type Manifest,
   type PlaceName,
   type PlaceNameKind,
   type Relief,
+  type Route,
+  type RouteKind,
   type Territory,
   territoriesIn,
 } from './data.ts';
@@ -37,6 +40,7 @@ import {
   NAME_INK,
   PAPER,
   RELIEF,
+  ROUTE_INK,
   SEA,
   territoryColour,
   WATER,
@@ -50,12 +54,21 @@ setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
 
 const EQUATOR_KM = 40_075;
+const ROUTE_KINDS: readonly RouteKind[] = ['river', 'trade', 'road'];
+/** What tells the kinds of routes apart, besides the colour. */
+const ROUTE_LINES: Record<RouteKind, { width: number; dashes?: number[] }> = {
+  road: { width: 2.2 },
+  river: { width: 3.4 },
+  trade: { width: 2.2, dashes: [3, 1.5] },
+};
+const ROUTE_LAYERS = ROUTE_KINDS.map((kind) => `routes-${kind}`);
 /** What the map draws for each layer. */
 const DRAWN: Record<Layer, string[]> = {
   cities: ['cities'],
   disputes: ['disputes', 'disputes-border'],
   toponyms: ['toponyms'],
   ethnonyms: ['ethnonyms'],
+  routes: ['routes-casing', ...ROUTE_LAYERS, 'routes-names'],
   relief: ['relief'],
 };
 const PLACE_NAMES: readonly PlaceNameKind[] = ['toponyms', 'ethnonyms'];
@@ -79,13 +92,15 @@ export interface HistoryMapOptions {
   timeline: Timeline;
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
-  /** Without them, pressing a city, a dispute or a name chooses the state below. */
+  /** Without them, pressing a city, a dispute, a name or a route chooses the state below. */
   onSelectCity?: (city: City) => void;
   onSelectDispute?: (dispute: Dispute) => void;
   onSelectPlaceName?: (kind: PlaceNameKind, placeName: PlaceName) => void;
+  onSelectRoute?: (route: Route) => void;
   /** They have arrived: all of them, of any year. */
   onDisputes?: (disputes: Dispute[]) => void;
   onPlaceNames?: (kind: PlaceNameKind, placeNames: PlaceName[]) => void;
+  onRoutes?: (routes: Route[]) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief?: (relief: Relief) => void;
   /** The layers that start off. */
@@ -114,6 +129,8 @@ export class HistoryMap {
   #disputesShown = '';
   readonly #placeNames = new Map<PlaceNameKind, PlaceName[]>();
   readonly #placeNamesShown = new Map<PlaceNameKind, string>();
+  #routes: Route[] | undefined;
+  #routesShown = '';
   #year = 0;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
@@ -129,7 +146,7 @@ export class HistoryMap {
         [point.x - TOUCH, point.y - TOUCH],
         [point.x + TOUCH, point.y + TOUCH],
       ];
-      const { onSelectCity, onSelectDispute, onSelectPlaceName } = options;
+      const { onSelectCity, onSelectDispute, onSelectPlaceName, onSelectRoute } = options;
       const [city] = map
         .queryRenderedFeatures(around, { layers: ['cities'] })
         .sort((a, b) => a.properties.rank - b.properties.rank);
@@ -146,6 +163,11 @@ export class HistoryMap {
       const kind = PLACE_NAMES.find((one) => one === named?.layer.id);
       const placeName = kind && this.#placeNames.get(kind)?.[Number(named?.id)];
       if (kind && placeName && onSelectPlaceName) return onSelectPlaceName(kind, placeName);
+      const [line] = map.queryRenderedFeatures(around, {
+        layers: ROUTE_LAYERS.filter((id) => map.getLayer(id)),
+      });
+      const route = line && this.#routes?.[Number(line.properties.route)];
+      if (route && onSelectRoute) return onSelectRoute(route);
       // Its card names the states that hold it and claim it, and leads to them.
       const [disputed] = map.getLayer('disputes')
         ? map.queryRenderedFeatures(point, { layers: ['disputes'] })
@@ -323,6 +345,7 @@ export class HistoryMap {
         disputes: () => this.#addDisputes(),
         toponyms: () => this.#addPlaceNames('toponyms'),
         ethnonyms: () => this.#addPlaceNames('ethnonyms'),
+        routes: () => this.#addRoutes(),
         relief: () => this.#addRelief(),
       }[layer]();
       adding.then(
@@ -423,6 +446,7 @@ export class HistoryMap {
     void this.#showCities();
     this.#showDisputes();
     for (const kind of PLACE_NAMES) this.#showPlaceNames(kind);
+    this.#showRoutes();
     return this.#showTerritories(index, epoch);
   }
 
@@ -536,6 +560,114 @@ export class HistoryMap {
         properties: { name },
       })),
     });
+  }
+
+  async #addRoutes(): Promise<void> {
+    const { tilesUrl, manifest, onRoutes } = this.#options;
+    const routes = await fetchRoutes(tilesUrl, manifest);
+    if (this.#removed) return;
+    this.#map.addSource('routes', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+    const layout = { 'line-join': 'round', 'line-cap': 'butt' } as const;
+    const widthOf = (width: number): ExpressionSpecification => [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      ...[2, width * 0.7],
+      ...[8, width * 1.8],
+    ];
+    // Over the relief and the sea, which some trade routes cross, and under the cities.
+    this.#map.addLayer(
+      {
+        id: 'routes-casing',
+        type: 'line',
+        source: 'routes',
+        layout,
+        paint: { 'line-color': PAPER, 'line-opacity': 0.8, 'line-width': widthOf(4.6) },
+      },
+      'cities',
+    );
+    for (const kind of ROUTE_KINDS) {
+      const { width, dashes } = ROUTE_LINES[kind];
+      this.#map.addLayer(
+        {
+          id: `routes-${kind}`,
+          type: 'line',
+          source: 'routes',
+          filter: ['==', ['get', 'kind'], kind],
+          layout,
+          paint: {
+            'line-color': ROUTE_INK[kind],
+            'line-width': widthOf(width),
+            ...(dashes && { 'line-dasharray': dashes }),
+          },
+        },
+        'cities',
+      );
+    }
+    this.#map.addLayer(
+      {
+        id: 'routes-names',
+        type: 'symbol',
+        source: 'routes',
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['get', 'name'],
+          'text-font': [FONT],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 8, 16],
+          'text-offset': [0, -0.9],
+          'text-padding': 3,
+        },
+        paint: {
+          'text-color': [
+            'match',
+            ['get', 'kind'],
+            ...Object.entries(ROUTE_INK).flat(),
+            INK,
+          ] as unknown as ExpressionSpecification,
+          'text-halo-color': 'rgba(246, 239, 223, 0.9)',
+          'text-halo-width': 1.4,
+        },
+      },
+      'cities',
+    );
+    this.#routes = routes;
+    this.#showRoutes();
+    onRoutes?.(routes);
+  }
+
+  #showRoutes(): void {
+    if (!this.#routes) return;
+    const legs = inYear(
+      this.#routes.flatMap(({ name, kind, legs }, route) =>
+        legs.map((leg, i) => ({ ...leg, properties: { name, kind, route }, key: `${route}.${i}` })),
+      ),
+      this.#year,
+    );
+    const shown = legs.map(({ key }) => key).join();
+    if (shown === this.#routesShown) return;
+    this.#routesShown = shown;
+    this.#setBusy(true);
+    this.#map.getSource<GeoJSONSource>('routes')?.setData({
+      type: 'FeatureCollection',
+      features: legs.map(({ line, properties }) => ({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: line },
+        properties,
+      })),
+    });
+  }
+
+  /** Moves the map to see the legs that it has in this year. */
+  focusRoute({ legs }: Route): void {
+    const bounds = new LngLatBounds();
+    for (const { line } of inYear(legs, this.#year)) {
+      for (const point of line) bounds.extend(point);
+    }
+    if (bounds.isEmpty()) return;
+    this.#map.fitBounds(bounds, { padding: 80, maxZoom: MAX_ZOOM - 1 });
   }
 
   focusDispute({ slug }: Dispute): void {

@@ -47,6 +47,7 @@
     "disputes": "Zonas en disputa",
     "toponyms": "Topónimos",
     "ethnonyms": "Etnónimos",
+    "routes": "Rutas",
     "relief": "Relieve"
   },
   "border": "De dónde sale esta frontera",
@@ -57,6 +58,13 @@
     "toponyms": "Topónimo",
     "ethnonyms": "Etnónimo"
   },
+  "routeKind": {
+    "road": "Vía",
+    "river": "Río",
+    "trade": "Ruta comercial"
+  },
+  "routeStates": "Estados",
+  "approximateRoute": "El trazado es aproximado.",
   "usedBy": "Lo usaba",
   "refersTo": "Se refiere a",
   "approximatePoint": "El punto es aproximado.",

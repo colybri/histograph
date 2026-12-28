@@ -21,6 +21,7 @@ import {
   type NameChange,
   type PlaceNameChange,
   type RelationChange,
+  type RouteChange,
   type StagesChange,
   type StateChange,
   saveCityChange,
@@ -31,6 +32,7 @@ import {
   saveNameChange,
   savePlaceNameChange,
   saveRelationChange,
+  saveRouteChange,
   saveStagesChange,
   saveStateChange,
 } from './changes.ts';
@@ -74,6 +76,17 @@ import {
   listRelationTypes,
   type RelationKind,
 } from './relation-types.ts';
+import {
+  findRoute,
+  legsOfRoute,
+  legsOfRouteChange,
+  listRoutes,
+  type Route,
+  type RouteLeg,
+  type RouteState,
+  statesOfRoute,
+  statesOfRouteChange,
+} from './routes.ts';
 import { type Stage, stagesOfChange } from './stages.ts';
 import { transferRegion } from './transfers.ts';
 
@@ -84,6 +97,10 @@ const YEAR =
 
 const MultiPolygonType = builder.scalarType('MultiPolygon', {
   description: 'Borders in GeoJSON: an object with "type" and "coordinates", in degrees.',
+  serialize: (value) => value,
+});
+const LineStringType = builder.scalarType('LineString', {
+  description: 'A line in GeoJSON: an object with "type" and "coordinates", in degrees.',
   serialize: (value) => value,
 });
 
@@ -469,7 +486,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
       ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
-      placeName: 'PlaceNameChange',
+      ...{ placeName: 'PlaceNameChange', route: 'RouteChange' },
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -692,6 +709,77 @@ builder.objectRef<PlaceNameChange>('PlaceNameChange').implement({
   }),
 });
 
+const RouteKindType = builder.enumType('RouteKind', {
+  values: {
+    ROAD: { value: 'road' },
+    RIVER: { value: 'river', description: 'The only one that can have no states.' },
+    TRADE: { value: 'trade', description: 'A trade route.' },
+  },
+} as const);
+const RouteLegType = builder.objectRef<RouteLeg>('RouteLeg').implement({
+  description: `A part of the route, in some of its years. ${YEAR}`,
+  fields: (t) => ({
+    line: t.field({ type: LineStringType, resolve: ({ line }) => line }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+  }),
+});
+const RouteStateType = builder.objectRef<RouteState>('RouteState').implement({
+  description: `A state that the route belonged to, or that used it. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.exposeString('slug', {
+      nullable: true,
+      description: 'Nothing if it is no longer on the map.',
+    }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+  }),
+});
+const RouteType = builder.objectRef<Route>('Route').implement({
+  description: `A road, a river or a trade route. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    kind: t.field({ type: RouteKindType, resolve: ({ kind }) => kind }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    englishName: t.exposeString('englishName', { nullable: true }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+    legs: t.field({
+      type: [RouteLegType],
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => legsOfRoute(database, id),
+    }),
+    states: t.field({
+      type: [RouteStateType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => statesOfRoute(database, id),
+    }),
+  }),
+});
+builder.objectRef<RouteChange>('RouteChange').implement({
+  description: 'The route was there in those years. It replaces all that the map has of it.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    routeKind: t.field({ type: RouteKindType, resolve: ({ routeKind }) => routeKind }),
+    routeName: t.exposeString('routeName', { description: 'In Spanish.' }),
+    routeEnglishName: t.exposeString('routeEnglishName', { nullable: true }),
+    holds: t.exposeBoolean('routeHolds', {
+      description: 'False to take the route from the map.',
+    }),
+    legs: t.field({
+      type: [RouteLegType],
+      complexity: 100,
+      resolve: ({ id }, _args, { database }) => legsOfRouteChange(database, id),
+    }),
+    states: t.field({
+      type: [RouteStateType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => statesOfRouteChange(database, id),
+    }),
+  }),
+});
+
 const DisputeRole = builder.enumType('DisputeRole', {
   values: { CONTROLS: { value: 'controls' }, CLAIMS: { value: 'claims' } },
 } as const);
@@ -900,6 +988,41 @@ const PlaceNameChangeInput = builder.inputType('PlaceNameChangeInput', {
     latitude: t.float({ required: true }),
     usedBy: t.string({ required: true, description: USED_BY }),
     refersTo: t.string({ description: REFERS_TO }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
+const RouteLegInput = builder.inputType('RouteLegInput', {
+  fields: (t) => ({
+    line: t.field({ type: LineStringType, required: true }),
+    from: t.int({ description: 'Nothing for the first year of the route.' }),
+    to: t.int({ description: 'Nothing for the last one.' }),
+  }),
+});
+const RouteStateInput = builder.inputType('RouteStateInput', {
+  fields: (t) => ({
+    slug: t.string({ required: true }),
+    from: t.int({ description: 'Nothing for the first year of the route.' }),
+    to: t.int({ description: 'Nothing for the last one.' }),
+  }),
+});
+const RouteChangeInput = builder.inputType('RouteChangeInput', {
+  description: `All that the map will have of the route. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string({ description: 'Nothing for a new one.' }),
+    kind: t.field({ type: RouteKindType, required: true }),
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string(),
+    holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    legs: t.field({ type: [RouteLegInput], required: true }),
+    states: t.field({
+      type: [RouteStateInput],
+      required: true,
+      description: 'The ones that it belonged to, or that used it. Only a river can have none.',
+    }),
     source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),
@@ -1208,6 +1331,18 @@ builder.queryType({
       args: { slug: t.arg.string({ required: true }) },
       resolve: (_root, { slug }, { database }) => findPlaceName(database, slug),
     }),
+    routes: t.field({
+      type: [RouteType],
+      description: 'Of all the years, by name.',
+      complexity: { field: 1, multiplier: 50 },
+      resolve: (_root, _args, { database }) => listRoutes(database),
+    }),
+    route: t.field({
+      type: RouteType,
+      nullable: true,
+      args: { slug: t.arg.string({ required: true }) },
+      resolve: (_root, { slug }, { database }) => findRoute(database, slug),
+    }),
     relationTypes: t.field({
       type: [RelationKinds],
       resolve: (_root, _args, { database }) => listRelationTypes(database),
@@ -1382,6 +1517,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: PlaceNameChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         savePlaceNameChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveRouteChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: RouteChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveRouteChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveStagesChange: t.field({
       type: ChangeType,

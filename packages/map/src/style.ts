@@ -23,6 +23,8 @@ export const LAND = '#e9dfc9';
 export const WATER = '#3a6d85';
 /** Of the names of places and of peoples, to tell them from the ones of states and cities. */
 export const NAME_INK = { toponyms: '#7a3418', ethnonyms: '#4a3473' };
+/** Of the routes. The lines of each kind are also different, without counting on the colour. */
+export const ROUTE_INK = { road: '#8a2b12', river: '#14507a', trade: '#6b4a00' };
 export const INK = '#2a1d14';
 export const PAPER = '#f6efdf';
 export const FONT = 'Alegreya Sans';

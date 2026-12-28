@@ -34,6 +34,7 @@ interface Published {
     | 'colour'
     | 'dispute'
     | 'placeName'
+    | 'route'
     | 'stages'
     | 'kind'
     | 'merge';
@@ -118,8 +119,9 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
         WHEN m.change_id IS NOT NULL THEN 'merge'
         WHEN d.change_id IS NOT NULL THEN 'dispute'
         WHEN p.change_id IS NOT NULL THEN 'placeName'
+        WHEN w.change_id IS NOT NULL THEN 'route'
         WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
-      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, p.valid, g.valid) * daterange(NULL, (
+      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, p.valid, w.valid, g.valid) * daterange(NULL, (
         SELECT max(upper(valid)) FROM territory_version WHERE change_id IS NULL
       )))::text, '') AS valid
     FROM change c
@@ -132,6 +134,7 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
     LEFT JOIN change_merge m ON m.change_id = c.id
     LEFT JOIN change_dispute d ON d.change_id = c.id
     LEFT JOIN change_place_name p ON p.change_id = c.id
+    LEFT JOIN change_route w ON w.change_id = c.id
     LEFT JOIN change_stages g ON g.change_id = c.id
     WHERE ${which}
   `.execute(tx);
@@ -142,7 +145,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
   if (change.valid === 'empty') throw new CannotApply('no_years');
   const { kind, id } = change;
   // These are not an entity: their versions are all that there is of them.
-  const isEntity = kind !== 'dispute' && kind !== 'placeName';
+  const isEntity = !['dispute', 'placeName', 'route'].includes(kind);
   const entity = change.entityId ?? (isEntity ? await addEntity(tx, change) : id);
   if (isEntity) await requireEntity(tx, entity);
   await tx
@@ -165,7 +168,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
     ...{ state: applyBorders, city: applyCity, relation: applyRelation },
     ...{ name: applyName, colour: applyColour, dispute: applyDispute },
     ...{ stages: applyStages, kind: applyKind, merge: applyMerge },
-    placeName: applyPlaceName,
+    ...{ placeName: applyPlaceName, route: applyRoute },
   };
   // While it is still on the map, to know its years.
   if (kind === 'merge') await redraw(tx, change, entity);
@@ -176,7 +179,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
 /** Everything that a change can have added to the map. The entities go last. */
 const TABLES = [
   ...(['territory_version', 'entity_relation', 'city_version'] as const),
-  ...(['dispute_version', 'place_name_version', 'stage_version'] as const),
+  ...(['dispute_version', 'place_name_version', 'route_version', 'stage_version'] as const),
   ...([
     'name_version',
     'general_name_version',
@@ -215,6 +218,8 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackWhole(tx, 'dispute_version', entity);
   } else if (kind === 'placeName') {
     await stackWhole(tx, 'place_name_version', entity);
+  } else if (kind === 'route') {
+    await stackWhole(tx, 'route_version', entity);
   } else {
     await settleRelation(tx, change, entity);
   }
@@ -315,6 +320,8 @@ async function wakeUp(tx: Transaction<Schema>, id: string): Promise<void> {
       SELECT change_id FROM change_relation WHERE object_id = ${id}
       UNION ALL
       SELECT change_id FROM change_place_name WHERE ${id} IN (used_by_id, refers_to_id)
+      UNION ALL
+      SELECT change_id FROM change_route_state WHERE entity_id = ${id}
     ))
   `.execute(tx);
 }
@@ -509,6 +516,57 @@ async function applyPlaceName(
   await cite(tx, id, sql`place_name_version_id`, id, locator);
   await stackWhole(tx, 'place_name_version', placeName);
   if (placeName === id) await wakeUp(tx, id);
+}
+
+/** Its last version replaces the others whole, with the legs and the states. */
+async function applyRoute(
+  tx: Transaction<Schema>,
+  { id, nameEs, nameEn, valid, locator }: Published,
+  route: string,
+  layer: string,
+): Promise<void> {
+  const before = await tx
+    .selectFrom('route_version')
+    .select('slug')
+    .where('route_id', '=', route)
+    .where('current', '=', true)
+    .executeTakeFirst();
+  if (!before && route !== id) throw new CannotApply('no_entity');
+  const states = await tx
+    .selectFrom('change_route_state')
+    .select('entity_id')
+    .where('change_id', '=', id)
+    .execute();
+  for (const { entity_id } of states) await requireEntity(tx, entity_id);
+  const base = toSlug(nameEn ?? nameEs ?? '') || id.slice(0, 8);
+  const taken = await tx
+    .selectFrom('route_version')
+    .select('id')
+    .where('slug', '=', base)
+    .execute();
+  const slug = before?.slug ?? (taken.length ? `${base}-${id.slice(0, 8)}` : base);
+  await sql`
+    INSERT INTO route_version
+      (id, route_id, slug, kind, name_es, name_en, valid, holds, change_id, layer, current)
+    SELECT change_id, ${route}, ${slug}, kind, name_es, name_en, ${valid}::daterange, holds,
+      change_id, ${layer}, false
+    FROM change_route WHERE change_id = ${id}
+  `.execute(tx);
+  // The years end with the map, so a leg can be left without any.
+  const years = sql`coalesce(valid, ${valid}::daterange) * ${valid}::daterange`;
+  await sql`
+    INSERT INTO route_leg (version_id, position, geom, valid)
+    SELECT change_id, position, geom, ${years} FROM change_route_leg
+    WHERE change_id = ${id} AND NOT isempty(${years})
+  `.execute(tx);
+  await sql`
+    INSERT INTO route_state (version_id, position, entity_id, valid)
+    SELECT change_id, position, entity_id, ${years} FROM change_route_state
+    WHERE change_id = ${id} AND NOT isempty(${years})
+  `.execute(tx);
+  await cite(tx, id, sql`route_version_id`, id, locator);
+  await stackWhole(tx, 'route_version', route);
+  if (route === id) await wakeUp(tx, id);
 }
 
 /** All the stages of a state. The ones that stay as they were keep their source. */

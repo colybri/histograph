@@ -60,14 +60,14 @@ Una región tiene su propio inicio, su final y sus fronteras, y conserva su hist
 
 ## Otras capas del mapa
 
-Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos y los etnónimos, que empiezan apagados para no llenar el mapa de nombres. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
+Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos y las rutas, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
 
 | Pieza | Qué tiene | Con qué se vincula |
 | --- | --- | --- |
 | Lugar | Un punto, un tipo, inicio y fin. Puede ser una ciudad, un castillo, un templo o un yacimiento | Un estado, una región o los dos. El vínculo puede cambiar o terminar |
 | Topónimo | Un nombre en un punto aproximado, inicio y fin. Sin fronteras ni evolución | El estado que usaba ese nombre y, si se sabe, el lugar o la región a que se refiere |
 | Etnónimo | Lo mismo que un topónimo, pero nombra a un pueblo | Igual que un topónimo |
-| Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río, una ruta comercial o una campaña | Uno o varios estados. Una campaña, además, con quien la dirigió y sus batallas |
+| Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río, una ruta comercial o una campaña | Uno o varios estados, salvo un río, que puede no tener ninguno. Una campaña, además, con quien la dirigió y sus batallas |
 | Suceso | Lugar, fecha y participantes con papeles distintos | Los que participan. Puede causar un vínculo, como un tratado que inicia una alianza |
 
 ## Personas, casas, dinastías y cargos

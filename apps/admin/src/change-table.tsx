@@ -27,6 +27,11 @@ function describe(change: Change): string {
     const which = t.placeNameKinds[change.placeKind];
     return change.slug ? which : `${which} ${t.newOne}`;
   }
+  if (change.__typename === 'RouteChange') {
+    if (!change.holds) return t.routeGoes;
+    const which = t.routeKinds[change.routeKind];
+    return change.slug ? which : `${which} (${t.newRouteMark})`;
+  }
   const [kind = '', fresh = ''] =
     t.changeKinds[
       change.__typename === 'StateChange' && change.isRegion ? 'region' : change.__typename

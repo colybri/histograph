@@ -606,6 +606,11 @@ input KindChangeInput {
   slug: String!
 }
 
+"""
+A line in GeoJSON: an object with "type" and "coordinates", in degrees.
+"""
+scalar LineString
+
 """Someone who can use the panel."""
 type Member {
   """Whether they can sign in."""
@@ -810,6 +815,9 @@ type Mutation {
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveRelationChange(change: RelationChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveRouteChange(change: RouteChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveStagesChange(change: StagesChangeInput!, id: ID): Change!
@@ -1120,6 +1128,10 @@ type Query {
     skip: Int = 0
   ): [Change!]!
   relationTypes: [RelationKinds!]!
+  route(slug: String!): Route
+
+  """Of all the years, by name."""
+  routes: [Route!]!
 
   """
   States and cities by their name, without minding accents or small typos.
@@ -1292,6 +1304,154 @@ enum RelationType {
   PART_OF
   PERSONAL_UNION_WITH
   VASSAL_OF
+}
+
+"""
+A road, a river or a trade route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type Route {
+  englishName: String
+  from: Int!
+  kind: RouteKind!
+  legs: [RouteLeg!]!
+
+  """In Spanish."""
+  name: String!
+  slug: String!
+  states: [RouteState!]!
+  to: Int!
+}
+
+"""
+The route was there in those years. It replaces all that the map has of it.
+"""
+type RouteChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file or the transfer that it came in."""
+  batchId: ID
+  batchRow: Int
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+
+  """False to take the route from the map."""
+  holds: Boolean!
+  id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+  legs: [RouteLeg!]!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  problem: ChangeProblem
+  routeEnglishName: String
+  routeKind: RouteKind!
+
+  """In Spanish."""
+  routeName: String!
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  states: [RouteState!]!
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+"""
+All that the map will have of the route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input RouteChangeInput {
+  englishName: String
+  from: Int!
+
+  """False to take it from the map."""
+  holds: Boolean!
+  kind: RouteKind!
+  legs: [RouteLegInput!]!
+
+  """In Spanish."""
+  name: String!
+  note: String
+
+  """Nothing for a new one."""
+  slug: String
+  source: SourceInput!
+
+  """
+  The ones that it belonged to, or that used it. Only a river can have none.
+  """
+  states: [RouteStateInput!]!
+  to: Int!
+}
+
+enum RouteKind {
+  """The only one that can have no states."""
+  RIVER
+  ROAD
+
+  """A trade route."""
+  TRADE
+}
+
+"""
+A part of the route, in some of its years. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type RouteLeg {
+  from: Int!
+  line: LineString!
+  to: Int!
+}
+
+input RouteLegInput {
+  """Nothing for the first year of the route."""
+  from: Int
+  line: LineString!
+
+  """Nothing for the last one."""
+  to: Int
+}
+
+"""
+A state that the route belonged to, or that used it. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type RouteState {
+  from: Int!
+
+  """In Spanish."""
+  name: String!
+
+  """Nothing if it is no longer on the map."""
+  slug: String
+  to: Int!
+}
+
+input RouteStateInput {
+  """Nothing for the first year of the route."""
+  from: Int
+  slug: String!
+
+  """Nothing for the last one."""
+  to: Int
 }
 
 type RowError {

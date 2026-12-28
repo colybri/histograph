@@ -13,6 +13,7 @@ export interface Manifest {
   /** Missing in a map published before there were any, like the next one. */
   toponyms?: string;
   ethnonyms?: string;
+  routes?: string;
   epochs: Epoch[];
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
@@ -126,6 +127,22 @@ export interface PlaceName {
 /** Each one has its own layer. */
 export type PlaceNameKind = 'toponyms' | 'ethnonyms';
 
+/** A road, a river or a trade route. */
+export interface Route {
+  slug: string;
+  name: string;
+  kind: RouteKind;
+  from: number;
+  to: number;
+  /** Lines with their own years. */
+  legs: { line: [longitude: number, latitude: number][]; from: number; to: number }[];
+  /** The ones that it belonged to, or that used it. */
+  states: { slug: string; name: string; from: number; to: number }[];
+  source: string;
+  reference: string | null;
+}
+export type RouteKind = 'road' | 'river' | 'trade';
+
 export interface Disputes {
   type: 'FeatureCollection';
   features: {
@@ -207,6 +224,9 @@ export const fetchPlaceNames = async (
   manifest: Manifest,
   kind: PlaceNameKind,
 ): Promise<PlaceName[]> => (manifest[kind] ? fetchJson(`${tilesUrl}/${manifest[kind]}`) : []);
+
+export const fetchRoutes = async (tilesUrl: string, { routes }: Manifest): Promise<Route[]> =>
+  routes ? fetchJson(`${tilesUrl}/${routes}`) : [];
 
 export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
   readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));

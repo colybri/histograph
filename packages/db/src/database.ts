@@ -201,6 +201,34 @@ export interface Schema {
     used_by_id: GeneratedAlways<string>;
     refers_to_id: GeneratedAlways<string | null>;
   };
+  /** A road, a river or a trade route, which is not an entity. */
+  route_version: {
+    id: string;
+    route_id: string;
+    slug: string;
+    kind: 'road' | 'river' | 'trade';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    change_id: string;
+    layer: string;
+    /** The one that counts: each route has one. */
+    current: boolean;
+    /** False when it says that the route was never there. */
+    holds: boolean;
+  };
+  /** A view: the current version of each route. */
+  route: {
+    id: GeneratedAlways<string>;
+    version_id: GeneratedAlways<string>;
+    slug: GeneratedAlways<string>;
+    kind: GeneratedAlways<'road' | 'river' | 'trade'>;
+    name_es: GeneratedAlways<string>;
+    name_en: GeneratedAlways<string | null>;
+    valid: GeneratedAlways<string>;
+  };
+  route_leg: { version_id: string; position: number; geom: string; valid: string };
+  route_state: { version_id: string; position: number; entity_id: string; valid: string };
   relation_type: {
     code: string;
     subject_kind: string;
@@ -242,6 +270,7 @@ export interface Schema {
     city_version_id: string | null;
     dispute_version_id: string | null;
     place_name_version_id: string | null;
+    route_version_id: string | null;
     locator: string;
   };
   member: {
@@ -404,6 +433,22 @@ export interface Schema {
     used_by_id: string;
     refers_to_id: string | null;
     holds: boolean;
+  };
+  change_route: {
+    change_id: string;
+    kind: 'road' | 'river' | 'trade';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    holds: boolean;
+  };
+  /** The years are null for all the ones of the route, here and in its states. */
+  change_route_leg: { change_id: string; position: number; geom: string; valid: string | null };
+  change_route_state: {
+    change_id: string;
+    position: number;
+    entity_id: string;
+    valid: string | null;
   };
   change_kind: { change_id: string; valid: string; kind: 'polity' | 'region' };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };

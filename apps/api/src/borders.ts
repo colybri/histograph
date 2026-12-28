@@ -37,7 +37,7 @@ export function readMultiPolygon(value: unknown): MultiPolygon {
   return { type, coordinates };
 }
 
-const isPoint = (point: unknown): boolean =>
+export const isPoint = (point: unknown): boolean =>
   Array.isArray(point) &&
   point.length === 2 &&
   Number.isFinite(point[0]) &&

@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores, los topónimos, los etnónimos y las zonas en disputa, y los envía a revisión."
+      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores, los topónimos, los etnónimos, las rutas y las zonas en disputa, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -70,6 +70,9 @@
     "NO_PARTIES": "Añade al menos una parte.",
     "NO_USED_BY": "Elige el estado que usaba el nombre.",
     "PARTY_YEARS": "Los años de cada parte tienen que estar dentro de los de la disputa.",
+    "NO_LEGS": "Dibuja al menos un tramo en el mapa.",
+    "NO_ROUTE_STATES": "Añade al menos un estado. Solo un río puede no tener ninguno.",
+    "ROUTE_YEARS": "Los años de cada tramo y de cada estado tienen que estar dentro de los de la ruta.",
     "STAGE_OUT": "Una etapa se sale de los años de la que la contiene.",
     "STAGES_OVERLAP": "Dos etapas del mismo nivel comparten años. Cambia los años, o pon una dentro de la otra.",
     "SAME_KIND": "Ya es de esa clase. Elígelo otra vez.",
@@ -167,6 +170,7 @@
     "nombre": "Cambiar un nombre",
     "color": "Cambiar un color",
     "toponimo": "Cambiar un topónimo o un etnónimo",
+    "ruta": "Cambiar una ruta",
     "disputa": "Cambiar una zona en disputa"
   },
   "changeKinds": {
@@ -283,6 +287,29 @@
   "refersTo": "Buscar la ciudad o la región a que se refiere (opcional)",
   "refersToHint": "Solo si se sabe. La ficha enlaza con ella.",
   "withoutRefersTo": "Quitar la ciudad o la región",
+  "route": "Ruta",
+  "whichRoute": "Qué ruta",
+  "newRoute": "Una nueva",
+  "newRouteMark": "ruta nueva",
+  "routeStays": "Cambiar sus datos",
+  "routeGoes": "Quitar la ruta del mapa",
+  "routeKind": "Qué es",
+  "routeKinds": {
+    "ROAD": "Vía",
+    "RIVER": "Río",
+    "TRADE": "Ruta comercial"
+  },
+  "routeStates": "Estados de la ruta",
+  "addRouteState": "Buscar un estado para añadirlo",
+  "routeStatesHint": "Los que la tenían o la usaban. Un río puede no tener ninguno.",
+  "routeAllYears": "Durante todos los años de la ruta",
+  "legs": "Tramos",
+  "leg": "Tramo",
+  "legsHint": "El mapa muestra el primer año. Marca cada punto del tramo y vuelve a pulsar el último para terminarlo. Cada línea que dibujes es otro tramo.",
+  "legsDrawn": "Tramos dibujados:",
+  "noLegs": "Todavía no hay tramos.",
+  "wrongLines": "No es un GeoJSON con líneas.",
+  "remove": "Quitar",
   "dispute": "Zona en disputa",
   "whichDispute": "Qué zona",
   "newDispute": "Una nueva",

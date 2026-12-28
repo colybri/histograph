@@ -45,7 +45,10 @@ async function read(folder: string) {
       enumsAsTypes: true,
       skipTypename: true,
       avoidOptionals: true,
-      scalars: { MultiPolygon: "{ type: 'MultiPolygon'; coordinates: number[][][][] }" },
+      scalars: {
+        MultiPolygon: "{ type: 'MultiPolygon'; coordinates: number[][][][] }",
+        LineString: "{ type: 'LineString'; coordinates: number[][] }",
+      },
     },
     plugins: [{ operations: {} }],
     pluginMap: { operations: typescriptOperations },

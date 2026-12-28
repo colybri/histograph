@@ -34,13 +34,24 @@ export function ShapeFields({ shapes, onShapes, error }: Props) {
       </div>
       <p role="status">{shape ? t.drawn : t.notDrawn}</p>
       <ErrorMessage>{error}</ErrorMessage>
-      <PasteShape onPaste={(pasted) => onShapes([...shapes, pasted])} />
+      <PasteGeojson
+        read={readShape}
+        onPaste={(pasted) => onShapes([...shapes, pasted])}
+        wrong={t.wrongGeojson}
+      />
     </>
   );
 }
 
-/** For whoever has the borders in a file, or cannot draw with a pointer. */
-function PasteShape({ onPaste }: { onPaste: (shape: Shape) => void }) {
+interface PasteProps<Drawing> {
+  /** Null if the text has none. */
+  read: (text: string) => Drawing | null;
+  onPaste: (drawing: Drawing) => void;
+  /** What to say then. */
+  wrong: string;
+}
+/** For whoever has the borders or the lines in a file, or cannot draw with a pointer. */
+export function PasteGeojson<Drawing>({ read, onPaste, wrong: message }: PasteProps<Drawing>) {
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState(false);
   return (
@@ -55,15 +66,15 @@ function PasteShape({ onPaste }: { onPaste: (shape: Shape) => void }) {
           onChange={({ target }) => setText(target.value)}
         />
       </label>
-      <ErrorMessage>{wrong ? t.wrongGeojson : ''}</ErrorMessage>
+      <ErrorMessage>{wrong ? message : ''}</ErrorMessage>
       <button
         type="button"
         className="secondary"
         onClick={() => {
-          const shape = readShape(text);
-          setWrong(!shape);
-          if (!shape) return;
-          onPaste(shape);
+          const drawing = read(text);
+          setWrong(!drawing);
+          if (!drawing) return;
+          onPaste(drawing);
           setText('');
         }}
       >
