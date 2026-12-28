@@ -141,6 +141,8 @@ test('passes a region to another state, with the borders of both', async ({ page
   // The worker has to turn the county into a region first.
   test.setTimeout(240_000);
   const COUNTY = 'Condado de Anjou';
+  // The transfer is also in the page, in the list of the ones that go together.
+  const turned = row(page, COUNTY).filter({ hasText: 'Pasa a ser región' }).first();
   const published = page.getByText('Publicado', { exact: true });
   await page.getByRole('link', { name: 'Convertir un estado en región, o al revés' }).click();
   await page.getByLabel('Buscar un estado o una región').fill(COUNTY);
@@ -149,11 +151,11 @@ test('passes a region to another state, with the borders of both', async ({ page
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   const conversion = page.url();
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
-  await expect(row(page, COUNTY).first()).toContainText('En revisión');
+  await expect(turned).toContainText('En revisión');
   await page.goto(conversion);
   await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
-  await expect(row(page, COUNTY).first()).toContainText('Publicado');
-  await expect(row(page, COUNTY).first()).not.toContainText('actualizando', { timeout: 100_000 });
+  await expect(turned).toContainText('Publicado');
+  await expect(turned).not.toContainText('actualizando', { timeout: 100_000 });
 
   await page.getByRole('link', { name: 'Pasar una región a otro estado' }).click();
   await page.getByLabel('Buscar una región').fill(COUNTY);
@@ -192,7 +194,7 @@ test('passes a region to another state, with the borders of both', async ({ page
   await page.goto(conversion);
   await expect(published).toBeVisible();
   await page.getByRole('button', { name: 'Quitar del mapa' }).click();
-  await expect(row(page, COUNTY).first()).toContainText('Deshecho');
+  await expect(turned).toContainText('Deshecho');
 });
 
 test('moves a city that is on the map, and places a new one', async ({ page }) => {
