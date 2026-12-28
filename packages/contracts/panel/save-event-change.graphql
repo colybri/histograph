@@ -1,0 +1,5 @@
+mutation SaveEventChange($id: ID, $change: EventChangeInput!) {
+  saveEventChange(id: $id, change: $change) {
+    id
+  }
+}

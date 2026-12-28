@@ -1,3 +1,5 @@
+import type { Dating } from '@histograph/domain';
+
 /** Mirrors what the worker publishes in apps/worker/src/tiles. Years are astronomical. */
 export interface Epoch {
   from: number;
@@ -14,6 +16,7 @@ export interface Manifest {
   toponyms?: string;
   ethnonyms?: string;
   routes?: string;
+  events?: string;
   epochs: Epoch[];
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
@@ -143,6 +146,33 @@ export interface Route {
 }
 export type RouteKind = 'road' | 'river' | 'trade';
 
+/** What happened in an approximate point, on a date as exact as its source. */
+export interface HistoricalEvent extends Dating {
+  slug: string;
+  name: string;
+  kind: EventKind;
+  point: [longitude: number, latitude: number];
+  /** The years of its dates. */
+  from: number;
+  to: number;
+  /** The city where it happened. */
+  place: { slug: string; name: string } | null;
+  result: string | null;
+  parties: EventParty[];
+  source: string;
+  reference: string | null;
+}
+export type EventKind = 'battle' | 'siege' | 'treaty' | 'other';
+
+export interface EventParty {
+  role: 'attacker' | 'defender' | 'signatory' | 'mediator' | 'other';
+  name: string;
+  /** The address of its state or its region, or null if it is not on the map. */
+  state: string | null;
+  leaders: string | null;
+  won: boolean;
+}
+
 export interface Disputes {
   type: 'FeatureCollection';
   features: {
@@ -227,6 +257,12 @@ export const fetchPlaceNames = async (
 
 export const fetchRoutes = async (tilesUrl: string, { routes }: Manifest): Promise<Route[]> =>
   routes ? fetchJson(`${tilesUrl}/${routes}`) : [];
+
+/** In the order in which they happened. */
+export const fetchEvents = async (
+  tilesUrl: string,
+  { events }: Manifest,
+): Promise<HistoricalEvent[]> => (events ? fetchJson(`${tilesUrl}/${events}`) : []);
 
 export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
   readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));

@@ -110,6 +110,7 @@ const WHOLE = {
   dispute_version: sql`dispute_id`,
   place_name_version: sql`place_name_id`,
   route_version: sql`route_id`,
+  event_version: sql`event_id`,
   stage_version: sql`entity_id`,
 };
 

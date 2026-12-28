@@ -18,10 +18,12 @@ import {
   type Epoch,
   fetchCities,
   fetchDisputes,
+  fetchEvents,
   fetchPlaceNames,
   fetchRelief,
   fetchRoutes,
   fetchTerritories,
+  type HistoricalEvent,
   inYear,
   type Manifest,
   type PlaceName,
@@ -32,8 +34,10 @@ import {
   type Territory,
   territoriesIn,
 } from './data.ts';
+import { EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
 import {
+  EVENT_INK,
   FONT,
   INK,
   LAND,
@@ -69,6 +73,7 @@ const DRAWN: Record<Layer, string[]> = {
   toponyms: ['toponyms'],
   ethnonyms: ['ethnonyms'],
   routes: ['routes-casing', ...ROUTE_LAYERS, 'routes-names'],
+  events: ['events'],
   relief: ['relief'],
 };
 const PLACE_NAMES: readonly PlaceNameKind[] = ['toponyms', 'ethnonyms'];
@@ -92,15 +97,17 @@ export interface HistoryMapOptions {
   timeline: Timeline;
   /** With nothing if the place that was pressed is empty in that year. */
   onSelect: (territory: Territory | undefined) => void;
-  /** Without them, pressing a city, a dispute, a name or a route chooses the state below. */
+  /** Without them, pressing a city, a dispute, a name, a route or an event chooses the state below. */
   onSelectCity?: (city: City) => void;
   onSelectDispute?: (dispute: Dispute) => void;
   onSelectPlaceName?: (kind: PlaceNameKind, placeName: PlaceName) => void;
   onSelectRoute?: (route: Route) => void;
+  onSelectEvent?: (event: HistoricalEvent) => void;
   /** They have arrived: all of them, of any year. */
   onDisputes?: (disputes: Dispute[]) => void;
   onPlaceNames?: (kind: PlaceNameKind, placeNames: PlaceName[]) => void;
   onRoutes?: (routes: Route[]) => void;
+  onEvents?: (events: HistoricalEvent[]) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief?: (relief: Relief) => void;
   /** The layers that start off. */
@@ -131,6 +138,8 @@ export class HistoryMap {
   readonly #placeNamesShown = new Map<PlaceNameKind, string>();
   #routes: Route[] | undefined;
   #routesShown = '';
+  #events: HistoricalEvent[] | undefined;
+  #eventsShown = '';
   #year = 0;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
@@ -147,6 +156,14 @@ export class HistoryMap {
         [point.x + TOUCH, point.y + TOUCH],
       ];
       const { onSelectCity, onSelectDispute, onSelectPlaceName, onSelectRoute } = options;
+      const eventAt = (where: [number, number] | typeof around) => {
+        if (!map.getLayer('events')) return undefined;
+        const [mark] = map.queryRenderedFeatures(where, { layers: ['events'] });
+        return mark && this.#events?.[Number(mark.id)];
+      };
+      // Its mark stands over the city where it happened, whose dot is still free.
+      const event = eventAt([point.x, point.y]);
+      if (event && options.onSelectEvent) return options.onSelectEvent(event);
       const [city] = map
         .queryRenderedFeatures(around, { layers: ['cities'] })
         .sort((a, b) => a.properties.rank - b.properties.rank);
@@ -157,6 +174,8 @@ export class HistoryMap {
         });
         return;
       }
+      const near = eventAt(around);
+      if (near && options.onSelectEvent) return options.onSelectEvent(near);
       const [named] = map.queryRenderedFeatures(around, {
         layers: PLACE_NAMES.filter((kind) => map.getLayer(kind)),
       });
@@ -310,6 +329,7 @@ export class HistoryMap {
     map.addImage('disputed', stripes(), { pixelRatio: 2 });
     map.addImage('city', cityIcon(3, false), { pixelRatio: 2 });
     map.addImage('capital', cityIcon(4.5, true), { pixelRatio: 2 });
+    for (const kind of EVENT_KINDS) map.addImage(kind, eventIcon(kind), { pixelRatio: 2 });
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     await new Promise<void>((resolve, reject) => {
@@ -346,6 +366,7 @@ export class HistoryMap {
         toponyms: () => this.#addPlaceNames('toponyms'),
         ethnonyms: () => this.#addPlaceNames('ethnonyms'),
         routes: () => this.#addRoutes(),
+        events: () => this.#addEvents(),
         relief: () => this.#addRelief(),
       }[layer]();
       adding.then(
@@ -447,6 +468,7 @@ export class HistoryMap {
     this.#showDisputes();
     for (const kind of PLACE_NAMES) this.#showPlaceNames(kind);
     this.#showRoutes();
+    this.#showEvents();
     return this.#showTerritories(index, epoch);
   }
 
@@ -660,6 +682,68 @@ export class HistoryMap {
     });
   }
 
+  async #addEvents(): Promise<void> {
+    const { tilesUrl, manifest, onEvents } = this.#options;
+    const events = await fetchEvents(tilesUrl, manifest);
+    if (this.#removed) return;
+    this.#map.addSource('events', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+    this.#map.addLayer(
+      {
+        id: 'events',
+        type: 'symbol',
+        source: 'events',
+        layout: {
+          'icon-image': ['get', 'kind'],
+          'icon-anchor': 'bottom',
+          // A few in a year, and each one has to be seen, although its name does not fit.
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'text-field': ['get', 'name'],
+          'text-font': [FONT],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 2, 12, 8, 16],
+          'text-anchor': 'top',
+          'text-offset': [0, 0.3],
+          'text-max-width': 10,
+          'text-optional': true,
+          'text-padding': 3,
+        },
+        paint: {
+          'text-color': EVENT_INK,
+          'text-halo-color': 'rgba(246, 239, 223, 0.9)',
+          'text-halo-width': 1.4,
+        },
+      },
+      'labels',
+    );
+    this.#events = events;
+    this.#showEvents();
+    onEvents?.(events);
+  }
+
+  #showEvents(): void {
+    if (!this.#events) return;
+    const features = inYear(
+      this.#events.map((event, id) => ({ ...event, id })),
+      this.#year,
+    );
+    const shown = features.map(({ id }) => id).join();
+    if (shown === this.#eventsShown) return;
+    this.#eventsShown = shown;
+    this.#setBusy(true);
+    this.#map.getSource<GeoJSONSource>('events')?.setData({
+      type: 'FeatureCollection',
+      features: features.map(({ id, name, kind, point }) => ({
+        type: 'Feature',
+        id,
+        geometry: { type: 'Point', coordinates: point },
+        properties: { name, kind },
+      })),
+    });
+  }
+
   /** Moves the map to see the legs that it has in this year. */
   focusRoute({ legs }: Route): void {
     const bounds = new LngLatBounds();
@@ -698,7 +782,7 @@ export class HistoryMap {
     return citiesInYear(await this.#cities, year).find((city) => city.slug === slug);
   }
 
-  focusPoint({ point }: City | PlaceName): void {
+  focusPoint({ point }: Pick<City, 'point'>): void {
     this.#map.easeTo({ center: point, zoom: Math.max(6, this.#map.getZoom()) });
   }
 

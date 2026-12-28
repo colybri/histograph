@@ -12,11 +12,19 @@ export function readYear(search: string): number | undefined {
 }
 
 /** What the map can also draw, apart from the states. Each one is only loaded when it is on. */
-export const LAYERS = ['cities', 'disputes', 'toponyms', 'ethnonyms', 'routes', 'relief'] as const;
+export const LAYERS = [
+  'cities',
+  'disputes',
+  'toponyms',
+  'ethnonyms',
+  'routes',
+  'events',
+  'relief',
+] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** The ones that nobody sees until they turn them on, so that the map is not too full. */
-export const OFF_AT_FIRST: readonly Layer[] = ['toponyms', 'ethnonyms', 'routes'];
+export const OFF_AT_FIRST: readonly Layer[] = ['toponyms', 'ethnonyms', 'routes', 'events'];
 
 /** The layers that are off. The address says what changes: `?without=cities,relief&with=toponyms`. */
 export function readHidden(search: string): Layer[] {

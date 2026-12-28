@@ -5,6 +5,7 @@ import type { Change } from './change-form.tsx';
 import { CityEditor } from './city-editor.tsx';
 import { ColourEditor } from './colour-editor.tsx';
 import { DisputeEditor } from './dispute-editor.tsx';
+import { EventEditor } from './event-editor.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { KindEditor } from './kind-editor.tsx';
@@ -27,6 +28,7 @@ const NEW = {
   color: { title: t.newChanges.color, Editor: ColourEditor },
   toponimo: { title: t.newChanges.toponimo, Editor: PlaceNameEditor },
   ruta: { title: t.newChanges.ruta, Editor: RouteEditor },
+  suceso: { title: t.newChanges.suceso, Editor: EventEditor },
   disputa: { title: t.newChanges.disputa, Editor: DisputeEditor },
 };
 
@@ -62,6 +64,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {change?.__typename === 'DisputeChange' && <DisputeEditor change={change} />}
       {change?.__typename === 'PlaceNameChange' && <PlaceNameEditor change={change} />}
       {change?.__typename === 'RouteChange' && <RouteEditor change={change} />}
+      {change?.__typename === 'EventChange' && <EventEditor change={change} />}
       {change?.__typename === 'KindChange' && <KindEditor change={change} />}
       {change?.__typename === 'MergeChange' && <MergeEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}

@@ -2,7 +2,7 @@
 
 Este documento describe lo que está programado. El modelo acordado, al que hay que llegar, está en el [modelo conceptual](domain-model.md).
 
-Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una persona, una familia, una batalla o una religión. Lo que cambia con el tiempo se guarda aparte con su intervalo de fechas. Añadir un tipo nuevo no obliga a rehacer lo anterior.
+Todo lo que tiene página propia es una **entidad**: un estado, una ciudad, una persona, una familia o una religión. Lo que cambia con el tiempo se guarda aparte con su intervalo de fechas. Añadir un tipo nuevo no obliga a rehacer lo anterior.
 
 ## Esquema conceptual
 
@@ -212,6 +212,18 @@ No se importa ninguna: se añaden desde el panel, donde cada línea que se dibuj
 
 Las campañas, que llevan fechas de mes o de día, llegarán después.
 
+## Sucesos
+
+Un suceso es una batalla, un asedio, un tratado u otra cosa que pasó en un punto. Tampoco es una entidad: `event_version` guarda su clase, su nombre, su fecha, un punto aproximado, la ciudad donde fue (`place_id`), si está en el mapa, y el resultado. Quién participó está en `event_party`, cada uno con su papel, quién lo mandaba y si venció. Un participante puede no ser un estado ni una región del mapa, y entonces solo tiene nombre.
+
+La fecha es tan exacta como la fuente: un año, un mes o un día, o dos fechas si duró un tiempo.
+
+- `dated` la guarda como la da la fuente, en [EDTF](https://www.loc.gov/standards/datetime/): `-0215-08-02` es el 2 de agosto de 216 a. C., `1200~` es hacia 1200 y `1453-04-06/1453-05-29` es un asedio.
+- `calendar` dice si la fuente usa el calendario juliano o el gregoriano. La ficha avisa cuando un día es del juliano.
+- `valid` son los días en que pudo ocurrir, en el calendario gregoriano. Sirve para ordenarlos y compararlos. Los años que se ven son los de `dated`, para que un día de finales de diciembre no cambie de año al convertirlo.
+
+No se importa ninguno: se añaden desde el panel. Se publican en un único fichero para todos los años, que el mapa solo pide al encender su capa. Casi todos duran un año o menos, así que el mapa tiene además una lista con los de todos los años. La API los da en `events` y `event`.
+
 ## Ciudades
 
 Una ciudad es una entidad con un punto en vez de territorio. Su estado cambia con el tiempo, así que es una relación con fechas, `located_in`, igual que `capital_of`. La importación deduce `located_in` de las fronteras de cada año y lo marca con `derived`. Cómo se corrige está en [las fuentes](../data/sources.md#ciudades).
@@ -252,6 +264,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
 - `change_place_name`: todo lo que el mapa tendrá de un topónimo o un etnónimo. Con `holds` a falso, lo quita.
 - `change_route`: todo lo que el mapa tendrá de una ruta, con sus tramos en `change_route_leg` y sus estados en `change_route_state`. Con `holds` a falso, la quita.
+- `change_dated_event`: todo lo que el mapa tendrá de un suceso, con sus participantes en `change_dated_event_party`. Con `holds` a falso, lo quita. No se llama `change_event` porque así se llama el historial.
 - `change_kind`: si una entidad es un estado o una región. Tampoco cita una fuente.
 - `change_merge`: el estado o la región que recibe lo de otro, que sale del mapa.
 - `change_colour`: el color de un estado y su tono dentro de un imperio. No cita ninguna fuente, porque es una decisión de quien edita el mapa.
@@ -276,7 +289,7 @@ El worker aplica los cambios en el orden en que se publicaron:
 
 - Las filas que crea un cambio llevan su `change_id`. Un estado o una ciudad nuevos toman el identificador del cambio que los añade.
 - Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
-- De una ciudad, de una zona en disputa, de un topónimo, de un etnónimo, de una ruta o de las etapas de un estado solo cuenta la última versión entera, la que tiene `current`.
+- De una ciudad, de una zona en disputa, de un topónimo, de un etnónimo, de una ruta, de un suceso o de las etapas de un estado solo cuenta la última versión entera, la que tiene `current`.
 - Un nombre que llega a un extremo de la vida de lo que nombra no tiene límite por ese lado. Así sigue siendo el último, y vale también para los años que se añadan después. El `slug` no cambia con el nombre, para que las direcciones sigan funcionando.
 - Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación. Lo mismo hacen `kind_version` con la clase, estado o región, y `general_name_version` con el nombre general.
 - Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.
@@ -285,7 +298,7 @@ El worker aplica los cambios en el orden en que se publicaron:
 - Las fronteras se recortan con el mar, que está en `sea`, y sus años con el final del mapa. En una zona en disputa solo se recorta el terreno que no estaba antes, porque ese mar no tiene las islas más pequeñas.
 - Si un cambio no se puede aplicar, `problem` dice por qué y los demás siguen adelante. Si le faltaba una entidad, se intenta de nuevo cuando otro cambio la añade.
 
-Lo que lee el mapa y la API sale de siete vistas: `map_territory`, `map_relation`, `city`, `entity_name`, `dispute`, `place_name` y `route`.
+Lo que lee el mapa y la API sale de ocho vistas: `map_territory`, `map_relation`, `city`, `entity_name`, `dispute`, `place_name`, `route` y `event`.
 
 Unas fronteras nuevas solo cambian su estado. El vecino conserva las suyas, así que ceder terreno de uno a otro son dos cambios.
 

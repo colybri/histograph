@@ -73,6 +73,11 @@ enum BorderPrecision {
   MODERATE
 }
 
+enum Calendar {
+  GREGORIAN
+  JULIAN
+}
+
 """
 What a member proposes. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
@@ -553,6 +558,209 @@ enum EntityKind {
   REGION
 }
 
+"""What happened in a place on a date, such as a battle."""
+type Event {
+  """It was around that date."""
+  approximate: Boolean!
+
+  """The one of the source."""
+  calendar: Calendar!
+
+  """In Spanish."""
+  cityName: String
+
+  """The slug of the city where it happened, if it is on the map."""
+  citySlug: String
+  englishName: String
+  first: EventDate!
+  kind: EventKind!
+
+  """The same as the first one if it was over at once."""
+  last: EventDate!
+  latitude: Float!
+  longitude: Float!
+
+  """In Spanish."""
+  name: String!
+  participants: [EventParty!]!
+
+  """In Spanish."""
+  result: String
+  slug: String!
+}
+
+"""It happened on that date. It replaces all that the map has of it."""
+type EventChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+
+  """It was around that date."""
+  approximate: Boolean!
+  author: String!
+
+  """The file or the transfer that it came in."""
+  batchId: ID
+  batchRow: Int
+
+  """The one of the source."""
+  calendar: Calendar!
+
+  """In Spanish."""
+  cityName: String
+
+  """The slug of the city where it happened, if it is on the map."""
+  citySlug: String
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  eventEnglishName: String
+  eventKind: EventKind!
+
+  """In Spanish."""
+  eventName: String!
+  first: EventDate!
+  from: Int!
+  history: [ChangeEvent!]!
+
+  """False to take the event from the map."""
+  holds: Boolean!
+  id: ID!
+
+  """The same as the first one if it was over at once."""
+  last: EventDate!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+  latitude: Float!
+
+  """The place inside the source."""
+  locator: String!
+  longitude: Float!
+  name: String!
+  note: String!
+  participants: [EventParty!]!
+  problem: ChangeProblem
+
+  """In Spanish."""
+  result: String
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+"""All that the map will have of the event."""
+input EventChangeInput {
+  """It was around that date."""
+  approximate: Boolean!
+
+  """The one of the source."""
+  calendar: Calendar!
+
+  """The slug of the city where it happened, if it is on the map."""
+  city: String
+  englishName: String
+  first: EventDateInput!
+
+  """False to take it from the map."""
+  holds: Boolean!
+  kind: EventKind!
+
+  """Nothing if it was over at once."""
+  last: EventDateInput
+  latitude: Float!
+  longitude: Float!
+
+  """In Spanish."""
+  name: String!
+  note: String
+  participants: [EventPartyInput!]!
+
+  """In Spanish."""
+  result: String
+
+  """Nothing for a new one."""
+  slug: String
+  source: SourceInput!
+}
+
+"""
+As exact as its source. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type EventDate {
+  day: Int
+
+  """From 1 to 12. Nothing if the source only gives the year."""
+  month: Int
+  year: Int!
+}
+
+"""
+As exact as its source. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input EventDateInput {
+  """Only with a month."""
+  day: Int
+
+  """From 1 to 12. Nothing if the source only gives the year."""
+  month: Int
+  year: Int!
+}
+
+enum EventKind {
+  BATTLE
+  OTHER
+  SIEGE
+  TREATY
+}
+
+type EventParty {
+  """Who led it, in Spanish."""
+  leaders: String
+
+  """In Spanish."""
+  name: String!
+  role: EventRole!
+
+  """Its state or its region on the map. Nothing if it is not one."""
+  slug: String
+  won: Boolean!
+}
+
+input EventPartyInput {
+  """Who led it, in Spanish."""
+  leaders: String
+
+  """In Spanish."""
+  name: String!
+  role: EventRole!
+
+  """Its state or its region on the map, if it is one."""
+  slug: String
+  won: Boolean!
+}
+
+enum EventRole {
+  ATTACKER
+  DEFENDER
+  MEDIATOR
+  OTHER
+  SIGNATORY
+}
+
 """
 It is a region and not a state, or the other way round, in all its years.
 """
@@ -800,6 +1008,9 @@ type Mutation {
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveDisputeChange(change: DisputeChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveEventChange(change: EventChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveKindChange(change: KindChangeInput!, id: ID): Change!
@@ -1107,6 +1318,10 @@ type Query {
   """Of all the years, by name."""
   disputes: [Dispute!]!
   entity(slug: String!): Entity
+  event(slug: String!): Event
+
+  """Of all the years, by name."""
+  events: [Event!]!
 
   """Only for administrators."""
   members: [Member!]!

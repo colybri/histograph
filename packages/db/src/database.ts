@@ -229,6 +229,53 @@ export interface Schema {
   };
   route_leg: { version_id: string; position: number; geom: string; valid: string };
   route_state: { version_id: string; position: number; entity_id: string; valid: string };
+  /** What happened in a place on a date, which is not an entity. */
+  event_version: {
+    id: string;
+    event_id: string;
+    slug: string;
+    kind: 'battle' | 'siege' | 'treaty' | 'other';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    /** The date as its source gives it, in EDTF. */
+    dated: string;
+    /** The one of the source. */
+    calendar: 'julian' | 'gregorian';
+    location: string;
+    place_id: string | null;
+    result: string | null;
+    change_id: string;
+    layer: string;
+    /** The one that counts: each event has one. */
+    current: boolean;
+    /** False when it says that it never happened. */
+    holds: boolean;
+  };
+  event_party: {
+    version_id: string;
+    position: number;
+    role: 'attacker' | 'defender' | 'signatory' | 'mediator' | 'other';
+    name: string;
+    entity_id: string | null;
+    leaders: string | null;
+    won: boolean;
+  };
+  /** A view: the current version of each event. */
+  event: {
+    id: GeneratedAlways<string>;
+    version_id: GeneratedAlways<string>;
+    slug: GeneratedAlways<string>;
+    kind: GeneratedAlways<'battle' | 'siege' | 'treaty' | 'other'>;
+    name_es: GeneratedAlways<string>;
+    name_en: GeneratedAlways<string | null>;
+    valid: GeneratedAlways<string>;
+    dated: GeneratedAlways<string>;
+    calendar: GeneratedAlways<'julian' | 'gregorian'>;
+    location: GeneratedAlways<string>;
+    place_id: GeneratedAlways<string | null>;
+    result: GeneratedAlways<string | null>;
+  };
   relation_type: {
     code: string;
     subject_kind: string;
@@ -271,6 +318,7 @@ export interface Schema {
     dispute_version_id: string | null;
     place_name_version_id: string | null;
     route_version_id: string | null;
+    event_version_id: string | null;
     locator: string;
   };
   member: {
@@ -449,6 +497,29 @@ export interface Schema {
     position: number;
     entity_id: string;
     valid: string | null;
+  };
+  /** Not to be taken for `change_event`, the history of a change. */
+  change_dated_event: {
+    change_id: string;
+    kind: 'battle' | 'siege' | 'treaty' | 'other';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    dated: string;
+    calendar: 'julian' | 'gregorian';
+    location: string;
+    place_id: string | null;
+    result: string | null;
+    holds: boolean;
+  };
+  change_dated_event_party: {
+    change_id: string;
+    position: number;
+    role: 'attacker' | 'defender' | 'signatory' | 'mediator' | 'other';
+    name: string;
+    entity_id: string | null;
+    leaders: string | null;
+    won: boolean;
   };
   change_kind: { change_id: string; valid: string; kind: 'polity' | 'region' };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };

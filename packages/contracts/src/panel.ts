@@ -35,6 +35,8 @@ export type BatchStep =
 /** How exact the borders are, according to their source. */
 export type BorderPrecision = 'APPROXIMATE' | 'LEGAL' | 'MODERATE';
 
+export type Calendar = 'GREGORIAN' | 'JULIAN';
+
 /** Why a published change is not on the map. */
 export type ChangeProblem =
   | 'FAILED'
@@ -139,6 +141,58 @@ export type EntityKind =
   | 'POLITY'
   /** A part of a state, such as a county. It can go from one state to another. */
   | 'REGION';
+
+/** All that the map will have of the event. */
+export type EventChangeInput = {
+  /** It was around that date. */
+  approximate: boolean;
+  /** The one of the source. */
+  calendar: Calendar;
+  /** The slug of the city where it happened, if it is on the map. */
+  city: string | null | undefined;
+  englishName: string | null | undefined;
+  first: EventDateInput;
+  /** False to take it from the map. */
+  holds: boolean;
+  kind: EventKind;
+  /** Nothing if it was over at once. */
+  last: EventDateInput | null | undefined;
+  latitude: number;
+  longitude: number;
+  /** In Spanish. */
+  name: string;
+  note: string | null | undefined;
+  participants: Array<EventPartyInput>;
+  /** In Spanish. */
+  result: string | null | undefined;
+  /** Nothing for a new one. */
+  slug: string | null | undefined;
+  source: SourceInput;
+};
+
+/** As exact as its source. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type EventDateInput = {
+  /** Only with a month. */
+  day: number | null | undefined;
+  /** From 1 to 12. Nothing if the source only gives the year. */
+  month: number | null | undefined;
+  year: number;
+};
+
+export type EventKind = 'BATTLE' | 'OTHER' | 'SIEGE' | 'TREATY';
+
+export type EventPartyInput = {
+  /** Who led it, in Spanish. */
+  leaders: string | null | undefined;
+  /** In Spanish. */
+  name: string;
+  role: EventRole;
+  /** Its state or its region on the map, if it is one. */
+  slug: string | null | undefined;
+  won: boolean;
+};
+
+export type EventRole = 'ATTACKER' | 'DEFENDER' | 'MEDIATOR' | 'OTHER' | 'SIGNATORY';
 
 export type KindChangeInput = {
   /** If not, it is a state. */
@@ -537,6 +591,40 @@ export type ChangeQuery = {
         }>;
       }
     | {
+        __typename: 'EventChange';
+        eventKind: EventKind;
+        eventName: string;
+        eventEnglishName: string | null;
+        holds: boolean;
+        longitude: number;
+        latitude: number;
+        citySlug: string | null;
+        cityName: string | null;
+        approximate: boolean;
+        calendar: Calendar;
+        result: string | null;
+        id: string;
+        editable: boolean;
+        batchId: string | null;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+        first: { year: number; month: number | null; day: number | null };
+        last: { year: number; month: number | null; day: number | null };
+        participants: Array<{
+          role: EventRole;
+          name: string;
+          slug: string | null;
+          leaders: string | null;
+          won: boolean;
+        }>;
+      }
+    | {
         __typename: 'KindChange';
         isRegion: boolean;
         id: string;
@@ -737,6 +825,25 @@ export type ChangesQuery = {
       }
     | {
         __typename: 'DisputeChange';
+        holds: boolean;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'EventChange';
+        eventKind: EventKind;
         holds: boolean;
         id: string;
         status: ChangeStatus;
@@ -980,6 +1087,40 @@ export type DisputesQuery = {
   disputes: Array<{ slug: string; name: string; from: number; to: number }>;
 };
 
+export type EventQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type EventQuery = {
+  event: {
+    kind: EventKind;
+    name: string;
+    englishName: string | null;
+    longitude: number;
+    latitude: number;
+    citySlug: string | null;
+    cityName: string | null;
+    approximate: boolean;
+    calendar: Calendar;
+    result: string | null;
+    first: { year: number; month: number | null; day: number | null };
+    last: { year: number; month: number | null; day: number | null };
+    participants: Array<{
+      role: EventRole;
+      name: string;
+      slug: string | null;
+      leaders: string | null;
+      won: boolean;
+    }>;
+  } | null;
+};
+
+export type EventsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type EventsQuery = {
+  events: Array<{ slug: string; kind: EventKind; name: string; first: { year: number } }>;
+};
+
 export type FindEntitiesQueryVariables = Exact<{
   text: string;
 }>;
@@ -1085,6 +1226,15 @@ export type ReviewQuery = {
       }
     | {
         __typename: 'DisputeChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'EventChange';
         status: ChangeStatus;
         steps: Array<ChangeStep>;
         updating: boolean;
@@ -1221,6 +1371,13 @@ export type SaveDisputeChangeMutationVariables = Exact<{
 }>;
 
 export type SaveDisputeChangeMutation = { saveDisputeChange: { id: string } };
+
+export type SaveEventChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: EventChangeInput;
+}>;
+
+export type SaveEventChangeMutation = { saveEventChange: { id: string } };
 
 export type SaveKindChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -1373,12 +1530,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind eventName eventEnglishName holds longitude latitude citySlug cityName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -1417,6 +1574,15 @@ export const operations = {
   Disputes: 'query Disputes{disputes{slug name from to}}' as Operation<
     DisputesQuery,
     DisputesQueryVariables
+  >,
+  Event:
+    'query Event($slug:String!){event(slug:$slug){kind name englishName longitude latitude citySlug cityName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}}' as Operation<
+      EventQuery,
+      EventQueryVariables
+    >,
+  Events: 'query Events{events{slug kind name first{year}}}' as Operation<
+    EventsQuery,
+    EventsQueryVariables
   >,
   FindEntities:
     'query FindEntities($text:String!){search(text:$text first:30){kind slug name firstYear lastYear}}' as Operation<
@@ -1483,6 +1649,11 @@ export const operations = {
     'mutation SaveDisputeChange($id:ID$change:DisputeChangeInput!){saveDisputeChange(id:$id change:$change){id}}' as Operation<
       SaveDisputeChangeMutation,
       SaveDisputeChangeMutationVariables
+    >,
+  SaveEventChange:
+    'mutation SaveEventChange($id:ID$change:EventChangeInput!){saveEventChange(id:$id change:$change){id}}' as Operation<
+      SaveEventChangeMutation,
+      SaveEventChangeMutationVariables
     >,
   SaveKindChange:
     'mutation SaveKindChange($id:ID$change:KindChangeInput!){saveKindChange(id:$id change:$change){id}}' as Operation<

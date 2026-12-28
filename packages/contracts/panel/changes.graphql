@@ -40,6 +40,10 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
       routeKind
       holds
     }
+    ... on EventChange {
+      eventKind
+      holds
+    }
     ... on RelationChange {
       typeName
       holds

@@ -1,0 +1,31 @@
+query Event($slug: String!) {
+  event(slug: $slug) {
+    kind
+    name
+    englishName
+    longitude
+    latitude
+    citySlug
+    cityName
+    first {
+      year
+      month
+      day
+    }
+    last {
+      year
+      month
+      day
+    }
+    approximate
+    calendar
+    result
+    participants {
+      role
+      name
+      slug
+      leaders
+      won
+    }
+  }
+}

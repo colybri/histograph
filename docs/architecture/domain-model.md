@@ -60,7 +60,7 @@ Una región tiene su propio inicio, su final y sus fronteras, y conserva su hist
 
 ## Otras capas del mapa
 
-Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos y las rutas, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
+Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos, las rutas y los sucesos, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
 
 | Pieza | Qué tiene | Con qué se vincula |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ Estados y regiones comparten la capa principal. Las demás se encienden y se apa
 | Topónimo | Un nombre en un punto aproximado, inicio y fin. Sin fronteras ni evolución | El estado que usaba ese nombre y, si se sabe, el lugar o la región a que se refiere |
 | Etnónimo | Lo mismo que un topónimo, pero nombra a un pueblo | Igual que un topónimo |
 | Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río, una ruta comercial o una campaña | Uno o varios estados, salvo un río, que puede no tener ninguno. Una campaña, además, con quien la dirigió y sus batallas |
-| Suceso | Lugar, fecha y participantes con papeles distintos | Los que participan. Puede causar un vínculo, como un tratado que inicia una alianza |
+| Suceso | Lugar, fecha tan exacta como la fuente, resultado y participantes con papeles distintos | Los que participan. Puede causar un vínculo, como un tratado que inicia una alianza |
 
 ## Personas, casas, dinastías y cargos
 
@@ -98,6 +98,7 @@ Todo lo anterior se resuelve editando entidades y vínculos, sin tocar el códig
 | Dos estados sobre una región | Añade los dos vínculos en los mismos años, cada uno con su clase |
 | Añadir un topónimo o un etnónimo | Pone el punto en el mapa, los años y el estado que usaba ese nombre |
 | Trazar una ruta o una campaña | Dibuja los tramos con sus años, y enlaza estados, personas y batallas |
+| Añadir una batalla, un asedio o un tratado | Pone el punto en el mapa, la fecha que dé la fuente, quién participó y cómo acabó |
 | Varios titulares o pretendientes | Añade un mandato por persona, con sus años y su condición |
 | Una dinastía de varias casas | Crea la dinastía, la vincula a sus estados y añade a cada gobernante, sea de la casa que sea |
 | Fuentes que se contradicen | Añade otra versión del dato y marca la principal |
