@@ -287,7 +287,7 @@ test('changes a name and a colour', async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel('Es el nombre general, sin años')).toBeChecked();
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();
-  await expect(row(page, `Cambiar el nombre general: ${name}`)).toBeVisible();
+  await expect(row(page, `Imperio romano\\s*Cambiar el nombre general: ${name}`)).toBeVisible();
 
   await page.getByRole('link', { name: 'Cambiar un color' }).click();
   await page.getByLabel('Buscar un estado').fill('imperio romano');
