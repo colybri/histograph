@@ -1,10 +1,20 @@
 query Review($id: ID!) {
   proposedChange(id: $id) {
+    __typename
     status
     steps
     updating
     problem
     laterChanges
+    ... on StateChange {
+      isRegion
+      mismatches {
+        name
+        problem
+        from
+        to
+      }
+    }
     history {
       step
       author

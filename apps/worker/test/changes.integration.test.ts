@@ -734,3 +734,27 @@ it('turns a state into a region, which keeps its links, and back', async () => {
   await updateMap(database, storage);
   expect(await everything()).toEqual(before);
 });
+
+it('keeps an empire as an outline when a region leaves it', async () => {
+  const outlined = () =>
+    list(sql`
+      SELECT concat_ws(' ', ${years}, composed) AS row FROM map_territory t
+      JOIN entity e ON e.id = t.entity_id WHERE slug = 'empire' ORDER BY valid
+    `);
+  const outline = async (composed: boolean) =>
+    sql`
+      UPDATE territory_version SET composed = ${composed}
+      WHERE entity_id = ${await idOf('empire')} AND change_id IS NULL
+    `.execute(database);
+  await outline(true);
+  const calculated = await publish({ entity: 'empire', box: [0, 0, 6, 10], years: [51, 100] });
+  await sql`
+    UPDATE change_territory SET composed = true WHERE change_id = ${calculated}
+  `.execute(database);
+  await publish({ entity: 'empire', box: [0, 0, 5, 10], years: [101, 150] });
+  await updateMap(database, storage);
+  // What someone draws is its own land.
+  expect(await outlined()).toEqual(['1-50 t', '51-100 t', '101-150 f', '151-200 t']);
+  await undo(calculated);
+  await outline(false);
+});

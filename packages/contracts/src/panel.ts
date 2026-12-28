@@ -12,12 +12,14 @@ export type BatchStatus =
   /** It is being read. */
   | 'WAITING';
 
-/** What can be done at once with all the changes of a file. */
+/** What can be done at once with all the changes of a file or a transfer. */
 export type BatchStep =
   /** The ones in review. */
   | 'PUBLISH'
   /** The ones in review. It needs a note. */
   | 'REJECT'
+  /** Sends the drafts to review. */
+  | 'SUBMIT'
   /** Takes the published ones off the map. */
   | 'UNDO';
 
@@ -145,6 +147,12 @@ export type MemberRole =
   /** Sees the panel. */
   | 'READER';
 
+export type MismatchProblem =
+  /** The state has the region, but not all its land. */
+  | 'LEFT_OUT'
+  /** The region belongs to another state. */
+  | 'OF_ANOTHER';
+
 /** It needs at least one of the two names. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
 export type NameChangeInput = {
   englishName: string | null | undefined;
@@ -172,6 +180,19 @@ export type NewState = {
   /** In Spanish. */
   name: string;
   wikidataId: string | null | undefined;
+};
+
+export type RegionTransferInput = {
+  from: number;
+  note: string | null | undefined;
+  /** Its slug. */
+  region: string;
+  source: SourceInput;
+  /** The slug of the one that gets it. */
+  state: string;
+  to: number;
+  /** part_of, vassal_of, nominal_vassal_of or region_held_by. */
+  typeCode: string;
 };
 
 /** Both entities are on the map. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
@@ -307,9 +328,11 @@ export type BatchQuery = {
     name: string;
     author: string;
     apiKey: string | null;
+    isTransfer: boolean;
     createdAt: string;
     status: BatchStatus;
     total: number;
+    drafts: number;
     inReview: number;
     published: number;
     steps: Array<BatchStep>;
@@ -330,9 +353,11 @@ export type BatchesQuery = {
     name: string;
     author: string;
     apiKey: string | null;
+    isTransfer: boolean;
     createdAt: string;
     status: BatchStatus;
     total: number;
+    drafts: number;
     inReview: number;
     published: number;
   }>;
@@ -362,6 +387,7 @@ export type ChangeQuery = {
         since: CitySince;
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -375,6 +401,7 @@ export type ChangeQuery = {
         __typename: 'ColourChange';
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -393,6 +420,7 @@ export type ChangeQuery = {
         borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -414,6 +442,7 @@ export type ChangeQuery = {
         isRegion: boolean;
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -429,6 +458,7 @@ export type ChangeQuery = {
         newEnglishName: string | null;
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -446,6 +476,7 @@ export type ChangeQuery = {
         objectName: string;
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -459,6 +490,7 @@ export type ChangeQuery = {
         __typename: 'StagesChange';
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -484,6 +516,7 @@ export type ChangeQuery = {
         borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
         id: string;
         editable: boolean;
+        batchId: string | null;
         slug: string | null;
         name: string;
         from: number;
@@ -778,14 +811,82 @@ export type ReviewQueryVariables = Exact<{
 }>;
 
 export type ReviewQuery = {
-  proposedChange: {
-    status: ChangeStatus;
-    steps: Array<ChangeStep>;
-    updating: boolean;
-    problem: ChangeProblem | null;
-    laterChanges: number;
-    history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
-  } | null;
+  proposedChange:
+    | {
+        __typename: 'CityChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'ColourChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'DisputeChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'KindChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'NameChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'RelationChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'StagesChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
+        __typename: 'StateChange';
+        isRegion: boolean;
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        mismatches: Array<{ name: string; problem: MismatchProblem; from: number; to: number }>;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | null;
 };
 
 export type RevokeApiKeyMutationVariables = Exact<{
@@ -898,6 +999,12 @@ export type StepChangeMutationVariables = Exact<{
 
 export type StepChangeMutation = { stepChange: { id: string } };
 
+export type TransferRegionMutationVariables = Exact<{
+  transfer: RegionTransferInput;
+}>;
+
+export type TransferRegionMutation = { transferRegion: { id: string } };
+
 export type ViewerQueryVariables = Exact<{ [key: string]: never }>;
 
 export type ViewerQuery = {
@@ -924,12 +1031,12 @@ export const operations = {
       ApiKeysQueryVariables
     >,
   Batch:
-    'query Batch($id:ID!){batch(id:$id){name author apiKey createdAt status total inReview published steps errors{row column problem message}}}' as Operation<
+    'query Batch($id:ID!){batch(id:$id){name author apiKey isTransfer createdAt status total drafts inReview published steps errors{row column problem message}}}' as Operation<
       BatchQuery,
       BatchQueryVariables
     >,
   Batches:
-    'query Batches{batches(first:20){id name author apiKey createdAt status total inReview published}}' as Operation<
+    'query Batches{batches(first:20){id name author apiKey isTransfer createdAt status total drafts inReview published}}' as Operation<
       BatchesQuery,
       BatchesQueryVariables
     >,
@@ -939,7 +1046,7 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
@@ -1004,7 +1111,7 @@ export const operations = {
       RelationTypesQueryVariables
     >,
   Review:
-    'query Review($id:ID!){proposedChange(id:$id){status steps updating problem laterChanges history{step author note at}}}' as Operation<
+    'query Review($id:ID!){proposedChange(id:$id){__typename status steps updating problem laterChanges ...on StateChange{isRegion mismatches{name problem from to}}history{step author note at}}}' as Operation<
       ReviewQuery,
       ReviewQueryVariables
     >,
@@ -1076,6 +1183,11 @@ export const operations = {
     'mutation StepChange($id:ID!$step:ChangeStep!$note:String){stepChange(id:$id step:$step note:$note){id}}' as Operation<
       StepChangeMutation,
       StepChangeMutationVariables
+    >,
+  TransferRegion:
+    'mutation TransferRegion($transfer:RegionTransferInput!){transferRegion(transfer:$transfer){id}}' as Operation<
+      TransferRegionMutation,
+      TransferRegionMutationVariables
     >,
   Viewer: 'query Viewer{viewer{id name email role}}' as Operation<
     ViewerQuery,

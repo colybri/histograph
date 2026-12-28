@@ -39,7 +39,11 @@ export default function ChangeEditor({ page }: { page: string }) {
   return (
     <>
       <p>
-        <a href="#/cambios">{t.back}</a>
+        {change?.batchId ? (
+          <a href={`#/cambios/lote/${change.batchId}`}>{t.backToBatch}</a>
+        ) : (
+          <a href="#/cambios">{t.back}</a>
+        )}
       </p>
       <h1>{fresh ? fresh.title : (change?.name ?? t.change)}</h1>
       <ErrorMessage>{error || (change === null ? t.notFound : '')}</ErrorMessage>

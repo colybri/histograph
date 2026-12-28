@@ -4,9 +4,11 @@ query Batches {
     name
     author
     apiKey
+    isTransfer
     createdAt
     status
     total
+    drafts
     inReview
     published
   }

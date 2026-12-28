@@ -107,7 +107,7 @@ export interface Origin {
   batch?: { id: string; row: number };
 }
 
-interface CommonInput extends Period {
+export interface CommonInput extends Period {
   source: { title: string; url?: Text; locator: string };
   note?: Text;
 }
@@ -118,6 +118,8 @@ export interface StateChangeInput extends CommonInput {
   newState?: NewState | undefined;
   borderPrecision: StateChange['borderPrecision'];
   borders?: unknown;
+  /** Only the outline of an empire, because its members have the land. */
+  composed?: boolean;
 }
 export interface CityChangeInput extends CommonInput {
   slug?: Text;
@@ -171,7 +173,7 @@ export interface ColourChangeInput {
   note?: Text;
 }
 
-const nameOf = (entity: RawBuilder<unknown>) => sql`(
+export const nameOf = (entity: RawBuilder<unknown>) => sql`(
   SELECT name FROM entity_name n WHERE n.entity_id = ${entity} AND lang IN ('es', 'en')
   ORDER BY lang DESC, valid DESC LIMIT 1
 )`;
@@ -288,10 +290,12 @@ export async function saveStateChange(
     origin,
     async (transaction, changeId, valid) => {
       const { numAffectedRows } = await sql`
-      INSERT INTO change_territory (change_id, valid, geom, border_precision)
-      SELECT ${changeId}, ${valid}::daterange, geom, ${input.borderPrecision}
+      INSERT INTO change_territory (change_id, valid, geom, border_precision, composed)
+      SELECT ${changeId}, ${valid}::daterange, geom, ${input.borderPrecision},
+        ${input.composed ?? false}
       FROM ${repaired(borders)}
       WHERE NOT ST_IsEmpty(geom)
+      -- Correcting an outline does not turn it into land.
       ON CONFLICT (change_id) DO UPDATE SET
         valid = excluded.valid, geom = excluded.geom, border_precision = excluded.border_precision
     `.execute(transaction);
@@ -710,7 +714,7 @@ async function readEntity(
   };
 }
 
-async function findId(
+export async function findId(
   database: Database,
   slug: string,
   /** Without them, any of them. */

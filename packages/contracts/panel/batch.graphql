@@ -3,9 +3,11 @@ query Batch($id: ID!) {
     name
     author
     apiKey
+    isTransfer
     createdAt
     status
     total
+    drafts
     inReview
     published
     steps

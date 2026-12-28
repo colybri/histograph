@@ -245,7 +245,7 @@ export interface Schema {
   change_batch: {
     id: Generated<string>;
     name: string;
-    format: 'geojson' | 'csv';
+    format: 'geojson' | 'csv' | 'transfer';
     content: Buffer | null;
     status: Generated<'waiting' | 'done' | 'failed'>;
     errors: Generated<string>;
@@ -276,6 +276,8 @@ export interface Schema {
     geom: string;
     area_km2: GeneratedAlways<number>;
     border_precision: 'approximate' | 'moderate' | 'legal';
+    /** The outline of an empire. Its members have the land. */
+    composed: Generated<boolean>;
   };
   change_city: {
     change_id: string;

@@ -136,6 +136,67 @@ test('turns a state into a region', async ({ page }) => {
   await expect(row(page, 'Condado de Blois').first()).toContainText('Pasa a ser región');
 });
 
+test('passes a region to another state, with the borders of both', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'Both would change the same county at once');
+  // The worker has to turn the county into a region first.
+  test.setTimeout(240_000);
+  const COUNTY = 'Condado de Anjou';
+  // The transfer is also in the page, in the list of the ones that go together.
+  const turned = row(page, COUNTY).filter({ hasText: 'Pasa a ser región' }).first();
+  const published = page.getByText('Publicado', { exact: true });
+  await page.getByRole('link', { name: 'Convertir un estado en región, o al revés' }).click();
+  await page.getByLabel('Buscar un estado o una región').fill(COUNTY);
+  await page.getByRole('button', { name: new RegExp(`^${COUNTY}`) }).click();
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  const conversion = page.url();
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(turned).toContainText('En revisión');
+  await page.goto(conversion);
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(turned).toContainText('Publicado');
+  await expect(turned).not.toContainText('actualizando', { timeout: 100_000 });
+
+  await page.getByRole('link', { name: 'Pasar una región a otro estado' }).click();
+  await page.getByLabel('Buscar una región').fill(COUNTY);
+  await page.getByRole('button', { name: new RegExp(`^${COUNTY}`) }).click();
+  await page.getByLabel('Buscar el estado al que pasa').fill('reino de inglaterra');
+  await page
+    .getByRole('button', { name: /^Reino de Inglaterra/ })
+    .first()
+    .click();
+  await page.getByLabel('Primer año', { exact: true }).fill('1095');
+  await page.getByLabel('Último año', { exact: true }).fill('1110');
+  await page.getByLabel('Título').fill('Un atlas');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Preparar los cambios' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: `${COUNTY} → Reino de Inglaterra` }),
+  ).toBeVisible();
+  await expect(row(page, COUNTY)).toHaveCount(2);
+  await expect(row(page, 'Reino de Francia').first()).toContainText('Borrador');
+  await expect(row(page, 'Reino de Inglaterra').first()).toContainText('Borrador');
+  await expectAccessible(page);
+  await page
+    .getByRole('link', { name: /^Editar: Reino de Inglaterra/ })
+    .first()
+    .click();
+  await expect(drawn(page)).toBeVisible();
+  await expect(page.getByText('No coincide con las regiones del mapa')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Volver a todos los que van con este' }).click();
+  await page.getByRole('button', { name: 'Enviar todos a revisión' }).click();
+  await expect(page.getByRole('button', { name: 'Publicar todos' })).toBeVisible();
+  await page.getByLabel('Comentario (obligatorio para rechazar)').fill('Era una prueba');
+  await page.getByRole('button', { name: 'Rechazar todos' }).click();
+  await expect(row(page, COUNTY).first()).toContainText('Rechazado');
+
+  await page.goto(conversion);
+  await expect(published).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(turned).toContainText('Deshecho');
+});
+
 test('moves a city that is on the map, and places a new one', async ({ page }) => {
   test.setTimeout(120_000);
   await open(page, 'Cambiar una ciudad');

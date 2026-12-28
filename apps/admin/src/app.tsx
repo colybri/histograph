@@ -10,12 +10,13 @@ import { Members } from './members.tsx';
 import { ChangePassword, ChoosePassword } from './password.tsx';
 import { RelationTypes } from './relation-types.tsx';
 import { SignIn } from './sign-in.tsx';
+import { TransferPage } from './transfer.tsx';
 
 /** It brings the map, which is most of the code. */
 const ChangeEditor = lazy(() => import('./change-editor.tsx'));
 
 /** Under the changes, like the pages of each one. */
-const FILE_PAGES = { fichero: true, lote: true };
+const FILE_PAGES = { fichero: true, lote: true, traspaso: true };
 
 /** The page goes after the #, so the panel is a single file for whoever serves it. */
 function usePage(): string {
@@ -134,6 +135,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
           </Suspense>
         )}
         {current === 'cambios' && detail === 'fichero' && <UploadPage />}
+        {current === 'cambios' && detail === 'traspaso' && <TransferPage />}
         {current === 'cambios' && detail === 'lote' && <BatchPage key={id} id={id} />}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}
         {current === 'relaciones' && <RelationTypes />}

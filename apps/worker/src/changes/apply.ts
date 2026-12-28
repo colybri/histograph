@@ -2,7 +2,7 @@ import type { Database, Schema } from '@histograph/db';
 import { type RawBuilder, sql, type Transaction } from 'kysely';
 import { toSlug } from '../import/cliopatria.ts';
 import { colour } from '../import/contributions.ts';
-import { affect, findAffected, HOLDING, locateCities } from './city-states.ts';
+import { affect, findAffected, HOLDING, locateCities, trackCities } from './city-states.ts';
 import {
   stackColours,
   stackKinds,
@@ -48,6 +48,7 @@ interface Published {
  */
 export async function applyChanges(database: Database): Promise<void> {
   await database.transaction().execute(async (tx) => {
+    await trackCities(tx);
     // From the last one, because they can refer to what an earlier one added.
     const undone = await read(
       tx,
@@ -76,6 +77,10 @@ export async function applyChanges(database: Database): Promise<void> {
         await sql`UPDATE change SET problem = ${reason} WHERE id = ${change.id}`.execute(tx);
       }
     }
+
+    await locateCities(tx);
+    // After the cities, because some of them cited what is no longer on the map.
+    if (undone.length) await forgetSources(tx);
   });
 }
 
@@ -157,11 +162,9 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
   }
   if (kind === 'state') {
     await stackTerritories(tx, entity);
-    await locateCities(tx);
   } else if (kind === 'city') {
     await stackWhole(tx, 'city_version', entity);
     await affect(tx, entity);
-    await locateCities(tx);
   } else if (kind === 'name') {
     await stackNames(tx, entity);
   } else if (kind === 'colour') {
@@ -175,8 +178,6 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
   } else {
     await settleRelation(tx, change, entity);
   }
-  // After working out the cities again, because some of them cited it.
-  await forgetSources(tx);
   await redraw(tx, change, entity);
 }
 
@@ -270,12 +271,16 @@ async function applyBorders(
       SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Difference(c.geom, coalesce(
         (SELECT ST_Union(s.geom) FROM sea s WHERE ST_Intersects(s.geom, c.geom)),
         'SRID=4326;POLYGON EMPTY'::geometry
-      ))), 3)) AS geom, border_precision
+      ))), 3)) AS geom, border_precision, c.composed AND EXISTS (
+        SELECT FROM territory_version t
+        WHERE t.entity_id = ${state} AND t.composed AND t.valid && c.valid
+      ) AS composed
       FROM change_territory c WHERE change_id = ${id}
     )
     INSERT INTO territory_version
-      (entity_id, valid, geom, border_precision, status, change_id, layer, shown)
-    SELECT ${state}, ${valid}::daterange, geom, border_precision, 'published', ${id}, ${layer}, '{}'
+      (entity_id, valid, geom, border_precision, composed, status, change_id, layer, shown)
+    SELECT ${state}, ${valid}::daterange, geom, border_precision, composed, 'published', ${id},
+      ${layer}, '{}'
     FROM land WHERE NOT ST_IsEmpty(geom) AND ST_Area(geom::geography) > 1e5
     RETURNING id
   `.execute(tx);
@@ -286,7 +291,6 @@ async function applyBorders(
   // Only a new state needs a colour. The others keep theirs.
   if (state === id) await colour(tx, state);
   await findAffected(tx, state, valid);
-  await locateCities(tx);
 }
 
 async function applyCity(
@@ -309,7 +313,6 @@ async function applyCity(
   await cite(tx, id, sql`city_version_id`, id, locator);
   await stackWhole(tx, 'city_version', city);
   await affect(tx, city);
-  await locateCities(tx);
 }
 
 /**
@@ -472,7 +475,6 @@ async function applyKind(
 async function settleKind(tx: Transaction<Schema>, entity: string): Promise<void> {
   await stackKinds(tx, entity);
   await findAffected(tx, entity, '(,)');
-  await locateCities(tx);
 }
 
 async function applyRelation(
@@ -504,7 +506,6 @@ async function settleRelation(
 ): Promise<void> {
   if (type === 'located_in') {
     await affect(tx, subject);
-    await locateCities(tx);
     return;
   }
   await stackRelations(
@@ -518,7 +519,6 @@ async function settleRelation(
   `.execute(tx);
   if (!rows.length || type === null || !HOLDING.includes(type)) return;
   await findAffected(tx, subject, '(,)');
-  await locateCities(tx);
 }
 
 const cite = (

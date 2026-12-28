@@ -20,6 +20,8 @@ import { inTransaction } from './transaction.ts';
 export interface Batch {
   id: string;
   name: string;
+  /** Nobody sent a file: the panel prepared what changes when a region goes to another state. */
+  isTransfer: boolean;
   status: 'waiting' | 'done' | 'failed';
   errors: RowError[];
   memberId: string;
@@ -35,7 +37,7 @@ export interface Batch {
 const MAX_ERRORS = 100;
 
 const select = sql`
-  SELECT b.id, b.name, b.status, b.errors, b.member_id AS "memberId", m.name AS "authorName",
+  SELECT b.id, b.name, b.format = 'transfer' AS "isTransfer", b.status, b.errors, b.member_id AS "memberId", m.name AS "authorName",
     b.api_key_id AS "apiKeyId", k.name AS "apiKeyName", b.created_at AS "createdAt",
     coalesce((
       SELECT jsonb_object_agg(status, total) FROM (
@@ -50,7 +52,10 @@ const select = sql`
 /** The last ones go first. */
 export async function listBatches(database: Database, first: number): Promise<Batch[]> {
   const { rows } = await sql<Batch>`
-    ${select} ORDER BY b.created_at DESC, b.id LIMIT ${first}
+    ${select}
+    -- Deleting all its drafts is how someone gives up a transfer.
+    WHERE b.format <> 'transfer' OR EXISTS (SELECT FROM change WHERE batch_id = b.id)
+    ORDER BY b.created_at DESC, b.id LIMIT ${first}
   `.execute(database);
   return rows;
 }
@@ -117,7 +122,7 @@ const readNext = (database: Database): Promise<boolean> =>
       .forUpdate('b')
       .skipLocked()
       .executeTakeFirst();
-    if (!waiting?.content) return false;
+    if (!waiting?.content || waiting.format === 'transfer') return false;
     const { id, format, content, api_key_id, can_publish, memberId, name, email } = waiting;
     const member: Viewer = { id: memberId, name, email, role: waiting.role };
 
@@ -191,12 +196,21 @@ function saveInput(
 }
 
 /** The steps that make sense for a whole file, and the changes that each one moves. */
-const BATCH_STEPS = { publish: 'review', reject: 'review', undo: 'published' } as const;
+const BATCH_STEPS = {
+  submit: 'draft',
+  publish: 'review',
+  reject: 'review',
+  undo: 'published',
+} as const;
 export type BatchStep = keyof typeof BATCH_STEPS;
 
-export function batchStepsOf(viewer: Viewer | null, { counts }: Batch): BatchStep[] {
-  if (!viewer || !hasRole(viewer.role, 'admin')) return [];
-  return (Object.keys(BATCH_STEPS) as BatchStep[]).filter((step) => counts[BATCH_STEPS[step]]);
+export function batchStepsOf(viewer: Viewer | null, { counts, memberId }: Batch): BatchStep[] {
+  if (!viewer) return [];
+  const admin = hasRole(viewer.role, 'admin');
+  const author = hasRole(viewer.role, 'editor') && viewer.id === memberId;
+  return (Object.keys(BATCH_STEPS) as BatchStep[]).filter(
+    (step) => counts[BATCH_STEPS[step]] && (admin || (author && step === 'submit')),
+  );
 }
 
 /** Moves together all its changes that can take the step. If one fails, none moves. */

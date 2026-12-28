@@ -59,6 +59,7 @@ import {
   type Member,
   requireRole,
 } from './members.ts';
+import { type Mismatch, mismatchesOf } from './mismatches.ts';
 import { propose, requireProgram } from './proposals.ts';
 import {
   addRelationType,
@@ -67,6 +68,7 @@ import {
   type RelationKind,
 } from './relation-types.ts';
 import { type Stage, stagesOfChange } from './stages.ts';
+import { transferRegion } from './transfers.ts';
 
 const builder = createBuilder();
 
@@ -493,7 +495,10 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       complexity: 50,
       resolve: (change, _args, { database }) => countLater(database, change),
     }),
-    batchId: t.exposeID('batchId', { nullable: true, description: 'The file that it came in.' }),
+    batchId: t.exposeID('batchId', {
+      nullable: true,
+      description: 'The file or the transfer that it came in.',
+    }),
     batchRow: t.exposeInt('batchRow', { nullable: true }),
     slug: t.exposeString('slug', {
       nullable: true,
@@ -506,6 +511,23 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
     sourceUrl: t.exposeString('sourceUrl', { nullable: true }),
     locator: t.exposeString('locator', { description: 'The place inside the source.' }),
     note: t.exposeString('note'),
+  }),
+});
+
+const MismatchProblem = builder.enumType('MismatchProblem', {
+  values: {
+    LEFT_OUT: { value: 'left_out', description: 'The state has the region, but not all its land.' },
+    OF_ANOTHER: { value: 'of_another', description: 'The region belongs to another state.' },
+  },
+} as const);
+const BorderMismatch = builder.objectRef<Mismatch>('BorderMismatch').implement({
+  fields: (t) => ({
+    name: t.exposeString('name', {
+      description: 'Of the region or, if it is the one that changes, of its state.',
+    }),
+    problem: t.field({ type: MismatchProblem, resolve: ({ problem }) => problem }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
   }),
 });
 
@@ -526,6 +548,12 @@ const StateChangeType = builder.objectRef<StateChange>('StateChange').implement(
       type: MultiPolygonType,
       complexity: 100,
       resolve: ({ id }, _args, { database }) => bordersOfChange(database, id),
+    }),
+    mismatches: t.field({
+      type: [BorderMismatch],
+      description: 'Where these borders and the regions of the states do not match. The first 20.',
+      complexity: 100,
+      resolve: (change, _args, { database }) => mismatchesOf(database, change),
     }),
   }),
 });
@@ -831,6 +859,21 @@ const StagesChangeInput = builder.inputType('StagesChangeInput', {
   }),
 });
 
+const RegionTransferInput = builder.inputType('RegionTransferInput', {
+  fields: (t) => ({
+    region: t.string({ required: true, description: 'Its slug.' }),
+    state: t.string({ required: true, description: 'The slug of the one that gets it.' }),
+    typeCode: t.string({
+      required: true,
+      description: 'part_of, vassal_of, nominal_vassal_of or region_held_by.',
+    }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
 const BatchStatus = builder.enumType('BatchStatus', {
   values: {
     WAITING: { value: 'waiting', description: 'It is being read.' },
@@ -839,8 +882,9 @@ const BatchStatus = builder.enumType('BatchStatus', {
   },
 } as const);
 const BatchStep = builder.enumType('BatchStep', {
-  description: 'What can be done at once with all the changes of a file.',
+  description: 'What can be done at once with all the changes of a file or a transfer.',
   values: {
+    SUBMIT: { value: 'submit', description: 'Sends the drafts to review.' },
     PUBLISH: { value: 'publish', description: 'The ones in review.' },
     REJECT: { value: 'reject', description: 'The ones in review. It needs a note.' },
     UNDO: { value: 'undo', description: 'Takes the published ones off the map.' },
@@ -876,12 +920,15 @@ const RowErrorType = builder.objectRef<RowError>('RowError').implement({
   }),
 });
 const BatchType = builder.objectRef<Batch>('ChangeBatch').implement({
-  description: 'A file with many changes. Either all of them are saved or none is.',
+  description: 'Many changes that go together. Either all of them are saved or none is.',
   fields: (t) => ({
     id: t.exposeID('id'),
     name: t.exposeString('name'),
     author: t.exposeString('authorName'),
     apiKey: t.exposeString('apiKeyName', { nullable: true }),
+    isTransfer: t.exposeBoolean('isTransfer', {
+      description: 'What changes when a region goes to another state, and not a file.',
+    }),
     createdAt: t.string({ resolve: ({ createdAt }) => createdAt.toISOString() }),
     status: t.field({ type: BatchStatus, resolve: ({ status }) => status }),
     errors: t.field({
@@ -892,6 +939,7 @@ const BatchType = builder.objectRef<Batch>('ChangeBatch').implement({
     total: t.int({
       resolve: ({ counts }) => Object.values(counts).reduce((sum, count) => sum + count, 0),
     }),
+    drafts: t.int({ resolve: ({ counts }) => counts.draft ?? 0 }),
     inReview: t.int({ resolve: ({ counts }) => counts.review ?? 0 }),
     published: t.int({ resolve: ({ counts }) => counts.published ?? 0 }),
     steps: t.field({
@@ -1214,14 +1262,23 @@ builder.mutationType({
     }),
     stepBatch: t.field({
       type: BatchType,
-      description: 'The same with all the changes of a file. If one cannot move, none moves.',
+      description:
+        'The same with all the changes of a file or a transfer. If one cannot move, none moves.',
       args: {
         id: t.arg.id({ required: true }),
         step: t.arg({ type: BatchStep, required: true }),
         note: t.arg.string({ description: 'It stays in the history of each change.' }),
       },
       resolve: (_root, { id, step, note }, { viewer, database }) =>
-        stepBatch(database, requireRole(viewer, 'admin'), id, step, note ?? ''),
+        stepBatch(database, requireRole(viewer, 'editor'), id, step, note ?? ''),
+    }),
+    transferRegion: t.field({
+      type: BatchType,
+      description:
+        'Prepares as drafts all that changes when a region goes to another state: its links, and the borders of the states that lose and gain it.',
+      args: { transfer: t.arg({ type: RegionTransferInput, required: true }) },
+      resolve: (_root, { transfer: { typeCode, ...transfer } }, { viewer, database }) =>
+        transferRegion(database, requireRole(viewer, 'editor'), { ...transfer, type: typeCode }),
     }),
     deleteChange: t.field({
       type: 'ID',

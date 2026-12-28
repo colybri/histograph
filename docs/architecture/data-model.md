@@ -157,6 +157,16 @@ Los tipos que tienen `regions` en `relation_type` salen de un estado o de una re
 - `map_territory` da ese estado en `painted_as`, y parte los años de unas fronteras cada vez que cambia. Lo mismo hace con un estado cuando entra en un imperio o sale de él. Las fronteras guardadas siguen siendo una sola versión.
 - Una ciudad que no está dentro de ningún estado pertenece al que tiene la región que la rodea. Hace falta en los imperios compuestos, que no cuentan como terreno propio.
 
+### Pasar una región a otro estado
+
+La mutación `transferRegion` prepara de una vez todo lo que cambia, como borradores de un mismo `change_batch` de formato `transfer`:
+
+- Termina los vínculos que la región tenía con otros estados y abre el nuevo. `region_held_by` solo termina otro control de hecho, porque la región puede seguir siendo parte de otro estado.
+- Quita su terreno a los estados que la pierden y se lo da a los que la ganan, también a los imperios de los que son parte. Sale un cambio por cada versión de las fronteras en esos años. El contorno de un imperio compuesto sigue siéndolo: lo dice `composed` en `change_territory`.
+- Si un estado se quedara sin terreno, no propone nada para él.
+
+El editor corrige o borra cada borrador, y los envía juntos a revisión. `mismatches`, en un cambio de fronteras, avisa cuando más del 5 % de una región queda fuera de su estado o dentro de otro. Se compara con el mapa, y dentro de un traspaso, con los vínculos que van en él.
+
 ## Etapas
 
 Una etapa es un nombre con sus años en la historia de un estado, como la República en Roma. No tiene fronteras, puede ir dentro de otra y no comparte años con las de su nivel.
@@ -214,7 +224,7 @@ El estado o la ciudad es uno del mapa o uno nuevo, con sus nombres. Una relació
 
 `api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
 
-`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila.
+`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila. También agrupa los cambios de un [traspaso](#pasar-una-región-a-otro-estado).
 
 `change_event` guarda el historial: cada paso, con quién lo dio, cuándo y su comentario.
 
