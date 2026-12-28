@@ -7,6 +7,8 @@ const map = (page: Page) => page.getByRole('region', { name: 'Mapa de estados e 
 const drawn = (page: Page) => page.getByText('Hay fronteras dibujadas.');
 const row = (page: Page, name: string) => page.getByRole('row', { name: new RegExp(`^${name}`) });
 
+const comparison = (page: Page) => page.getByRole('region', { name: 'Antes y después' });
+
 test.beforeEach(async ({ page }, { project, testId }) => {
   const email = `${Date.now().toString(36)}-${testId}-${project.name}@example.org`;
   await choosePassword(page, addAdmin(email, 'Editora'));
@@ -103,9 +105,43 @@ test('changes the borders and the relations of a state from its card', async ({ 
   await page.getByLabel('Título').fill('Un atlas');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  // It says so when what someone has saved is what the map already has.
+  await expect(comparison(page)).toContainText('En esos años es el mismo terreno.');
   await page.reload();
   await page.getByRole('link', { name: 'Ficha de Reino de Francia' }).click();
   await expect(page.getByRole('region', { name: 'Cambios' })).toContainText('1010 – 1017');
+});
+
+test('compares what a change does with what the map has', async ({ page }) => {
+  await open(page, 'Cambiar un estado');
+  await page.getByLabel('Buscar un estado').fill('reino de francia');
+  await page.getByRole('button', { name: /^Reino de Francia 990/ }).click();
+  await page.getByLabel('Primer año', { exact: true }).fill('1010');
+  await page.getByLabel('Último año', { exact: true }).fill('1020');
+  await page.getByText('Pegar un GeoJSON').click();
+  const square = '[[[0,44],[8,44],[8,48],[0,48],[0,44]]]';
+  await page
+    .getByLabel('GeoJSON', { exact: true })
+    .fill(`{"type":"Polygon","coordinates":${square}}`);
+  await page.getByRole('button', { name: 'Usar este GeoJSON' }).click();
+  await expect(drawn(page)).toBeVisible();
+  const source = `Un atlas ${Date.now().toString(36)}`;
+  await page.getByLabel('Título').fill(source);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(comparison(page)).toContainText(/Gana [\d.]+ km²/);
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+
+  // The last one that someone touched is the first one.
+  await page.getByRole('link', { name: 'Ver: Reino de Francia' }).first().click();
+  await expect(page.getByLabel('Título')).toHaveValue(source);
+  await expect(comparison(page).getByRole('row')).toHaveCount(3);
+  await expect(comparison(page)).toContainText(/Pierde [\d.]+ km²/);
+  await comparison(page).getByRole('combobox').selectOption('1018 – 1020');
+  await expect(comparison(page)).toContainText(/Gana [\d.]+ km²/);
+  await expectAccessible(page);
+  await page.getByLabel('Comentario').fill('Solo era una prueba');
+  await page.getByRole('button', { name: 'Rechazar' }).click();
+  await expect(row(page, 'Reino de Francia').first()).toBeVisible();
 });
 
 test('draws a new state, and deletes the draft', async ({ page }) => {
@@ -262,6 +298,7 @@ test('moves a city that is on the map, and places a new one', async ({ page }) =
   await page.getByLabel('Título').fill('Un atlas');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await expect(comparison(page).getByRole('row', { name: /^Situación 39,8/ })).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();

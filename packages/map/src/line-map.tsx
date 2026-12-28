@@ -4,14 +4,17 @@ import { TerraDraw, TerraDrawLineStringMode } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { PROPOSAL_COLOUR } from './border-map.tsx';
 import { type Line, roundLine } from './shapes.ts';
-import { FONT, PAPER } from './style.ts';
+import { FONT, INK, PAPER } from './style.ts';
 import { type MapProps, useHistoryMap } from './use-history-map.ts';
 
 const PROPOSAL = 'proposal';
+const BEFORE = 'before';
 
 interface Props extends MapProps {
   /** Each one shows its place in the list, from 1. */
   lines: Line[];
+  /** The ones that the map has now, to compare them. */
+  before?: Line[] | null;
   readOnly: boolean;
   /** Whether it matters where each one goes, and the map has to show it. */
   directed?: boolean;
@@ -20,7 +23,7 @@ interface Props extends MapProps {
 
 /** The map of a year, to draw the legs of a route or the way of an army on it. */
 export function LineMap(props: Props) {
-  const { lines, readOnly } = props;
+  const { lines, before = null, readOnly } = props;
   const [draw, setDraw] = useState<TerraDraw>();
   const latest = useRef(props);
   latest.current = props;
@@ -35,6 +38,10 @@ export function LineMap(props: Props) {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] },
     });
+    engine.addSource(BEFORE, {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
     engine.addLayer({
       id: `${PROPOSAL}-line`,
       type: 'line',
@@ -42,6 +49,13 @@ export function LineMap(props: Props) {
       filter: ['==', ['geometry-type'], 'LineString'],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': PROPOSAL_COLOUR, 'line-width': 3.5 },
+    });
+    // On top, or the ones that have not moved would hide it.
+    engine.addLayer({
+      id: `${BEFORE}-line`,
+      type: 'line',
+      source: BEFORE,
+      paint: { 'line-color': INK, 'line-width': 1.5, 'line-dasharray': [4, 3] },
     });
     if (latest.current.directed) {
       engine.addLayer({
@@ -123,6 +137,13 @@ export function LineMap(props: Props) {
     }
     framed.current = lines.length > 0;
   }, [map, lines]);
+
+  useEffect(() => {
+    map?.engine.getSource<GeoJSONSource>(BEFORE)?.setData({
+      type: 'FeatureCollection',
+      features: (before ?? []).map((geometry) => ({ type: 'Feature', geometry, properties: {} })),
+    });
+  }, [map, before]);
 
   useEffect(() => {
     draw?.setMode(readOnly ? 'static' : 'linestring');

@@ -2,7 +2,9 @@ import { operations, type PlaceNameKind, type PlaceNamesQuery } from '@histograp
 import { PlaceMap } from '@histograph/map/editor';
 import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import { ChangeForm, type ChangeOf, TILES_URL, YearsFields } from './change-form.tsx';
+import { useBefore } from './before.ts';
+import type { ChangeOf } from './change.ts';
+import { ChangeForm, TILES_URL, YearsFields } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -16,6 +18,7 @@ const toEntity = (slug: string | null, name: string | null): Entity | null =>
 /** How a place or a people was called: a point, some years, and the state that used the name. */
 export function PlaceNameEditor({ change }: { change: ChangeOf<'PlaceNameChange'> | null }) {
   const readOnly = change !== null && !change.editable;
+  const before = useBefore();
   const [placeNames, setPlaceNames] = useState<PlaceNamesQuery['placeNames']>([]);
   /** Nothing for a new one. */
   const [slug, setSlug] = useState(change?.slug ?? '');
@@ -168,6 +171,7 @@ export function PlaceNameEditor({ change }: { change: ChangeOf<'PlaceNameChange'
         <PlaceMap
           tilesUrl={TILES_URL}
           year={from}
+          before={before?.place ?? null}
           place={toPlace(point)}
           tool={readOnly ? 'choose' : 'place'}
           onChoose={() => {}}

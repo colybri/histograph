@@ -1,8 +1,9 @@
 import { operations } from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
 import { ask } from './api.ts';
+import { type Before, BeforeContext } from './before.ts';
 import { CampaignEditor } from './campaign-editor.tsx';
-import type { Change } from './change-form.tsx';
+import type { Change } from './change.ts';
 import { CityEditor } from './city-editor.tsx';
 import { ColourEditor } from './colour-editor.tsx';
 import { DisputeEditor } from './dispute-editor.tsx';
@@ -50,6 +51,7 @@ interface Props {
 /** A new change of a kind, or the one with that id. */
 export default function ChangeEditor({ page, start }: Props) {
   const [change, setChange] = useState<Change | null>();
+  const compared = useState<Before | null>(null);
   const { error, run } = useAction();
   const fresh = page in NEW ? NEW[page as keyof typeof NEW] : null;
   // The page has another key for each change.
@@ -62,7 +64,7 @@ export default function ChangeEditor({ page, start }: Props) {
   const card = change?.slug && ABOUT_ENTITIES.has(change.__typename) ? change : null;
 
   return (
-    <>
+    <BeforeContext value={compared}>
       <p>
         {change?.batchId ? (
           <a href={`#/cambios/lote/${change.batchId}`}>{t.backToBatch}</a>
@@ -102,6 +104,6 @@ export default function ChangeEditor({ page, start }: Props) {
       {change?.__typename === 'KindChange' && <KindEditor change={change} />}
       {change?.__typename === 'MergeChange' && <MergeEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}
-    </>
+    </BeforeContext>
   );
 }

@@ -7,7 +7,9 @@ import {
 import { type Line, LineMap, readLines } from '@histograph/map/editor';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import { ChangeForm, type ChangeOf, TILES_URL, YearsFields } from './change-form.tsx';
+import { useBefore } from './before.ts';
+import type { ChangeOf } from './change.ts';
+import { ChangeForm, TILES_URL, YearsFields } from './change-form.tsx';
 import { EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -44,6 +46,7 @@ const toInput = (years: Years | null) => years ?? { from: null, to: null };
 /** A road, a river or a trade route: one or several lines with their years, and its states. */
 export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null }) {
   const readOnly = change !== null && !change.editable;
+  const before = useBefore();
   const [routes, setRoutes] = useState<RoutesQuery['routes']>([]);
   /** Nothing for a new one. */
   const [slug, setSlug] = useState(change?.slug ?? '');
@@ -232,6 +235,7 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
         <LineMap
           tilesUrl={TILES_URL}
           year={from}
+          before={before?.lines ?? null}
           lines={lines}
           readOnly={readOnly}
           onDraw={(line) => addLines([line])}

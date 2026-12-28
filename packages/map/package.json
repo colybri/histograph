@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./battle": "./src/battle-page.tsx",
-    "./editor": "./src/editor.ts"
+    "./editor": "./src/editor.ts",
+    "./text": "./src/text.ts"
   },
   "scripts": {
     "typecheck": "tsc"

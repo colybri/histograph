@@ -2,9 +2,10 @@ import { type BorderPrecision, operations } from '@histograph/contracts/panel';
 import { BorderMap, type Shape, type Tool } from '@histograph/map/editor';
 import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
+import { useBefore } from './before.ts';
+import type { ChangeOf } from './change.ts';
 import {
   ChangeForm,
-  type ChangeOf,
   EntityFields,
   readEntity,
   TILES_URL,
@@ -33,6 +34,7 @@ export const RegionEditor = (props: Props) => <BordersEditor isRegion {...props}
 /** A state and a region are the same here: borders with their years. */
 function BordersEditor({ change, isRegion, start }: Props & { isRegion: boolean }) {
   const readOnly = change !== null && !change.editable;
+  const before = useBefore();
   const [isNew, setIsNew] = useState(change !== null && !change.slug);
   const [state, setState] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
@@ -152,7 +154,8 @@ function BordersEditor({ change, isRegion, start }: Props & { isRegion: boolean 
         {!readOnly && <Tools tools={t.borderTools} tool={tool} onTool={setTool} />}
         <BorderMap
           tilesUrl={TILES_URL}
-          year={from}
+          year={before?.year ?? from}
+          before={before?.borders ?? null}
           shape={shape}
           sight={sight}
           tool={readOnly ? 'choose' : tool}

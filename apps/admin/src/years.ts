@@ -13,6 +13,12 @@ export function formatPeriod(from: number | null, to: number | null): string {
   return from === to ? formatYear(from) : `${formatYear(from)} – ${formatYear(to)}`;
 }
 
+const degrees = new Intl.NumberFormat('es', { maximumFractionDigits: 4 });
+export function formatPoint({ latitude, longitude }: { latitude: number; longitude: number }) {
+  const [north, east] = [latitude < 0 ? t.south : t.north, longitude < 0 ? t.west : t.east];
+  return `${degrees.format(Math.abs(latitude))}° ${north}, ${degrees.format(Math.abs(longitude))}° ${east}`;
+}
+
 const date = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 /** Of now, not of the map. */
 export const formatDate = (iso: string): string => date.format(new Date(iso));

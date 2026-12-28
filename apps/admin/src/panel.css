@@ -448,3 +448,20 @@ q {
   justify-content: space-between;
   margin-bottom: 0.5rem;
 }
+
+.lines {
+  white-space: pre-line;
+}
+
+.nothing {
+  font-style: italic;
+}
+
+.change section td,
+.change section th {
+  vertical-align: top;
+}
+
+.change section h3 {
+  margin: 0.5rem 0;
+}

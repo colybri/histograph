@@ -9,7 +9,9 @@ import {
 import { PlaceMap } from '@histograph/map/editor';
 import { useEffect, useMemo, useState } from 'react';
 import { ask } from './api.ts';
-import { ChangeForm, type ChangeOf, TILES_URL } from './change-form.tsx';
+import { useBefore } from './before.ts';
+import type { ChangeOf } from './change.ts';
+import { ChangeForm, TILES_URL } from './change-form.tsx';
 import { DatingFields, useDating } from './dating-fields.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction } from './form.tsx';
@@ -61,6 +63,7 @@ const readSiege = ({ ofSiegeSlug, ofSiegeName }: Found): Entity | null =>
 /** A battle, a siege, a treaty or something else: a date, a point, and who took part. */
 export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null }) {
   const readOnly = change !== null && !change.editable;
+  const before = useBefore();
   const [events, setEvents] = useState<EventsQuery['events']>([]);
   /** Nothing for a new one. */
   const [slug, setSlug] = useState(change?.slug ?? '');
@@ -306,6 +309,7 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
         <PlaceMap
           tilesUrl={TILES_URL}
           year={when.from}
+          before={before?.place ?? null}
           place={toPlace(point)}
           tool={readOnly ? 'choose' : 'place'}
           onChoose={() => {}}

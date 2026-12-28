@@ -892,6 +892,7 @@ export type ChangeQuery = {
     | {
         __typename: 'RelationChange';
         typeCode: string;
+        typeName: string;
         holds: boolean;
         objectSlug: string | null;
         objectName: string;
@@ -958,6 +959,7 @@ export type ChangeQuery = {
         englishName: string | null;
         wikidataId: string | null;
         borderPrecision: BorderPrecision;
+        areaKm2: number;
         borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
         id: string;
         editable: boolean;
@@ -1369,8 +1371,15 @@ export type EntityCardQuery = {
     firstYear: number | null;
     lastYear: number | null;
     colour: { hue: number; shade: number } | null;
+    city: { longitude: number; latitude: number; since: CitySince } | null;
     names: Array<{ language: string; name: string; from: number | null; to: number | null }>;
-    stages: Array<{ name: string; from: number; to: number; parent: number | null }>;
+    stages: Array<{
+      name: string;
+      englishName: string;
+      from: number;
+      to: number;
+      parent: number | null;
+    }>;
     territories: Array<{
       from: number;
       to: number;
@@ -1453,6 +1462,39 @@ export type FindEntitiesQuery = {
     firstYear: number | null;
     lastYear: number | null;
   }>;
+};
+
+export type LandChangeQueryVariables = Exact<{
+  id: string | number;
+  year: number;
+}>;
+
+export type LandChangeQuery = {
+  proposedChange:
+    | { __typename: 'CampaignChange' }
+    | { __typename: 'CityChange' }
+    | { __typename: 'ColourChange' }
+    | { __typename: 'DisputeChange' }
+    | { __typename: 'EventChange' }
+    | { __typename: 'KindChange' }
+    | { __typename: 'MergeChange' }
+    | { __typename: 'NameChange' }
+    | { __typename: 'PlaceNameChange' }
+    | { __typename: 'RelationChange' }
+    | { __typename: 'RouteChange' }
+    | { __typename: 'StagesChange' }
+    | {
+        __typename: 'StateChange';
+        landChange: {
+          before: { type: 'MultiPolygon'; coordinates: number[][][][] };
+          gained: { type: 'MultiPolygon'; coordinates: number[][][][] } | null;
+          lost: { type: 'MultiPolygon'; coordinates: number[][][][] } | null;
+          gainedKm2: number;
+          lostKm2: number;
+        } | null;
+      }
+    | { __typename: 'WarChange' }
+    | null;
 };
 
 export type LargestQueryVariables = Exact<{
@@ -1939,7 +1981,7 @@ export const operations = {
     CampaignsQueryVariables
   >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
@@ -1985,7 +2027,7 @@ export const operations = {
     DisputesQueryVariables
   >,
   EntityCard:
-    'query EntityCard($slug:String!){entity(slug:$slug){kind slug name englishName wikidataId firstYear lastYear colour{hue shade}names{language name from to}stages{name from to parent}territories{from to areaKm2 borderPrecision}relations{typeCode label inverse from to entity{slug name}}}}' as Operation<
+    'query EntityCard($slug:String!){entity(slug:$slug){kind slug name englishName wikidataId firstYear lastYear colour{hue shade}city{longitude latitude since}names{language name from to}stages{name englishName from to parent}territories{from to areaKm2 borderPrecision}relations{typeCode label inverse from to entity{slug name}}}}' as Operation<
       EntityCardQuery,
       EntityCardQueryVariables
     >,
@@ -2007,6 +2049,11 @@ export const operations = {
     'query FindEntities($text:String!){search(text:$text first:30){kind slug name firstYear lastYear}}' as Operation<
       FindEntitiesQuery,
       FindEntitiesQueryVariables
+    >,
+  LandChange:
+    'query LandChange($id:ID!$year:Int!){proposedChange(id:$id){__typename ...on StateChange{landChange(year:$year){before gained lost gainedKm2 lostKm2}}}}' as Operation<
+      LandChangeQuery,
+      LandChangeQueryVariables
     >,
   Largest: 'query Largest($slug:String!){entity(slug:$slug){largest{from to}}}' as Operation<
     LargestQuery,

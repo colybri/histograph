@@ -1095,6 +1095,17 @@ input KindChangeInput {
 }
 
 """
+What some borders would do to the ones that the map has in a year. The sea is not taken off yet.
+"""
+type LandChange {
+  before: MultiPolygon!
+  gained: MultiPolygon
+  gainedKm2: Float!
+  lost: MultiPolygon
+  lostKm2: Float!
+}
+
+"""
 A line in GeoJSON: an object with "type" and "coordinates", in degrees.
 """
 scalar LineString
@@ -2128,6 +2139,11 @@ type StateChange implements Change {
   history: [ChangeEvent!]!
   id: ID!
   isRegion: Boolean!
+
+  """
+  Against the borders that the map has now in a year. Nothing if it has none, or the change is already on the map.
+  """
+  landChange(year: Int!): LandChange
 
   """
   How many later published changes say something else about the same. Undoing this one leaves them as they are.

@@ -1,0 +1,14 @@
+query LandChange($id: ID!, $year: Int!) {
+  proposedChange(id: $id) {
+    __typename
+    ... on StateChange {
+      landChange(year: $year) {
+        before
+        gained
+        lost
+        gainedKm2
+        lostKm2
+      }
+    }
+  }
+}

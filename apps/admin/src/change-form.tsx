@@ -1,6 +1,7 @@
-import type { ChangeQuery, SourceInput } from '@histograph/contracts/panel';
+import type { SourceInput } from '@histograph/contracts/panel';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api.ts';
+import type { Change, ChangeOf } from './change.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { Field, Form, YearField } from './form.tsx';
 import t from './i18n/es.json';
@@ -9,9 +10,6 @@ import type { Start } from './start.ts';
 import { useUnsaved } from './unsaved.ts';
 
 export const TILES_URL = import.meta.env.VITE_TILES_URL ?? 'http://localhost:8333/tiles';
-
-export type Change = NonNullable<ChangeQuery['proposedChange']>;
-export type ChangeOf<Kind extends Change['__typename']> = Extract<Change, { __typename: Kind }>;
 
 interface Common {
   from: number;
@@ -76,8 +74,12 @@ export function ChangeForm(props: Props) {
     history.replaceState(history.state, '', `#/cambios/${savedId}`);
   };
 
+  const review = id && <ReviewSection id={id} unsaved={unsaved} />;
+
   return (
-    <div>
+    <div className="change">
+      {/* Whoever reviews it wants to know first what it does. */}
+      {readOnly && review}
       <Form
         label={label}
         submit={t.saveDraft}
@@ -94,7 +96,7 @@ export function ChangeForm(props: Props) {
         <NoteField change={change} />
         <p role="status">{saved && t.draftSaved}</p>
       </Form>
-      {id && <ReviewSection id={id} unsaved={unsaved} />}
+      {!readOnly && review}
     </div>
   );
 }
@@ -213,9 +215,10 @@ export function useYears(change: Change | null, start: Start = {}) {
     from: change?.from ?? start.from ?? 1,
     to: change?.to ?? start.to ?? 100,
   });
-  const [touched, setTouched] = useState(change !== null || start.from !== undefined);
+  // Not a state: the panel can propose some after someone has written others while it was asking.
+  const touched = useRef(change !== null || start.from !== undefined);
   const write = (part: Partial<typeof years>) => {
-    setTouched(true);
+    touched.current = true;
     setYears((all) => ({ ...all, ...part }));
   };
   return {
@@ -223,7 +226,7 @@ export function useYears(change: Change | null, start: Start = {}) {
     setFrom: (from: number) => write({ from }),
     setTo: (to: number) => write({ to }),
     propose: (from: number, to: number) => {
-      if (!touched && from <= to) setYears({ from, to });
+      if (!touched.current && from <= to) setYears({ from, to });
     },
   };
 }

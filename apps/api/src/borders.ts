@@ -58,3 +58,61 @@ export async function bordersOf(
   `.execute(database);
   return rows[0] ? JSON.parse(rows[0].borders) : null;
 }
+
+/** What some borders would do to the ones that the map shows in a year. */
+export interface LandChange {
+  before: MultiPolygon;
+  /** Nothing if it is the same land, like the next one. */
+  gained: MultiPolygon | null;
+  lost: MultiPolygon | null;
+  gainedKm2: number;
+  lostKm2: number;
+}
+
+/** In degrees, about a metre, as the borders that the panel draws are rounded. */
+const GRID = 0.00001;
+/**
+ * In metres. Rounding leaves slivers all along the borders that have not moved, much longer than
+ * wide. A piece of land as small as the Vatican is far from it.
+ */
+const SLIVER = 5;
+const landOf = (one: 'p' | 't', other: 'p' | 't') => sql`(
+  SELECT ST_Collect(part.geom) FROM ST_Dump(ST_CollectionExtract(
+    ST_Difference(${sql.ref(`${one}.geom`)}, ${sql.ref(`${other}.geom`)}, ${GRID}::float8), 3
+  )) AS part
+  WHERE ST_Area(part.geom::geography) > ${SLIVER}::float8 * ST_Perimeter(part.geom::geography)
+)`;
+
+/** Nothing if the map has no borders of the same state in that year. */
+export async function landChangeOf(
+  database: Database,
+  change: string,
+  year: number,
+): Promise<LandChange | null> {
+  const { rows } = await sql<
+    Record<'gained' | 'lost', string | null> & {
+      before: string;
+      gainedKm2: number;
+      lostKm2: number;
+    }
+  >`
+    WITH land AS MATERIALIZED (
+      SELECT t.geom AS before, ${landOf('p', 't')} AS gained, ${landOf('t', 'p')} AS lost
+      FROM change c JOIN change_territory p ON p.change_id = c.id
+      JOIN territory_version t ON t.entity_id = c.entity_id AND t.status = 'published'
+        AND t.hypothesis = 'main' AND t.shown @> ${toPostgresDate(year)}::date
+      WHERE c.id = ${change}
+    )
+    SELECT ST_AsGeoJSON(before, 5) AS before, ST_AsGeoJSON(ST_Multi(gained), 5) AS gained,
+      ST_AsGeoJSON(ST_Multi(lost), 5) AS lost, coalesce(ST_Area(gained::geography), 0) / 1e6 AS "gainedKm2",
+      coalesce(ST_Area(lost::geography), 0) / 1e6 AS "lostKm2"
+    FROM land
+  `.execute(database);
+  const [row] = rows;
+  if (!row) return null;
+  const read = (borders: string | null): MultiPolygon | null => borders && JSON.parse(borders);
+  return {
+    ...row,
+    ...{ before: JSON.parse(row.before), gained: read(row.gained), lost: read(row.lost) },
+  };
+}

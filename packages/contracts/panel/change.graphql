@@ -17,6 +17,7 @@ query Change($id: ID!) {
       englishName
       wikidataId
       borderPrecision
+      areaKm2
       borders
     }
     ... on CityChange {
@@ -221,6 +222,7 @@ query Change($id: ID!) {
     }
     ... on RelationChange {
       typeCode
+      typeName
       holds
       objectSlug
       objectName

@@ -1,7 +1,8 @@
 import { operations, type StagesQuery } from '@histograph/contracts/panel';
 import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import { ChangeForm, type ChangeOf } from './change-form.tsx';
+import type { ChangeOf } from './change.ts';
+import { ChangeForm } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction, YearField } from './form.tsx';
 import t from './i18n/es.json';
