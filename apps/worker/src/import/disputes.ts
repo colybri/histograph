@@ -46,7 +46,7 @@ export async function importDisputes(
     // The end of the map is the end of what it can say.
     const end = rows[0]?.last ?? 0;
 
-    await tx.deleteFrom('dispute').execute();
+    await tx.deleteFrom('dispute_version').execute();
     for (const { slug, es, en, areas, from, to = end, reference, parties } of disputes) {
       const id = stableId('dispute', slug);
       const geometries = areas.map((area) => {
@@ -55,8 +55,8 @@ export async function importDisputes(
         return shape;
       });
       await sql`
-        INSERT INTO dispute (id, slug, name_es, name_en, valid, geom, reference_url)
-        SELECT ${id}, ${slug}, ${es}, ${en}, ${toPostgresRange(from, to)}::daterange,
+        INSERT INTO dispute_version (id, dispute_id, slug, name_es, name_en, valid, geom, reference_url)
+        SELECT ${id}, ${id}, ${slug}, ${es}, ${en}, ${toPostgresRange(from, to)}::daterange,
           ST_Multi(ST_CollectionExtract(ST_Union(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(shape), 4326))), 3)),
           ${reference}
         FROM unnest(${geometries}::text[]) AS shape
@@ -68,7 +68,7 @@ export async function importDisputes(
             const entity = party.state === undefined ? null : states.get(party.state);
             if (entity === undefined) throw new Error(`${slug}: there is no state ${party.state}`);
             return {
-              dispute_id: id,
+              version_id: id,
               role: party.role,
               position,
               name: party.name,
@@ -80,7 +80,7 @@ export async function importDisputes(
         .execute();
       await tx
         .insertInto('citation')
-        .values({ source_id: sourceId, dispute_id: id, locator: areas.join(', ') })
+        .values({ source_id: sourceId, dispute_version_id: id, locator: areas.join(', ') })
         .execute();
     }
     return disputes.length;

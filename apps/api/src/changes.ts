@@ -71,7 +71,15 @@ export interface ColourChange extends Common {
   hue: number;
   shade: number;
 }
-export type Change = StateChange | CityChange | RelationChange | NameChange | ColourChange;
+/** The land was in dispute in those years, or it never was. */
+export interface DisputeChange extends Common {
+  kind: 'dispute';
+  disputeName: string;
+  disputeEnglishName: string;
+  disputeHolds: boolean;
+}
+export type Change =
+  StateChange | CityChange | RelationChange | NameChange | ColourChange | DisputeChange;
 
 /** Of what a program sends, or comes in a file. */
 export interface Origin {
@@ -110,6 +118,21 @@ export interface NameChangeInput extends CommonInput {
   name?: Text;
   englishName?: Text;
 }
+export interface DisputeChangeInput extends CommonInput {
+  /** Nothing for a new one. */
+  slug?: Text;
+  name: string;
+  englishName: string;
+  holds: boolean;
+  borders?: unknown;
+  parties: {
+    role: 'controls' | 'claims';
+    name: string;
+    slug?: Text;
+    from?: number | null | undefined;
+    to?: number | null | undefined;
+  }[];
+}
 export interface ColourChangeInput {
   slug: string;
   hue: number;
@@ -132,18 +155,20 @@ const select = sql`
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
-    c.updated_at AS "updatedAt", e.slug,
-    coalesce(c.new_name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
+    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug) AS slug,
+    coalesce(c.new_name_es, dv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, d.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
       WHEN n.change_id IS NOT NULL THEN 'name'
-      WHEN h.change_id IS NOT NULL THEN 'colour' ELSE 'relation' END AS kind,
+      WHEN h.change_id IS NOT NULL THEN 'colour'
+      WHEN d.change_id IS NOT NULL THEN 'dispute' ELSE 'relation' END AS kind,
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", h.hue, h.shade,
+    d.name_es AS "disputeName", d.name_en AS "disputeEnglishName", d.holds AS "disputeHolds",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
@@ -153,6 +178,8 @@ const select = sql`
   LEFT JOIN change_relation r ON r.change_id = c.id
   LEFT JOIN change_name n ON n.change_id = c.id
   LEFT JOIN change_colour h ON h.change_id = c.id
+  LEFT JOIN change_dispute d ON d.change_id = c.id
+  LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
@@ -223,17 +250,12 @@ export async function saveStateChange(
       const { numAffectedRows } = await sql`
       INSERT INTO change_territory (change_id, valid, geom, border_precision)
       SELECT ${changeId}, ${valid}::daterange, geom, ${input.borderPrecision}
-      FROM (
-        SELECT ST_Multi(ST_CollectionExtract(
-          ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${borders}), 4326)), 3
-        )) AS geom
-      ) AS repaired
+      FROM ${repaired(borders)}
       WHERE NOT ST_IsEmpty(geom)
       ON CONFLICT (change_id) DO UPDATE SET
         valid = excluded.valid, geom = excluded.geom, border_precision = excluded.border_precision
     `.execute(transaction);
-      if (!numAffectedRows)
-        throw badInput('The borders do not surround any land', { problem: 'wrong_shape' });
+      if (!numAffectedRows) throw noLand();
     },
   );
 }
@@ -337,6 +359,90 @@ export async function saveNameChange(
     },
   );
 }
+
+const MAX_PARTIES = 30;
+
+export async function saveDisputeChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: DisputeChangeInput,
+): Promise<DisputeChange> {
+  const borders = JSON.stringify(readMultiPolygon(input.borders));
+  const names = {
+    name_es: text('name', input.name, 1, 200),
+    name_en: text('englishName', input.englishName, 1, 200),
+  };
+  if (!input.parties.length || input.parties.length > MAX_PARTIES) {
+    throw badInput(`A dispute has from 1 to ${MAX_PARTIES} parties`);
+  }
+  const parties = await Promise.all(
+    input.parties.map(async ({ role, name, slug, from, to }, position) => {
+      const first = from ?? input.from;
+      const last = to ?? input.to;
+      if (first < input.from || last > input.to || last < first) {
+        throw badInput('The years of a party are out of the ones of the dispute');
+      }
+      return {
+        ...{ position, role, name: text('party.name', name, 1, 200) },
+        entity_id: slug ? await findId(database, slug, 'polity') : null,
+        valid: first === input.from && last === input.to ? null : toPostgresRange(first, last),
+      };
+    }),
+  );
+  const entity = input.slug
+    ? { ...NOT_NEW, entity_id: await findDisputeId(database, input.slug) }
+    : { ...NOT_NEW, entity_id: null, new_name_es: names.name_es, new_name_en: names.name_en };
+  return save(
+    database,
+    viewer,
+    id,
+    'dispute',
+    input,
+    entity,
+    undefined,
+    async (transaction, changeId, valid) => {
+      const { numAffectedRows } = await sql`
+        INSERT INTO change_dispute (change_id, name_es, name_en, valid, geom, holds)
+        SELECT ${changeId}, ${names.name_es}, ${names.name_en}, ${valid}::daterange, geom,
+          ${input.holds}
+        FROM ${repaired(borders)} WHERE NOT ST_IsEmpty(geom)
+        ON CONFLICT (change_id) DO UPDATE SET name_es = excluded.name_es,
+          name_en = excluded.name_en, valid = excluded.valid, geom = excluded.geom,
+          holds = excluded.holds
+      `.execute(transaction);
+      if (!numAffectedRows) throw noLand();
+      await transaction
+        .deleteFrom('change_dispute_party')
+        .where('change_id', '=', changeId)
+        .execute();
+      await transaction
+        .insertInto('change_dispute_party')
+        .values(parties.map((party) => ({ change_id: changeId, ...party })))
+        .execute();
+    },
+  );
+}
+
+async function findDisputeId(database: Database, slug: string): Promise<string> {
+  const dispute = await database
+    .selectFrom('dispute')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  if (!dispute) {
+    throw badInput(`There is no dispute "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+  }
+  return dispute.id;
+}
+
+/** A GeoJSON as a geometry without polygons that cross themselves. */
+const repaired = (borders: string) => sql`(
+  SELECT ST_Multi(ST_CollectionExtract(
+    ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${borders}), 4326)), 3
+  )) AS geom
+) AS repaired`;
+const noLand = () => badInput('The borders do not surround any land', { problem: 'wrong_shape' });
 
 /** A colour is a decision of whoever edits the map, so it cites no source. */
 const OWN_SOURCE = { title: 'Histograph', locator: '' };

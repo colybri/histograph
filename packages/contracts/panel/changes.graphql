@@ -19,6 +19,9 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
       newName
       newEnglishName
     }
+    ... on DisputeChange {
+      holds
+    }
     ... on RelationChange {
       typeName
       holds

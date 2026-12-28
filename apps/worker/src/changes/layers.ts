@@ -80,6 +80,19 @@ export async function stackRelations(
   `.execute(tx);
 }
 
+/** The same with the last version of a dispute. */
+export async function stackDispute(tx: Transaction<Schema>, dispute: string): Promise<void> {
+  await sql`
+    UPDATE dispute_version SET current = false WHERE dispute_id = ${dispute} AND current
+  `.execute(tx);
+  await sql`
+    UPDATE dispute_version SET current = true
+    WHERE id = (
+      SELECT id FROM dispute_version WHERE dispute_id = ${dispute} ORDER BY layer DESC LIMIT 1
+    )
+  `.execute(tx);
+}
+
 /** The last version of a city is the one that counts. */
 export async function stackCity(tx: Transaction<Schema>, city: string): Promise<void> {
   // In two steps, because there cannot be two at any moment.

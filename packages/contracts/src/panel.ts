@@ -89,6 +89,37 @@ export type ColourChangeInput = {
   slug: string;
 };
 
+/** All that the map will have of the dispute. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type DisputeChangeInput = {
+  borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
+  englishName: string;
+  from: number;
+  /** False to take it from the map. */
+  holds: boolean;
+  /** In Spanish. */
+  name: string;
+  note: string | null | undefined;
+  parties: Array<DisputePartyInput>;
+  /** Nothing for a new one. */
+  slug: string | null | undefined;
+  source: SourceInput;
+  to: number;
+};
+
+export type DisputePartyInput = {
+  /** Nothing for the first year of the dispute. */
+  from: number | null | undefined;
+  /** In Spanish. */
+  name: string;
+  role: DisputeRole;
+  /** Its state on the map, if it is one. */
+  slug: string | null | undefined;
+  /** Nothing for the last one. */
+  to: number | null | undefined;
+};
+
+export type DisputeRole = 'CLAIMS' | 'CONTROLS';
+
 export type EntityKind =
   | 'CITY'
   /** A name for independent states. */
@@ -325,6 +356,30 @@ export type ChangeQuery = {
         colour: { hue: number; shade: number };
       }
     | {
+        __typename: 'DisputeChange';
+        disputeName: string;
+        disputeEnglishName: string;
+        holds: boolean;
+        borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+        parties: Array<{
+          role: DisputeRole;
+          name: string;
+          slug: string | null;
+          from: number;
+          to: number;
+        }>;
+      }
+    | {
         __typename: 'NameChange';
         newName: string | null;
         newEnglishName: string | null;
@@ -403,6 +458,24 @@ export type ChangesQuery = {
       }
     | {
         __typename: 'ColourChange';
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'DisputeChange';
+        holds: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -525,6 +598,33 @@ export type DeleteRelationTypeMutationVariables = Exact<{
 
 export type DeleteRelationTypeMutation = { deleteRelationType: string };
 
+export type DisputeQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type DisputeQuery = {
+  dispute: {
+    name: string;
+    englishName: string;
+    from: number;
+    to: number;
+    borders: { type: 'MultiPolygon'; coordinates: number[][][][] };
+    parties: Array<{
+      role: DisputeRole;
+      name: string;
+      slug: string | null;
+      from: number;
+      to: number;
+    }>;
+  } | null;
+};
+
+export type DisputesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type DisputesQuery = {
+  disputes: Array<{ slug: string; name: string; from: number; to: number }>;
+};
+
 export type FindEntitiesQueryVariables = Exact<{
   text: string;
 }>;
@@ -605,6 +705,13 @@ export type SaveColourChangeMutationVariables = Exact<{
 }>;
 
 export type SaveColourChangeMutation = { saveColourChange: { id: string } };
+
+export type SaveDisputeChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: DisputeChangeInput;
+}>;
+
+export type SaveDisputeChangeMutation = { saveDisputeChange: { id: string } };
 
 export type SaveNameChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -698,12 +805,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on NameChange{newName newEnglishName}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on NameChange{newName newEnglishName}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -734,6 +841,15 @@ export const operations = {
       DeleteRelationTypeMutation,
       DeleteRelationTypeMutationVariables
     >,
+  Dispute:
+    'query Dispute($slug:String!){dispute(slug:$slug){name englishName from to borders parties{role name slug from to}}}' as Operation<
+      DisputeQuery,
+      DisputeQueryVariables
+    >,
+  Disputes: 'query Disputes{disputes{slug name from to}}' as Operation<
+    DisputesQuery,
+    DisputesQueryVariables
+  >,
   FindEntities:
     'query FindEntities($text:String!){search(text:$text first:30){kind slug name firstYear lastYear}}' as Operation<
       FindEntitiesQuery,
@@ -771,6 +887,11 @@ export const operations = {
     'mutation SaveColourChange($id:ID$change:ColourChangeInput!){saveColourChange(id:$id change:$change){id}}' as Operation<
       SaveColourChangeMutation,
       SaveColourChangeMutationVariables
+    >,
+  SaveDisputeChange:
+    'mutation SaveDisputeChange($id:ID$change:DisputeChangeInput!){saveDisputeChange(id:$id change:$change){id}}' as Operation<
+      SaveDisputeChangeMutation,
+      SaveDisputeChangeMutationVariables
     >,
   SaveNameChange:
     'mutation SaveNameChange($id:ID$change:NameChangeInput!){saveNameChange(id:$id change:$change){id}}' as Operation<

@@ -187,6 +187,34 @@ test('changes a name and a colour', async ({ page }) => {
   await expect(page.getByLabel('Claro')).toBeChecked();
 });
 
+test('changes a disputed land, starting from what the map has', async ({ page }) => {
+  await open(page, 'Cambiar una zona en disputa');
+  await page.getByLabel('Qué zona').selectOption('Abjasia');
+  await expect(page.getByLabel('Nombre en inglés')).toHaveValue('Abkhazia');
+  await expect(drawn(page)).toBeVisible();
+  const georgia = page.getByRole('group', { name: 'Parte 2' });
+  await expect(georgia.getByLabel('Nombre', { exact: true })).toHaveValue('Georgia');
+  await georgia.getByLabel('Durante toda la disputa').uncheck();
+  await georgia.getByLabel('Primer año', { exact: true }).fill('1900');
+  await page.getByRole('button', { name: 'Añadir otra parte' }).click();
+  const third = page.getByRole('group', { name: 'Parte 3' });
+  await third.getByLabel('Nombre', { exact: true }).fill('Otra');
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/tienen que estar dentro/);
+
+  await georgia.getByLabel('Primer año', { exact: true }).fill('1995');
+  await third.getByRole('button', { name: 'Quitar la parte 3' }).click();
+  await expect(third).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Abjasia' })).toBeVisible();
+  await expect(georgia.getByLabel('Primer año', { exact: true })).toHaveValue('1995');
+  await expect(drawn(page)).toBeVisible();
+});
+
 test('publishes a city, sees it on the map, and takes it off', async ({ page }) => {
   // The worker rebuilds the years that change.
   test.setTimeout(240_000);

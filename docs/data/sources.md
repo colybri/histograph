@@ -112,7 +112,7 @@ Las fechas prehistóricas de Pleiades no se usan: que hubiera gente en el Paleol
 - **La forma no cambia con los años.** El Alto Karabaj tiene la de después de 2020, y Donetsk y Lugansk, la de antes de 2022. Zaporiyia y Jersón, que Rusia ocupa en parte desde ese año, no están en esta versión de Natural Earth.
 - **Las disputas históricas** ya cerradas, como Alsacia, no están.
 
-**Para corregir o añadir una**, se cambia el fichero con su enlace antes de importar.
+**Para corregir, añadir o quitar una**, se cambia el fichero con su enlace antes de importar. Después se hace desde el panel, y la ficha del mapa cita la fuente de ese cambio.
 
 ## Reglas para incorporar una fuente
 

@@ -334,6 +334,132 @@ input ColourChangeInput {
   slug: String!
 }
 
+"""
+Land that several parties claim. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type Dispute {
+  borders: MultiPolygon!
+  englishName: String!
+  from: Int!
+
+  """In Spanish."""
+  name: String!
+  parties: [DisputeParty!]!
+  slug: String!
+  to: Int!
+}
+
+"""
+The land was in dispute in those years. It replaces all that the map has of it.
+"""
+type DisputeChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
+  borders: MultiPolygon!
+  deletable: Boolean!
+  disputeEnglishName: String!
+
+  """In Spanish."""
+  disputeName: String!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+
+  """False to take the dispute from the map."""
+  holds: Boolean!
+  id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  parties: [DisputeParty!]!
+  problem: ChangeProblem
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+"""
+All that the map will have of the dispute. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input DisputeChangeInput {
+  borders: MultiPolygon!
+  englishName: String!
+  from: Int!
+
+  """False to take it from the map."""
+  holds: Boolean!
+
+  """In Spanish."""
+  name: String!
+  note: String
+  parties: [DisputePartyInput!]!
+
+  """Nothing for a new one."""
+  slug: String
+  source: SourceInput!
+  to: Int!
+}
+
+"""
+Who held the land or claimed it, in some of its years. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type DisputeParty {
+  from: Int!
+
+  """In Spanish."""
+  name: String!
+  role: DisputeRole!
+
+  """Its state on the map. Nothing if it is not one."""
+  slug: String
+  to: Int!
+}
+
+input DisputePartyInput {
+  """Nothing for the first year of the dispute."""
+  from: Int
+
+  """In Spanish."""
+  name: String!
+  role: DisputeRole!
+
+  """Its state on the map, if it is one."""
+  slug: String
+
+  """Nothing for the last one."""
+  to: Int
+}
+
+enum DisputeRole {
+  CLAIMS
+  CONTROLS
+}
+
 """A state, a name that groups several, or a city."""
 type Entity {
   """The ones of a state in a year."""
@@ -503,6 +629,9 @@ type Mutation {
   saveColourChange(change: ColourChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
+  saveDisputeChange(change: DisputeChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
   saveNameChange(change: NameChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
@@ -636,6 +765,10 @@ type Query {
   batches(first: Int = 20): [ChangeBatch!]!
   change(id: ID!): StateChange @deprecated(reason: "Use `proposedChange`, which also finds cities and relations.")
   changes(first: Int = 50): [StateChange!]! @deprecated(reason: "Use `proposedChanges`, which also has cities and relations.")
+  dispute(slug: String!): Dispute
+
+  """Of all the years, by name."""
+  disputes: [Dispute!]!
   entity(slug: String!): Entity
 
   """Only for administrators."""

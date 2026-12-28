@@ -1,0 +1,8 @@
+query Disputes {
+  disputes {
+    slug
+    name
+    from
+    to
+  }
+}

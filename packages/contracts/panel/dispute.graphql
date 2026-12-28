@@ -1,0 +1,16 @@
+query Dispute($slug: String!) {
+  dispute(slug: $slug) {
+    name
+    englishName
+    from
+    to
+    borders
+    parties {
+      role
+      name
+      slug
+      from
+      to
+    }
+  }
+}

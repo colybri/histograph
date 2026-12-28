@@ -8,6 +8,7 @@ import { type CitiesFile, type City, importCities } from '../src/import/cities.t
 import { importCliopatria } from '../src/import/import-cliopatria.ts';
 import { importSpanishNames } from '../src/import/names.ts';
 import { buildCities } from '../src/tiles/cities.ts';
+import { buildDisputes } from '../src/tiles/disputes.ts';
 import type { Storage } from '../src/tiles/storage.ts';
 import { prepareTerritories } from '../src/tiles/territories.ts';
 import { sourceFile } from './source-file.ts';
@@ -452,4 +453,112 @@ it('changes a colour, and gives back the one from before', async () => {
   expect(await colourOf('empire')).toEqual({ hue: 9, shade: 0 });
   await undo(second);
   expect(await colourOf('empire')).toEqual(original);
+});
+
+/** A change of a dispute with one party. Without `dispute`, it adds a new one. */
+async function publishDispute(
+  name: string,
+  box: number[],
+  {
+    dispute,
+    holds = true,
+    years: of = [150, 200],
+  }: {
+    dispute?: string;
+    holds?: boolean;
+    years?: [number, number];
+  } = {},
+): Promise<string> {
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      ...{ author_id: author, entity_id: dispute ?? null, new_wikidata_id: null },
+      ...{ new_name_es: dispute ? null : name, new_name_en: dispute ? null : name },
+      ...{ source_title: 'An atlas', source_url: null, locator: 'p. 1' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await sql`
+    INSERT INTO change_dispute (change_id, name_es, name_en, valid, geom, holds)
+    SELECT ${id}, ${name}, ${name}, ${toPostgresRange(...of)}::daterange, ST_Multi(ST_MakeEnvelope(
+      ${box[0]}::float8, ${box[1]}::float8, ${box[2]}::float8, ${box[3]}::float8, 4326
+    )), ${holds}
+  `.execute(database);
+  await database
+    .insertInto('change_dispute_party')
+    .values([
+      {
+        ...{ change_id: id, position: 0, role: 'controls', name: 'Imperio', valid: null },
+        entity_id: await idOf('empire'),
+      },
+      {
+        ...{ change_id: id, position: 1, role: 'claims', name: 'Rebeldes', entity_id: null },
+        valid: toPostgresRange(160, 170),
+      },
+    ])
+    .execute();
+  return id;
+}
+const disputes = async () =>
+  (await buildDisputes(database)).features.map(({ geometry, properties }) => {
+    const points = geometry.coordinates.flat(2);
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    return { ...properties, box };
+  });
+
+it('adds a dispute, changes it, takes it away, and gives back each version', async () => {
+  const added = await publishDispute('Valle', [0, -2, 2, 2], { years: [150, 300] });
+  await updateMap(database, storage);
+  // Without the sea, and until the end of the map.
+  const first = {
+    ...{ slug: 'valle', name: 'Valle', from: 150, to: 200, box: [0, 0, 2, 2] },
+    ...{ source: 'An atlas', reference: null },
+    parties: [
+      { role: 'controls', name: 'Imperio', state: 'empire', from: 150, to: 200 },
+      { role: 'claims', name: 'Rebeldes', state: null, from: 160, to: 170 },
+    ],
+  };
+  expect(await disputes()).toEqual([first]);
+
+  const changed = await publishDispute('Valle alto', [0, 0, 4, 4], { dispute: added });
+  await updateMap(database, storage);
+  expect(await disputes()).toMatchObject([
+    { slug: 'valle', name: 'Valle alto', box: [0, 0, 4, 4] },
+  ]);
+  const removed = await publishDispute('Valle', [0, 0, 4, 4], { dispute: added, holds: false });
+  await updateMap(database, storage);
+  expect(await disputes()).toEqual([]);
+
+  await undo(changed);
+  expect(await disputes()).toEqual([]);
+  await undo(removed);
+  expect(await disputes()).toEqual([first]);
+  await undo(added);
+  expect(await disputes()).toEqual([]);
+});
+
+it('keeps an island in dispute that is too small for the sea of the map', async () => {
+  const id = '00000000-0000-8000-8000-0000000000d1';
+  const { source_id } = await database
+    .selectFrom('citation')
+    .select('source_id')
+    .limit(1)
+    .executeTakeFirstOrThrow();
+  await sql`
+    INSERT INTO dispute_version (id, dispute_id, slug, name_es, name_en, valid, geom, reference_url)
+    VALUES (${id}, ${id}, 'islet', 'Islote', 'Islet', '[0150-01-01,0201-01-01)',
+      ST_Multi(ST_MakeEnvelope(1, -3, 2, -2, 4326)), 'https://example.com')
+  `.execute(database);
+  await database
+    .insertInto('citation')
+    .values({ source_id, dispute_version_id: id, locator: 'A1' })
+    .execute();
+  const change = await publishDispute('Islote', [1, -4, 2, -2], { dispute: id });
+  await updateMap(database, storage);
+  expect(await disputes()).toMatchObject([{ slug: 'islet', box: [1, -3, 2, -2] }]);
+  await undo(change);
+  expect(await disputes()).toMatchObject([{ reference: 'https://example.com', source: null }]);
+  await database.deleteFrom('dispute_version').execute();
 });

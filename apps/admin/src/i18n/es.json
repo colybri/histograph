@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, las ciudades, sus relaciones, sus nombres y sus colores, y los envía a revisión."
+      "can": "Prepara cambios en los estados, las ciudades, sus relaciones, sus nombres, sus colores y las zonas en disputa, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -67,6 +67,8 @@
     "NO_BORDERS": "Dibuja o copia las fronteras.",
     "WRONG_YEARS": "El último año no puede ser anterior al primero.",
     "NOT_CHOSEN": "Elige a qué afecta el cambio.",
+    "NO_PARTIES": "Añade al menos una parte.",
+    "PARTY_YEARS": "Los años de cada parte tienen que estar dentro de los de la disputa.",
     "NO_NAME": "Escribe al menos uno de los dos nombres.",
     "NOT_BOTH": "Elige los dos extremos de la relación.",
     "NO_REASON": "Escribe por qué lo rechazas.",
@@ -146,11 +148,13 @@
     "ciudad": "Cambiar una ciudad",
     "relacion": "Cambiar una relación",
     "nombre": "Cambiar un nombre",
-    "color": "Cambiar un color"
+    "color": "Cambiar un color",
+    "disputa": "Cambiar una zona en disputa"
   },
   "changeKinds": {
     "StateChange": ["Estado", "Estado nuevo"],
-    "CityChange": ["Ciudad", "Ciudad nueva"]
+    "CityChange": ["Ciudad", "Ciudad nueva"],
+    "DisputeChange": ["Zona en disputa", "Zona en disputa nueva"]
   },
   "kinds": {
     "POLITY": {
@@ -196,6 +200,25 @@
   "shade": "Tono",
   "shadeHint": "Solo se ve mientras forma parte de un imperio, para distinguirlo de las demás partes.",
   "shades": ["Oscuro", "Medio", "Claro"],
+  "dispute": "Zona en disputa",
+  "whichDispute": "Qué zona",
+  "newDispute": "Una nueva",
+  "disputeStays": "Cambiar sus datos",
+  "disputeGoes": "Quitar la disputa del mapa",
+  "party": "Parte",
+  "partyRole": "Qué hace",
+  "partyRoles": {
+    "CONTROLS": "Controla la zona",
+    "CLAIMS": "La reclama"
+  },
+  "partyState": "Su estado en el mapa (opcional)",
+  "partyStateHint": "Si lo eliges, la ficha enlaza con él.",
+  "partyWithoutState": "Quitar el estado",
+  "partyAllYears": "Durante toda la disputa",
+  "addParty": "Añadir otra parte",
+  "removeParty": "Quitar la",
+  "disputedLand": "Terreno en disputa",
+  "disputedLandHint": "El mapa muestra el primer año. Marca cada esquina y vuelve a pulsar la primera para cerrar. El mar se recorta solo.",
   "nothingFound": "No hay nada con ese nombre.",
   "borderTools": {
     "choose": "Elegir un estado",

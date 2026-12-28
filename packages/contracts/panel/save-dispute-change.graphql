@@ -1,0 +1,5 @@
+mutation SaveDisputeChange($id: ID, $change: DisputeChangeInput!) {
+  saveDisputeChange(id: $id, change: $change) {
+    id
+  }
+}

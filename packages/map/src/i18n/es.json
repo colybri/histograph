@@ -44,6 +44,7 @@
   "controls": "La controla",
   "claims": "La reclama",
   "disputeNeutral": "El rayado señala la disputa. El color de debajo es el del estado que da la fuente de las fronteras, y no indica a quién pertenece.",
+  "disputeEditedSource": "Fuente:",
   "disputeSource": "La forma es de Natural Earth. Las fechas y las partes, de",
   "city": "Ciudad",
   "cities": "Ciudades",

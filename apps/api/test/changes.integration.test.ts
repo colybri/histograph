@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { code, type Panel, startPanel } from './panel.ts';
 
@@ -403,4 +404,65 @@ it('keeps a name and a colour, with what says something else later', async () =>
   expect(await later(name)).toBe(1);
   await publish((await paint({ hue: 4 })).data.saveColourChange.id);
   expect(await later(colour)).toBe(1);
+});
+
+it('keeps a dispute with its parties', async () => {
+  const send = (change: object, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: DisputeChangeInput!) {
+        saveDisputeChange(id: $id, change: $change) {
+          id slug name from to
+          ... on DisputeChange {
+            disputeName disputeEnglishName holds borders parties { role name slug from to }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change },
+    );
+  const valley = {
+    ...{ name: 'Valle', englishName: 'Valley', holds: true, from: 1, to: 50 },
+    ...{ borders: square(1), source: draft.source },
+    parties: [
+      { role: 'CONTROLS', name: 'Roma', slug: 'rome' },
+      { role: 'CLAIMS', name: 'Rebeldes', from: 10, to: 20 },
+    ],
+  };
+  const { id, ...saved } = (await send(valley)).data.saveDisputeChange;
+  expect(saved).toEqual({
+    ...{ slug: null, name: 'Valle', from: 1, to: 50, holds: true, borders: square(1) },
+    ...{ disputeName: 'Valle', disputeEnglishName: 'Valley' },
+    parties: [
+      { role: 'CONTROLS', name: 'Roma', slug: 'rome', from: 1, to: 50 },
+      { role: 'CLAIMS', name: 'Rebeldes', slug: null, from: 10, to: 20 },
+    ],
+  });
+  const [rome] = valley.parties;
+  const again = await send({ ...valley, parties: [rome] }, id);
+  expect(again.data.saveDisputeChange.parties).toHaveLength(1);
+  expect(code(await send({ ...valley, parties: [] }))).toBe('BAD_INPUT');
+  expect(code(await send({ ...valley, parties: [{ ...rome, to: 51 }] }))).toBe('BAD_INPUT');
+  expect(code(await send({ ...valley, slug: 'nowhere' }))).toBe('BAD_INPUT');
+
+  // The worker does this.
+  await step('emma', id, 'SUBMIT');
+  await step('admin', id, 'PUBLISH');
+  await sql`
+    INSERT INTO dispute_version (id, dispute_id, slug, name_es, name_en, valid, geom, change_id)
+    SELECT change_id, change_id, 'valley', name_es, name_en, valid, geom, change_id
+    FROM change_dispute WHERE change_id = ${id}
+  `.execute(panel.database);
+  const { data } = await panel.ask(
+    '{ disputes { slug name } dispute(slug: "valley") { from to borders parties { name } } }',
+  );
+  expect(data.disputes).toEqual([{ slug: 'valley', name: 'Valle' }]);
+  expect(data.dispute).toEqual({ from: 1, to: 50, borders: square(1), parties: [] });
+
+  const later = (await send({ ...valley, slug: 'valley', holds: false })).data.saveDisputeChange;
+  expect(later).toMatchObject({ slug: 'valley', name: 'Valle', holds: false });
+  await step('emma', later.id, 'SUBMIT');
+  expect(await step('admin', later.id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
+  // The later one needs what this one added.
+  expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
 });

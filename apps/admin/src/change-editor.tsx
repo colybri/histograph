@@ -4,6 +4,7 @@ import { ask } from './api.ts';
 import type { Change } from './change-form.tsx';
 import { CityEditor } from './city-editor.tsx';
 import { ColourEditor } from './colour-editor.tsx';
+import { DisputeEditor } from './dispute-editor.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { NameEditor } from './name-editor.tsx';
@@ -16,6 +17,7 @@ const NEW = {
   relacion: { title: t.newChanges.relacion, Editor: RelationEditor },
   nombre: { title: t.newChanges.nombre, Editor: NameEditor },
   color: { title: t.newChanges.color, Editor: ColourEditor },
+  disputa: { title: t.newChanges.disputa, Editor: DisputeEditor },
 };
 
 /** A new change of a kind, or the one with that id. */
@@ -42,6 +44,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {change?.__typename === 'CityChange' && <CityEditor change={change} />}
       {change?.__typename === 'RelationChange' && <RelationEditor change={change} />}
       {change?.__typename === 'NameChange' && <NameEditor change={change} />}
+      {change?.__typename === 'DisputeChange' && <DisputeEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}
     </>
   );
