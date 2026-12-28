@@ -1,7 +1,8 @@
 import type { Database } from '@histograph/db';
 import { type RawBuilder, sql } from 'kysely';
-import { type Citation, type Period, toPeriod, years } from './entities.ts';
+import type { Citation } from './citation.ts';
 import { badInput } from './errors.ts';
+import { type Period, toPeriod, years } from './period.ts';
 
 /** A name with its years in the history of a state, such as the Republic in the one of Rome. */
 export interface Stage extends Period {

@@ -3,9 +3,10 @@ import { FIRST_YEAR, hasRole, toPostgresRange } from '@histograph/domain';
 import { type RawBuilder, sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type MultiPolygon, readMultiPolygon } from './borders.ts';
-import { type City, type Period, toPeriod, years } from './entities.ts';
+import type { City } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
+import { type Period, toPeriod, years } from './period.ts';
 import { readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 

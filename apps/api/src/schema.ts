@@ -28,6 +28,7 @@ import {
   saveStagesChange,
   saveStateChange,
 } from './changes.ts';
+import type { Citation } from './citation.ts';
 import {
   bordersOfDispute,
   bordersOfDisputeChange,
@@ -39,7 +40,6 @@ import {
   partiesOfDisputeChange,
 } from './disputes.ts';
 import {
-  type Citation,
   type City,
   citiesOf,
   type Entity,

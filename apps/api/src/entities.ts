@@ -1,14 +1,10 @@
 import type { Database } from '@histograph/db';
-import { fromPostgresYear, toPostgresDate } from '@histograph/domain';
+import { toPostgresDate } from '@histograph/domain';
 import DataLoader from 'dataloader';
-import { type RawBuilder, sql } from 'kysely';
+import { sql } from 'kysely';
+import type { Citation } from './citation.ts';
+import { type Period, toPeriod, years } from './period.ts';
 import { type Stage, stagesOf } from './stages.ts';
-
-/** Years are astronomical and both ends are included. */
-export interface Period {
-  from: number;
-  to: number;
-}
 
 export interface Entity {
   id: string;
@@ -40,25 +36,6 @@ export interface Relation extends Period {
   inverse: boolean;
   other: string;
 }
-
-export interface Citation {
-  locator: string;
-  title: string;
-  url: string;
-  license: string;
-  attribution: string;
-}
-
-/** The first and the last year of a `daterange`, as PostgreSQL counts them. */
-export const years = (range: RawBuilder<unknown>) => sql`
-  extract(year FROM lower(${range}))::int AS "from",
-  extract(year FROM upper(${range}) - 1)::int AS "to"
-`;
-export const toPeriod = <T extends Period>(row: T): T => ({
-  ...row,
-  from: fromPostgresYear(row.from),
-  to: fromPostgresYear(row.to),
-});
 
 const entityColumns = sql`
   e.id, e.slug, e.kind, e.wikidata_id AS "wikidataId", e.hue, e.shade,
