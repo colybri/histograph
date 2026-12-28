@@ -27,6 +27,7 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
     ... on NameChange {
       newName
       newEnglishName
+      isGeneral
     }
     ... on DisputeChange {
       holds

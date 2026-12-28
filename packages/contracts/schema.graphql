@@ -859,6 +859,11 @@ type NameChange implements Change {
   id: ID!
 
   """
+  It is what the whole state or region is called, whatever the name of each year. The map does not use it.
+  """
+  isGeneral: Boolean!
+
+  """
   How many later published changes say something else about the same. Undoing this one leaves them as they are.
   """
   laterChanges: Int!
@@ -894,6 +899,11 @@ It needs at least one of the two names. Years are astronomical: 1 is AD 1, 0 is 
 input NameChangeInput {
   englishName: String
   from: Int!
+
+  """
+  It is what the whole state or region is called, whatever the name of each year. The map does not use it. Then its years do not count.
+  """
+  isGeneral: Boolean
 
   """In Spanish."""
   name: String

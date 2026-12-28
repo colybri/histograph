@@ -203,6 +203,7 @@
       "find": "Buscar un grupo"
     }
   },
+  "ofRegion": "región",
   "findStateOrRegion": "Buscar un estado o una región",
   "kindHint": "Conserva sus nombres, sus fronteras y sus vínculos. Una región toma el color del estado que la tuvo cada año, y sus ciudades pasan a ser de ese estado.",
   "willBeRegion": "Pasará a ser una región.",
@@ -228,6 +229,9 @@
   },
   "regionOut": "Se sale de las fronteras de su estado, {name}.",
   "newNames": "Nombres nuevos",
+  "changesGeneralName": "Cambiar el nombre general",
+  "generalName": "Es el nombre general, sin años",
+  "generalNameHint": "Es el de la ficha, el buscador y los vínculos de un estado o una región. El mapa sigue mostrando el nombre de cada año.",
   "newNamesHint": "Deja vacío el que no cambie. Si solo se llamó así una temporada, ajusta los años.",
   "nowCalled": "Ahora se llama",
   "colour": "Color",

@@ -83,7 +83,7 @@ export function EntityPicker({ kinds, label, hint, entity, onChoose }: Props) {
                   setText('');
                 }}
               >
-                {name}
+                {name} {kind === 'REGION' && `(${t.ofRegion}) `}
                 {firstYear !== null && lastYear !== null && (
                   <small>
                     {formatYear(firstYear)} – {formatYear(lastYear)}

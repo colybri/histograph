@@ -2,7 +2,13 @@ import type { Database } from '@histograph/db';
 import { sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type Batch, findBatch, openBatch } from './batches.ts';
-import { type CommonInput, findId, saveMergeChange, saveStagesChange } from './changes.ts';
+import {
+  type CommonInput,
+  findId,
+  saveMergeChange,
+  saveNameChange,
+  saveStagesChange,
+} from './changes.ts';
 import { badInput } from './errors.ts';
 import { type Period, toPeriod, years } from './period.ts';
 import { type Stage, type StageInput, stagesOf } from './stages.ts';
@@ -23,6 +29,8 @@ export async function mergeStates(
   database: Database,
   viewer: Viewer,
   { state, others, source, note }: StateMergeInput,
+  /** What the whole is called, if its last name is not enough. */
+  general?: { name: string; englishName: string },
 ): Promise<Batch> {
   const slugs = [...new Set(others)];
   if (!slugs.length || slugs.length > MAX_OTHERS) {
@@ -57,6 +65,11 @@ export async function mergeStates(
       const change = { slug: state, stages: next, source, note };
       await saveStagesChange(transaction, viewer, null, change, batch.origin());
     }
+    if (general) {
+      // Its years are the ones of the state, and not these.
+      const change = { slug: state, ...general, isGeneral: true, from: 1, to: 1, source, note };
+      await saveNameChange(transaction, viewer, null, change, batch.origin());
+    }
     const saved = await findBatch(transaction, batch.id);
     if (!saved) throw new Error(`The batch ${batch.id} has disappeared`);
     return saved;
@@ -70,11 +83,7 @@ interface Name {
 async function namesOf(database: Database, ids: string[]): Promise<Map<string, Name>> {
   const { rows } = await sql<Name & { id: string }>`
     SELECT id, coalesce(es, en, slug) AS name, coalesce(en, es, slug) AS "englishName"
-    FROM entity e, LATERAL (
-      SELECT (array_agg(name ORDER BY valid DESC) FILTER (WHERE lang = 'es'))[1] AS es,
-        (array_agg(name ORDER BY valid DESC) FILTER (WHERE lang = 'en'))[1] AS en
-      FROM entity_name WHERE entity_id = e.id
-    ) AS named
+    FROM entity e, LATERAL (SELECT name_of(id, 'es') AS es, name_of(id, 'en') AS en) AS named
     WHERE id = ANY(${ids}::uuid[])
   `.execute(database);
   return new Map(rows.map(({ id, ...name }) => [id, name]));
@@ -129,12 +138,18 @@ export function mergeStages(
       .flatMap((piece) => without(piece, piece.state === state ? [] : fixed)),
   ].sort((one, other) => one.from - other.from);
 
+  // Two that were called the same are one stage, unless they had some inside.
+  const sameName = (one: Piece, other: Piece) =>
+    names.get(one.state)?.name === names.get(other.state)?.name &&
+    !stages.get(one.state)?.length &&
+    !stages.get(other.state)?.length;
   const joined: Piece[] = [];
   for (const piece of pieces) {
     const last = joined.at(-1);
-    if (last?.state === piece.state) last.to = piece.to;
+    if (last && (last.state === piece.state || sameName(last, piece))) last.to = piece.to;
     else joined.push({ ...piece });
   }
+  if (joined.length < 2 && !own.length) return [];
   if (joined.every((piece) => piece.state === state)) return [];
 
   const next: StageInput[] = own.map(({ name, englishName, parent, from, to }) => ({

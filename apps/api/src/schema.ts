@@ -593,6 +593,9 @@ builder.objectRef<RelationChange>('RelationChange').implement({
   }),
 });
 
+const GENERAL =
+  'It is what the whole state or region is called, whatever the name of each year. The map does not use it.';
+
 builder.objectRef<NameChange>('NameChange').implement({
   description: 'In those years, it had these names.',
   interfaces: [ChangeType],
@@ -602,6 +605,7 @@ builder.objectRef<NameChange>('NameChange').implement({
       description: 'In Spanish. Nothing if it does not change, like the next one.',
     }),
     newEnglishName: t.exposeString('newEnglishName', { nullable: true }),
+    isGeneral: t.exposeBoolean('isGeneral', { description: GENERAL }),
   }),
 });
 builder.objectRef<KindChange>('KindChange').implement({
@@ -799,6 +803,7 @@ const NameChangeInput = builder.inputType('NameChangeInput', {
     slug: t.string({ required: true, description: 'It does not change with the name.' }),
     name: t.string({ description: 'In Spanish.' }),
     englishName: t.string(),
+    isGeneral: t.boolean({ description: `${GENERAL} Then its years do not count.` }),
     from: t.int({ required: true }),
     to: t.int({ required: true }),
     source: t.field({ type: SourceInput, required: true }),

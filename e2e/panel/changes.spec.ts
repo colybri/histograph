@@ -274,6 +274,21 @@ test('changes a name and a colour', async ({ page }) => {
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();
   await expect(row(page, `Imperio romano\\s*Cambiar un nombre: ${name}`)).toBeVisible();
 
+  await page.getByRole('link', { name: 'Cambiar un nombre' }).click();
+  await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByLabel('Nombre en español').fill(name);
+  await page.getByLabel('Es el nombre general, sin años').check();
+  await expect(page.getByLabel('Primer año', { exact: true })).toBeHidden();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Es el nombre general, sin años')).toBeChecked();
+  await page.getByRole('link', { name: 'Volver a los cambios' }).click();
+  await expect(row(page, `Imperio romano\\s*Cambiar el nombre general: ${name}`)).toBeVisible();
+
   await page.getByRole('link', { name: 'Cambiar un color' }).click();
   await page.getByLabel('Buscar un estado').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();

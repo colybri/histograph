@@ -75,6 +75,7 @@ export function StateSearch({
             <li key={state.slug}>
               <button type="button" onClick={() => choose(state)}>
                 {state.name} {state.kind === 'CITY' && `(${t.city.toLowerCase()}) `}
+                {state.kind === 'REGION' && `(${t.region.toLowerCase()}) `}
                 {state.firstYear !== null && state.lastYear !== null && (
                   <small>{formatPeriod(state.firstYear, state.lastYear)}</small>
                 )}

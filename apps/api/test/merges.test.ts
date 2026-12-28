@@ -38,6 +38,14 @@ it('keeps the stages that they had', () => {
   ]);
 });
 
+it('has one stage for two states in a row with the same name, and none if there is only one', () => {
+  const same = new Map([...names, ['Realm', { name: 'Kingdom', englishName: 'Realm' }]]);
+  const drawn = [piece('Kingdom', 1, 40), piece('Realm', 51, 100)];
+  expect(summary('Realm', drawn, same, new Map())).toEqual([]);
+  const longer = [...drawn, piece('Republic', 101, 200)];
+  expect(summary('Realm', longer, same, new Map())).toEqual(['Kingdom 1 100', 'Republic 101 200']);
+});
+
 it('adds nothing for a state that has no years of its own', () => {
   const drawn = [piece('Empire', 1, 300), { state: 'Kingdom', from: 1, to: 0 }];
   expect(summary('Empire', drawn, names, new Map())).toEqual([]);

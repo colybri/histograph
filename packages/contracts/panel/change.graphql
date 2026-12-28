@@ -33,6 +33,7 @@ query Change($id: ID!) {
     ... on NameChange {
       newName
       newEnglishName
+      isGeneral
     }
     ... on StagesChange {
       stages {

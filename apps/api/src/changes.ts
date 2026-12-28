@@ -62,11 +62,15 @@ export interface RelationChange extends Common {
   objectSlug: string | null;
   objectName: string;
 }
-/** In those years, it had these names. Nothing in the language that does not change. */
+/**
+ * In those years, it had these names, or it is called so as a whole if it is general. Nothing in
+ * the language that does not change.
+ */
 export interface NameChange extends Common {
   kind: 'name';
   newName: string | null;
   newEnglishName: string | null;
+  isGeneral: boolean;
 }
 /** Its years are the ones that the state has on the map, because a colour has none. */
 export interface ColourChange extends Common {
@@ -144,6 +148,8 @@ export interface RelationChangeInput extends CommonInput {
 
 export interface NameChangeInput extends CommonInput {
   slug: string;
+  /** Then its years are the ones that it has on the map, because such a name has none. */
+  isGeneral?: boolean | null | undefined;
   name?: Text;
   englishName?: Text;
 }
@@ -187,8 +193,7 @@ export interface ColourChangeInput {
 }
 
 export const nameOf = (entity: RawBuilder<unknown>) => sql`(
-  SELECT name FROM entity_name n WHERE n.entity_id = ${entity} AND lang IN ('es', 'en')
-  ORDER BY lang DESC, valid DESC LIMIT 1
+  coalesce(name_of(${entity}, 'es'), name_of(${entity}, 'en'))
 )`;
 
 const select = sql`
@@ -217,7 +222,7 @@ const select = sql`
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
-    n.name_es AS "newName", n.name_en AS "newEnglishName", h.hue, h.shade,
+    n.name_es AS "newName", n.name_en AS "newEnglishName", n.is_general AS "isGeneral", h.hue, h.shade,
     x.kind AS "newKind", i.slug AS "intoSlug", coalesce(${nameOf(sql`i.id`)}, i.slug, '') AS "intoName",
     d.name_es AS "disputeName", d.name_en AS "disputeEnglishName", d.holds AS "disputeHolds",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
@@ -403,15 +408,18 @@ export async function saveNameChange(
   const row = {
     name_es: input.name?.trim() ? text('name', input.name, 1, 200) : null,
     name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+    is_general: input.isGeneral ?? false,
   };
   if (!row.name_es && !row.name_en) throw badInput('A change of name needs a name');
-  const entity = { ...NOT_NEW, entity_id: await findId(database, input.slug) };
+  const kinds = row.is_general ? (['polity', 'region'] as const) : undefined;
+  const entity = { ...NOT_NEW, entity_id: await findId(database, input.slug, kinds) };
+  const life = row.is_general ? await lifeOf(database, entity.entity_id, input.slug) : {};
   return save(
     database,
     viewer,
     id,
     'name',
-    input,
+    { ...input, ...life },
     entity,
     origin,
     async (transaction, changeId, valid) => {
