@@ -129,6 +129,13 @@ export type EntityKind =
   /** A part of a state, such as a county. It can go from one state to another. */
   | 'REGION';
 
+export type KindChangeInput = {
+  /** If not, it is a state. */
+  isRegion: boolean;
+  note: string | null | undefined;
+  slug: string;
+};
+
 /** Each one can do what the ones before it can. */
 export type MemberRole =
   /** Publishes them, and manages the members. */
@@ -403,6 +410,20 @@ export type ChangeQuery = {
         }>;
       }
     | {
+        __typename: 'KindChange';
+        isRegion: boolean;
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+      }
+    | {
         __typename: 'NameChange';
         newName: string | null;
         newEnglishName: string | null;
@@ -520,6 +541,24 @@ export type ChangesQuery = {
     | {
         __typename: 'DisputeChange';
         holds: boolean;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'KindChange';
+        isRegion: boolean;
         id: string;
         status: ChangeStatus;
         author: string;
@@ -730,6 +769,7 @@ export type RelationTypesQuery = {
     custom: boolean;
     subject: EntityKind;
     object: EntityKind;
+    regions: boolean;
   }>;
 };
 
@@ -774,6 +814,13 @@ export type SaveDisputeChangeMutationVariables = Exact<{
 }>;
 
 export type SaveDisputeChangeMutation = { saveDisputeChange: { id: string } };
+
+export type SaveKindChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: KindChangeInput;
+}>;
+
+export type SaveKindChangeMutation = { saveKindChange: { id: string } };
 
 export type SaveNameChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -892,12 +939,12 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on NameChange{newName newEnglishName}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on NameChange{newName newEnglishName}...on DisputeChange{holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -952,7 +999,7 @@ export const operations = {
       NamesQueryVariables
     >,
   RelationTypes:
-    'query RelationTypes{relationTypes{code name inverse custom subject object}}' as Operation<
+    'query RelationTypes{relationTypes{code name inverse custom subject object regions}}' as Operation<
       RelationTypesQuery,
       RelationTypesQueryVariables
     >,
@@ -979,6 +1026,11 @@ export const operations = {
     'mutation SaveDisputeChange($id:ID$change:DisputeChangeInput!){saveDisputeChange(id:$id change:$change){id}}' as Operation<
       SaveDisputeChangeMutation,
       SaveDisputeChangeMutationVariables
+    >,
+  SaveKindChange:
+    'mutation SaveKindChange($id:ID$change:KindChangeInput!){saveKindChange(id:$id change:$change){id}}' as Operation<
+      SaveKindChangeMutation,
+      SaveKindChangeMutationVariables
     >,
   SaveNameChange:
     'mutation SaveNameChange($id:ID$change:NameChangeInput!){saveNameChange(id:$id change:$change){id}}' as Operation<

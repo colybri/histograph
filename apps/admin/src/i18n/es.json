@@ -71,6 +71,8 @@
     "PARTY_YEARS": "Los años de cada parte tienen que estar dentro de los de la disputa.",
     "STAGE_OUT": "Una etapa se sale de los años de la que la contiene.",
     "STAGES_OVERLAP": "Dos etapas del mismo nivel comparten años. Cambia los años, o pon una dentro de la otra.",
+    "SAME_KIND": "Ya es de esa clase. Elígelo otra vez.",
+    "HAS_PARTS": "Está formado por otros estados o regiones, así que no puede ser una región.",
     "NO_NAME": "Escribe al menos uno de los dos nombres.",
     "NOT_BOTH": "Elige los dos extremos de la relación.",
     "NO_REASON": "Escribe por qué lo rechazas.",
@@ -112,7 +114,7 @@
   "ad": "d. C.",
   "bordersTitle": "Fronteras",
   "bordersHint": "El mapa muestra el primer año. Copia unas fronteras o dibuja las tuyas: marca cada esquina y vuelve a pulsar la primera para cerrar.",
-  "regionHint": "El estado que la tuvo va aparte, en un cambio de relación con sus años: «Parte del estado», «Región vasalla de» o «Controlada de hecho por». El mapa la pinta del color de ese estado.",
+  "regionHint": "El estado que la tuvo va aparte, en un cambio de relación con sus años: «Parte de», «Vasallo de» o «Controlada de hecho por». El mapa la pinta del color de ese estado.",
   "copyBorders": "Copiar las fronteras de",
   "inYear": "en",
   "noBorders": "No tiene fronteras en ese año.",
@@ -149,6 +151,7 @@
   "newChanges": {
     "estado": "Cambiar un estado",
     "region": "Cambiar una región",
+    "clase": "Convertir un estado en región, o al revés",
     "etapas": "Cambiar las etapas de un estado",
     "ciudad": "Cambiar una ciudad",
     "relacion": "Cambiar una relación",
@@ -192,6 +195,12 @@
       "find": "Buscar un grupo"
     }
   },
+  "findStateOrRegion": "Buscar un estado o una región",
+  "kindHint": "Conserva sus nombres, sus fronteras y sus vínculos. Una región toma el color del estado que la tuvo cada año, y sus ciudades pasan a ser de ese estado.",
+  "willBeRegion": "Pasará a ser una región.",
+  "willBeState": "Pasará a ser un estado.",
+  "toRegion": "Pasa a ser región",
+  "toState": "Pasa a ser estado",
   "newNames": "Nombres nuevos",
   "newNamesHint": "Deja vacío el que no cambie. Si solo se llamó así una temporada, ajusta los años.",
   "nowCalled": "Ahora se llama",

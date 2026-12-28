@@ -46,6 +46,17 @@ export async function stackColours(tx: Transaction<Schema>, entity: string): Pro
   `.execute(tx);
 }
 
+/** The same with whether it is a state or a region. */
+export async function stackKinds(tx: Transaction<Schema>, entity: string): Promise<void> {
+  await sql`
+    UPDATE entity SET kind = last.kind
+    FROM (
+      SELECT kind FROM kind_version WHERE entity_id = ${entity} ORDER BY layer DESC LIMIT 1
+    ) AS last
+    WHERE id = ${entity}
+  `.execute(tx);
+}
+
 const derived = (relation: RawBuilder<unknown>) => sql`(${relation}.attributes ? 'derived')`;
 
 /**

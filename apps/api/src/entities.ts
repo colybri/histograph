@@ -98,7 +98,7 @@ export async function searchEntities(
         JOIN entity_name own ON own.entity_id = r.subject_id
         JOIN entity_name realm ON realm.entity_id = r.object_id
           AND realm.lang = own.lang AND realm.name = own.name
-        WHERE r.subject_id = e.id AND r.type = 'part_of'
+        WHERE r.subject_id = e.id AND r.type = 'part_of' AND e.kind = 'polity'
       )
     ORDER BY rank, area DESC NULLS LAST, prominence DESC, e.slug
     LIMIT ${first}

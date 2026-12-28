@@ -1,0 +1,5 @@
+mutation SaveKindChange($id: ID, $change: KindChangeInput!) {
+  saveKindChange(id: $id, change: $change) {
+    id
+  }
+}

@@ -519,6 +519,59 @@ enum EntityKind {
   REGION
 }
 
+"""
+It is a region and not a state, or the other way round, in all its years.
+"""
+type KindChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+  id: ID!
+  isRegion: Boolean!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  problem: ChangeProblem
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+input KindChangeInput {
+  """If not, it is a state."""
+  isRegion: Boolean!
+  note: String
+  slug: String!
+}
+
 """Someone who can use the panel."""
 type Member {
   """Whether they can sign in."""
@@ -638,6 +691,9 @@ type Mutation {
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveDisputeChange(change: DisputeChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveKindChange(change: KindChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveNameChange(change: NameChangeInput!, id: ID): Change!
@@ -932,6 +988,9 @@ type RelationKinds {
   """In Spanish: "Vasallo de"."""
   name: String!
   object: EntityKind!
+
+  """Whether it can also go from a region, instead of from `subject`."""
+  regions: Boolean!
   subject: EntityKind!
   type: RelationType! @deprecated(reason: "Use `typeCode`: members can add types.")
 }

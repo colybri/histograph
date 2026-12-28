@@ -74,6 +74,11 @@ export interface ColourChange extends Common {
   hue: number;
   shade: number;
 }
+/** It is a state or a region, in all its years. */
+export interface KindChange extends Common {
+  kind: 'kind';
+  newKind: 'polity' | 'region';
+}
 /** The land was in dispute in those years, or it never was. */
 export interface DisputeChange extends Common {
   kind: 'dispute';
@@ -91,6 +96,7 @@ export type Change =
   | RelationChange
   | NameChange
   | ColourChange
+  | KindChange
   | DisputeChange
   | StagesChange;
 
@@ -153,6 +159,11 @@ export interface StagesChangeInput {
   source: CommonInput['source'];
   note?: Text;
 }
+export interface KindChangeInput {
+  slug: string;
+  isRegion: boolean;
+  note?: Text;
+}
 export interface ColourChangeInput {
   slug: string;
   hue: number;
@@ -178,18 +189,20 @@ const select = sql`
     c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug) AS slug,
     coalesce(c.new_name_es, dv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, d.valid, g.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, g.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
       WHEN n.change_id IS NOT NULL THEN 'name'
       WHEN h.change_id IS NOT NULL THEN 'colour'
+      WHEN x.change_id IS NOT NULL THEN 'kind'
       WHEN d.change_id IS NOT NULL THEN 'dispute'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", h.hue, h.shade,
+    x.kind AS "newKind",
     d.name_es AS "disputeName", d.name_en AS "disputeEnglishName", d.holds AS "disputeHolds",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
@@ -200,6 +213,7 @@ const select = sql`
   LEFT JOIN change_relation r ON r.change_id = c.id
   LEFT JOIN change_name n ON n.change_id = c.id
   LEFT JOIN change_colour h ON h.change_id = c.id
+  LEFT JOIN change_kind x ON x.change_id = c.id
   LEFT JOIN change_dispute d ON d.change_id = c.id
   LEFT JOIN change_stages g ON g.change_id = c.id
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
@@ -332,7 +346,11 @@ export async function saveRelationChange(
     .executeTakeFirst();
   if (!kinds)
     throw badInput(`There is no relation "${type}"`, { column: 'type', problem: 'not_an_option' });
-  const subject = await findId(database, input.subject, kinds.subject_kind);
+  const subject = await findId(
+    database,
+    input.subject,
+    kinds.regions ? [kinds.subject_kind, 'region'] : kinds.subject_kind,
+  );
   const object = await findId(database, input.object, kinds.object_kind, 'object');
   if (subject === object) throw badInput('A relation needs two different entities');
   const entity = { ...NOT_NEW, entity_id: subject };
@@ -550,6 +568,44 @@ export async function saveColourChange(
       const row = { valid, hue, shade };
       await transaction
         .insertInto('change_colour')
+        .values({ change_id: changeId, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+    },
+  );
+}
+
+/** It cites no source either: what a historian calls it is not always what the map needs. */
+export async function saveKindChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  { slug, isRegion, note }: KindChangeInput,
+): Promise<KindChange> {
+  const kind = isRegion ? 'region' : 'polity';
+  const entity = { ...NOT_NEW, entity_id: await findId(database, slug, ['polity', 'region']) };
+  const { rows } = await sql<{ same: boolean; whole: boolean }>`
+    SELECT kind = ${kind} AS same, EXISTS (
+      SELECT FROM map_relation WHERE object_id = e.id AND type = 'part_of'
+    ) AS whole
+    FROM entity e WHERE id = ${entity.entity_id}
+  `.execute(database);
+  if (rows[0]?.same) throw fail('SAME_KIND', `"${slug}" is already a ${kind}`);
+  // The map draws an empire as the sum of its parts, and a region is a part itself.
+  if (isRegion && rows[0]?.whole) throw fail('HAS_PARTS', `"${slug}" is made of others`);
+  const life = await lifeOf(database, entity.entity_id, slug);
+  return save(
+    database,
+    viewer,
+    id,
+    'kind',
+    { ...life, source: OWN_SOURCE, note },
+    entity,
+    undefined,
+    async (transaction, changeId, valid) => {
+      const row = { valid, kind } as const;
+      await transaction
+        .insertInto('change_kind')
         .values({ change_id: changeId, ...row })
         .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
         .execute();

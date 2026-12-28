@@ -59,6 +59,13 @@ export interface Schema {
     shade: number;
     change_id: string | null;
   };
+  /** The same, for what nobody has turned into a state or a region. */
+  kind_version: {
+    entity_id: string;
+    layer: string;
+    kind: 'polity' | 'region';
+    change_id: string | null;
+  };
   territory_version: {
     id: Generated<string>;
     entity_id: string;
@@ -157,6 +164,8 @@ export interface Schema {
     inverse: string;
     both_ways: Generated<boolean>;
     custom: Generated<boolean>;
+    /** Whether a region can also be its subject, instead of a state. */
+    regions: Generated<boolean>;
   };
   entity_relation: {
     id: Generated<string>;
@@ -331,6 +340,7 @@ export interface Schema {
     /** Null for all the years of the dispute. */
     valid: string | null;
   };
+  change_kind: { change_id: string; valid: string; kind: 'polity' | 'region' };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };
   /** Better Auth writes this table and the next one. */
   member_session: { id: Generated<string>; member_id: string; expires_at: Date };

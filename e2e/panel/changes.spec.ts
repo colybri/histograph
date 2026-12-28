@@ -117,9 +117,23 @@ test('proposes a region and chooses the state that had it', async ({ page }) => 
   await expect(row(page, name)).toContainText('Región nueva');
 
   await page.getByRole('link', { name: 'Cambiar una relación' }).click();
-  await page.getByLabel('Tipo de relación').selectOption('Parte del estado');
+  await page.getByLabel('Tipo de relación').selectOption('Controlada de hecho por');
   await expect(page.getByLabel('Buscar una región')).toBeVisible();
-  await expect(page.getByLabel('Parte del estado (estado)')).toBeVisible();
+  await expect(page.getByLabel('Controlada de hecho por (estado)')).toBeVisible();
+});
+
+test('turns a state into a region', async ({ page }) => {
+  await page.getByRole('link', { name: 'Convertir un estado en región, o al revés' }).click();
+  await page.getByLabel('Buscar un estado o una región').fill('condado de blois');
+  await page.getByRole('button', { name: /^Condado de Blois/ }).click();
+  await expect(page.getByText('Pasará a ser una región.')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Pasará a ser una región.')).toBeVisible();
+  await page.getByRole('link', { name: 'Volver a los cambios' }).click();
+  await expect(row(page, 'Condado de Blois').first()).toContainText('Pasa a ser región');
 });
 
 test('moves a city that is on the map, and places a new one', async ({ page }) => {

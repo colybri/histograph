@@ -7,7 +7,7 @@ import { useCard } from './use-card.ts';
 
 type Card = NonNullable<StateCardQuery['entity']>;
 /** The links of a region with a state. */
-const HOLDING = ['region_held_by', 'region_part_of', 'region_vassal_of'];
+const HOLDING = ['region_held_by', 'part_of', 'vassal_of', 'nominal_vassal_of'];
 
 /** The rest of what is known about a state. The map already shows its name and its extent. */
 export default function StateCard({

@@ -95,6 +95,7 @@ async function publish(
     | { type: string; object: string; holds?: boolean }
     | { es?: string; en?: string }
     | { hue: number; shade: number }
+    | { kind: 'polity' | 'region' }
   ),
 ): Promise<string> {
   const { entity, name = null, years = [1, 200] } = what;
@@ -123,6 +124,11 @@ async function publish(
     await database
       .insertInto('change_city')
       .values({ change_id: id, valid, location, since: 'recorded' })
+      .execute();
+  } else if ('kind' in what) {
+    await database
+      .insertInto('change_kind')
+      .values({ change_id: id, valid, kind: what.kind })
       .execute();
   } else if ('hue' in what) {
     const { hue, shade } = what;
@@ -635,8 +641,8 @@ it('gives a region the colour of the state that has it each year', async () => {
   expect(await painted('anjou')).toEqual(['anjou 1-200']);
   expect(await relations('middle-city')).toEqual(['empire 1-200']);
 
-  await publish({ ...anjou, type: 'region_part_of', object: 'empire', years: [11, 100] });
-  await publish({ ...anjou, type: 'region_vassal_of', object: 'neighbour', years: [90, 150] });
+  await publish({ ...anjou, type: 'part_of', object: 'empire', years: [11, 100] });
+  await publish({ ...anjou, type: 'vassal_of', object: 'neighbour', years: [90, 150] });
   const held = await publish({
     ...{ ...anjou, type: 'region_held_by', object: 'neighbour', years: [41, 50] },
   });
@@ -666,10 +672,10 @@ it('lets a region follow the one that it is inside of', async () => {
   // Even if someone has said by mistake that they are one inside the other.
   await publish({ entity: 'touraine', type: 'region_inside', object: 'loches' });
   await publish({
-    ...{ entity: 'touraine', type: 'region_part_of', object: 'empire', years: [21, 200] },
+    ...{ entity: 'touraine', type: 'part_of', object: 'empire', years: [21, 200] },
   });
   await publish({
-    ...{ entity: 'loches', type: 'region_vassal_of', object: 'neighbour', years: [51, 60] },
+    ...{ entity: 'loches', type: 'vassal_of', object: 'neighbour', years: [51, 60] },
   });
   await updateMap(database, storage);
   expect(await painted('loches')).toEqual([
@@ -680,7 +686,7 @@ it('lets a region follow the one that it is inside of', async () => {
 it('draws a region with the colour of its state, and again when that one changes', async () => {
   await publish({ name: 'Blois', region: true, box: [6, 4, 12, 6] });
   await updateMap(database, storage);
-  await publish({ entity: 'blois', type: 'region_part_of', object: 'empire', years: [11, 100] });
+  await publish({ entity: 'blois', type: 'part_of', object: 'empire', years: [11, 100] });
   await updateMap(database, storage);
   await publish({ entity: 'empire', hue: 9, shade: 2 });
   await updateMap(database, storage);
@@ -696,4 +702,35 @@ it('draws a region with the colour of its state, and again when that one changes
     { from: 11, realm: 'empire', hue: 9, region: true },
     { from: 101, realm: null, region: true },
   ]);
+});
+
+it('turns a state into a region, which keeps its links, and back', async () => {
+  const before = await everything();
+  await publish({ entity: 'empire', type: 'vassal_of', object: 'neighbour', years: [1, 50] });
+  const first = await publish({ entity: 'empire', kind: 'region' });
+  await updateMap(database, storage);
+  expect(await painted('empire')).toEqual(['neighbour 1-50', 'empire 51-200']);
+  // Its cities go with whoever has it.
+  expect(await relations('west-city')).toEqual(['neighbour 1-50']);
+  const [cited] = await list(sql`
+    SELECT locator AS row FROM citation JOIN map_relation r ON r.id = entity_relation_id
+    WHERE type = 'located_in' AND subject_id = ${await idOf('west-city')}
+  `);
+  expect(cited).toBe('Borders of empire');
+  // A region of a region is of the state that has the second.
+  await publish({ name: 'Island', box: [1, 1, 3, 3], region: true });
+  await updateMap(database, storage);
+  await publish({ entity: 'island', type: 'vassal_of', object: 'empire' });
+  await updateMap(database, storage);
+  expect(await painted('island')).toEqual(['neighbour 1-50', 'island 51-200']);
+
+  const second = await publish({ entity: 'empire', kind: 'polity' });
+  await updateMap(database, storage);
+  expect(await relations('west-city')).toEqual(['empire 1-200']);
+  await undo(first);
+  expect(await painted('empire')).toEqual(['empire 1-200']);
+  await undo(second);
+  await sql`UPDATE change SET status = 'undone'`.execute(database);
+  await updateMap(database, storage);
+  expect(await everything()).toEqual(before);
 });

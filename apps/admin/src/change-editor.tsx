@@ -7,6 +7,7 @@ import { ColourEditor } from './colour-editor.tsx';
 import { DisputeEditor } from './dispute-editor.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { KindEditor } from './kind-editor.tsx';
 import { NameEditor } from './name-editor.tsx';
 import { RelationEditor } from './relation-editor.tsx';
 import { StagesEditor } from './stages-editor.tsx';
@@ -15,6 +16,7 @@ import { RegionEditor, StateEditor } from './state-editor.tsx';
 const NEW = {
   estado: { title: t.newChanges.estado, Editor: StateEditor },
   region: { title: t.newChanges.region, Editor: RegionEditor },
+  clase: { title: t.newChanges.clase, Editor: KindEditor },
   etapas: { title: t.newChanges.etapas, Editor: StagesEditor },
   ciudad: { title: t.newChanges.ciudad, Editor: CityEditor },
   relacion: { title: t.newChanges.relacion, Editor: RelationEditor },
@@ -49,6 +51,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {change?.__typename === 'RelationChange' && <RelationEditor change={change} />}
       {change?.__typename === 'NameChange' && <NameEditor change={change} />}
       {change?.__typename === 'DisputeChange' && <DisputeEditor change={change} />}
+      {change?.__typename === 'KindChange' && <KindEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}
     </>
   );

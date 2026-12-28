@@ -159,7 +159,7 @@ export function EntityFields(props: EntityFieldsProps) {
         </>
       ) : (
         <EntityPicker
-          kind={kind}
+          kinds={[kind]}
           label={texts.find}
           hint={texts.orPress}
           entity={entity}

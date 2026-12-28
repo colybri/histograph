@@ -51,6 +51,9 @@ query Change($id: ID!) {
         to
       }
     }
+    ... on KindChange {
+      isRegion
+    }
     ... on ColourChange {
       colour {
         hue

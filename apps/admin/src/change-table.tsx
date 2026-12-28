@@ -18,6 +18,7 @@ function describe(change: Change): string {
     return `${t.newChanges.nombre}: ${names}`;
   }
   if (change.__typename === 'StagesChange') return t.newChanges.etapas;
+  if (change.__typename === 'KindChange') return change.isRegion ? t.toRegion : t.toState;
   if (change.__typename === 'ColourChange') return t.newChanges.color;
   if (change.__typename === 'DisputeChange' && !change.holds) return t.disputeGoes;
   const [kind = '', fresh = ''] =

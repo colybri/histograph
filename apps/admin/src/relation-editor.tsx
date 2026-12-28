@@ -30,7 +30,7 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
   const changeType = (next: string) => {
     const after = types.find((one) => one.code === next);
     // A city cannot stay where a state goes.
-    if (after?.subject !== kinds?.subject) setSubject(null);
+    if (after?.subject !== kinds?.subject || after?.regions !== kinds?.regions) setSubject(null);
     if (after?.object !== kinds?.object) setObject(null);
     setType(next);
   };
@@ -58,9 +58,9 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
         <fieldset>
           <legend>{t.relation}</legend>
           <EntityPicker
-            key={`subject ${kinds.subject}`}
-            kind={kinds.subject}
-            label={t.kinds[kinds.subject].find}
+            key={`subject ${kinds.subject} ${kinds.regions}`}
+            kinds={kinds.regions ? [kinds.subject, 'REGION'] : [kinds.subject]}
+            label={kinds.regions ? t.findStateOrRegion : t.kinds[kinds.subject].find}
             entity={subject}
             onChoose={setSubject}
           />
@@ -77,7 +77,7 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
           {type === 'located_in' && <small>{t.oneState}</small>}
           <EntityPicker
             key={`object ${kinds.object}`}
-            kind={kinds.object}
+            kinds={[kinds.object]}
             label={`${kinds.name} (${t.kinds[kinds.object].name.toLowerCase()})`}
             entity={object}
             onChoose={setObject}
