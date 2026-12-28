@@ -114,7 +114,7 @@ test('plays the history of a state, with the rest of the map behind', async ({ p
 test('only loads the layers that are on', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (request) => asked.push(new URL(request.url()).pathname));
-  const loaded = (name: string) => asked.some((path) => path.includes(`/${name}`));
+  const loaded = (name: string) => asked.some((path) => path.includes(`/tiles/${name}`));
   await open(page, '/?year=2000&without=cities,relief');
   await expect(states(page)).toBeVisible();
   await expect.poll(() => loaded('disputes')).toBe(true);
