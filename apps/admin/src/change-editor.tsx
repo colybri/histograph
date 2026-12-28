@@ -16,6 +16,7 @@ import { PlaceNameEditor } from './place-name-editor.tsx';
 import { RelationEditor } from './relation-editor.tsx';
 import { RouteEditor } from './route-editor.tsx';
 import { StagesEditor } from './stages-editor.tsx';
+import type { Start } from './start.ts';
 import { RegionEditor, StateEditor } from './state-editor.tsx';
 import { WarEditor } from './war-editor.tsx';
 
@@ -36,8 +37,18 @@ const NEW = {
   disputa: { title: t.newChanges.disputa, Editor: DisputeEditor },
 };
 
+const ABOUT_ENTITIES = new Set<Change['__typename']>([
+  ...(['StateChange', 'CityChange', 'NameChange', 'ColourChange'] as const),
+  ...(['KindChange', 'StagesChange', 'RelationChange', 'MergeChange'] as const),
+]);
+
+interface Props {
+  page: string;
+  /** What a new one begins with. */
+  start: Start;
+}
 /** A new change of a kind, or the one with that id. */
-export default function ChangeEditor({ page }: { page: string }) {
+export default function ChangeEditor({ page, start }: Props) {
   const [change, setChange] = useState<Change | null>();
   const { error, run } = useAction();
   const fresh = page in NEW ? NEW[page as keyof typeof NEW] : null;
@@ -47,6 +58,9 @@ export default function ChangeEditor({ page }: { page: string }) {
       run(async () => setChange((await ask(operations.Change, { id: page })).proposedChange));
   }, []);
 
+  // A war or a route has no card.
+  const card = change?.slug && ABOUT_ENTITIES.has(change.__typename) ? change : null;
+
   return (
     <>
       <p>
@@ -55,11 +69,25 @@ export default function ChangeEditor({ page }: { page: string }) {
         ) : (
           <a href="#/cambios">{t.back}</a>
         )}
+        {fresh && start.card && (
+          <>
+            {' · '}
+            <a href={`#/ficha/${start.card}`}>{t.backToCard}</a>
+          </>
+        )}
+        {card && (
+          <>
+            {' · '}
+            <a href={`#/ficha/${card.slug}`}>
+              {t.cardOf} {card.name}
+            </a>
+          </>
+        )}
       </p>
       <h1>{fresh ? fresh.title : (change?.name ?? t.change)}</h1>
       <ErrorMessage>{error || (change === null ? t.notFound : '')}</ErrorMessage>
       {!fresh && change === undefined && !error && <p>{t.loading}</p>}
-      {fresh && <fresh.Editor change={null} />}
+      {fresh && <fresh.Editor change={null} start={start} />}
       {change?.__typename === 'StateChange' && <StateEditor change={change} />}
       {change?.__typename === 'StagesChange' && <StagesEditor change={change} />}
       {change?.__typename === 'CityChange' && <CityEditor change={change} />}

@@ -2,15 +2,26 @@ import { operations } from '@histograph/contracts/panel';
 import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import { ChangeForm, type ChangeOf } from './change-form.tsx';
-import { type Entity, EntityPicker } from './entity-picker.tsx';
+import { type Entity, type EntityKind, EntityPicker } from './entity-picker.tsx';
+import { ErrorMessage } from './form.tsx';
 import t from './i18n/es.json';
+import { type Start, useStart } from './start.ts';
 
 /** Turns a state into a region, or the other way round: whatever the chosen one is not. */
-export function KindEditor({ change }: { change: ChangeOf<'KindChange'> | null }) {
+interface Props {
+  change: ChangeOf<'KindChange'> | null;
+  start?: Start;
+}
+export function KindEditor({ change, start }: Props) {
   const [entity, setEntity] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
   );
   const [isRegion, setIsRegion] = useState(change?.isRegion ?? true);
+  const choose = (chosen: Entity & { kind: EntityKind }) => {
+    setEntity(chosen);
+    setIsRegion(chosen.kind === 'POLITY');
+  };
+  const error = useStart(start?.entity, choose);
 
   return (
     <ChangeForm
@@ -26,15 +37,13 @@ export function KindEditor({ change }: { change: ChangeOf<'KindChange'> | null }
         return (await ask(operations.SaveKindChange, { id, change: input })).saveKindChange.id;
       }}
     >
+      <ErrorMessage>{error}</ErrorMessage>
       <EntityPicker
         kinds={['POLITY', 'REGION']}
         label={t.findStateOrRegion}
         hint={t.kindHint}
         entity={entity}
-        onChoose={(chosen) => {
-          setEntity(chosen);
-          setIsRegion(chosen.kind === 'POLITY');
-        }}
+        onChoose={choose}
       />
       {entity && <p role="status">{isRegion ? t.willBeRegion : t.willBeState}</p>}
     </ChangeForm>

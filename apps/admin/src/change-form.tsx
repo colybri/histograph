@@ -1,10 +1,11 @@
 import type { ChangeQuery, SourceInput } from '@histograph/contracts/panel';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { Field, Form, YearField } from './form.tsx';
 import t from './i18n/es.json';
 import { ReviewSection } from './review.tsx';
+import type { Start } from './start.ts';
 import { useUnsaved } from './unsaved.ts';
 
 export const TILES_URL = import.meta.env.VITE_TILES_URL ?? 'http://localhost:8333/tiles';
@@ -42,6 +43,22 @@ export function ChangeForm(props: Props) {
   const [savedDrawing, setSavedDrawing] = useState(drawn);
   const [typed, setTyped] = useState(false);
   useEffect(() => setSaved(false), [drawn]);
+  /** Whether someone has done something here. What the page fills in when it opens is not theirs. */
+  const acted = useRef(false);
+  useEffect(() => {
+    const act = () => {
+      acted.current = true;
+    };
+    addEventListener('pointerdown', act);
+    addEventListener('keydown', act);
+    return () => {
+      removeEventListener('pointerdown', act);
+      removeEventListener('keydown', act);
+    };
+  }, []);
+  useEffect(() => {
+    if (!acted.current) setSavedDrawing(drawn);
+  }, [drawn]);
   const unsaved = typed || drawn !== savedDrawing;
   useUnsaved(unsaved && !readOnly);
 
@@ -191,9 +208,12 @@ export function readEntity(
 }
 
 /** The years of a change. What someone writes is never replaced by what the panel proposes. */
-export function useYears(change: Change | null) {
-  const [years, setYears] = useState({ from: change?.from ?? 1, to: change?.to ?? 100 });
-  const [touched, setTouched] = useState(change !== null);
+export function useYears(change: Change | null, start: Start = {}) {
+  const [years, setYears] = useState({
+    from: change?.from ?? start.from ?? 1,
+    to: change?.to ?? start.to ?? 100,
+  });
+  const [touched, setTouched] = useState(change !== null || start.from !== undefined);
   const write = (part: Partial<typeof years>) => {
     setTouched(true);
     setYears((all) => ({ ...all, ...part }));

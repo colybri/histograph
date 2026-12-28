@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { createLoaders } from '../src/entities.ts';
 import { testAuth } from './panel.ts';
 
 let container: Awaited<ReturnType<typeof startPostgis>>;
@@ -189,6 +190,17 @@ describe('card of a state', () => {
       { from: -26, to: 200, entity: { slug: 'roman-empire-proper' } },
       { ...aragon, from: 1, to: 80 },
       { ...aragon, from: 90, to: 100 },
+    ]);
+  });
+
+  it('says every name that it has had, and in which years', async () => {
+    await database
+      .insertInto('name_version')
+      .values({ entity_id: id(6), lang: 'es', name: 'Dai Viet', valid: toPostgresRange(-5, 1400) })
+      .execute();
+    expect(await createLoaders(database).names.load(id(6))).toMatchObject([
+      { lang: 'es', name: 'Dai Viet', from: -5, to: 1400 },
+      { lang: 'en', name: 'Đại Việt', from: null, to: null },
     ]);
   });
 

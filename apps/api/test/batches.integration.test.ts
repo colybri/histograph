@@ -167,6 +167,9 @@ it('looks for changes by name, status and author, also the ones of a file', asyn
   expect((await names('proposedChanges', 'text: "o"')).at(-1)).not.toBe('Olisipo');
   expect(await names('proposedChanges', 'mine: true')).toEqual(['rome']);
 
+  expect(await names('proposedChanges', 'about: "rome"')).toEqual(['rome']);
+  expect(await names('proposedChanges', 'about: "nothing"')).toEqual([]);
+
   const all = await names('batches', '');
   expect(all.length).toBeGreaterThan(2);
   expect(await names('batches', '', 'first: 1, skip: 1,')).toEqual([all[1]]);

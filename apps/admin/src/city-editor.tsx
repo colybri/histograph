@@ -15,10 +15,15 @@ import type { Entity } from './entity-picker.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { PointFields, toPlace, usePoint } from './point-fields.tsx';
+import { type Start, useStart } from './start.ts';
 
 const SINCE: CitySince[] = ['FOUNDED', 'RECORDED', 'OCCUPIED', 'PERSON', 'CAPITAL'];
 
-export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }) {
+interface Props {
+  change: ChangeOf<'CityChange'> | null;
+  start?: Start;
+}
+export function CityEditor({ change, start }: Props) {
   const readOnly = change !== null && !change.editable;
   const [isNew, setIsNew] = useState(change !== null && !change.slug);
   const [city, setCity] = useState<Entity | null>(
@@ -46,6 +51,7 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
       setTool('place');
     });
   };
+  const startError = useStart(start?.entity, choose);
 
   return (
     <div className="editor">
@@ -74,7 +80,7 @@ export function CityEditor({ change }: { change: ChangeOf<'CityChange'> | null }
           entity={city}
           onChoose={choose}
         />
-        <ErrorMessage>{reading.error || mapError}</ErrorMessage>
+        <ErrorMessage>{reading.error || startError || mapError}</ErrorMessage>
         <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
         <fieldset>
           <legend>{t.place}</legend>

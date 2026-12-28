@@ -100,3 +100,17 @@ export function EntityPicker({ kinds, label, hint, entity, onChoose }: Props) {
     </div>
   );
 }
+
+/** Opens the card of whatever someone looks for. */
+export const CardFinder = () => (
+  <div className="form">
+    <EntityPicker
+      label={t.findCard}
+      hint={t.findCardHint}
+      entity={null}
+      onChoose={({ slug }) => {
+        location.hash = `#/ficha/${slug}`;
+      }}
+    />
+  </div>
+);

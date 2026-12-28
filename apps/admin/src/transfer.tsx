@@ -5,18 +5,20 @@ import { NoteField, SourceFields, YearsFields } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Form, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { type Start, useStart } from './start.ts';
 
 /** The links that a region can have with its state, from the closest one. */
 const LINKS = ['part_of', 'vassal_of', 'nominal_vassal_of', 'region_held_by'];
 
 /** A region goes to another state, and the API works out everything that changes with it. */
-export function TransferPage() {
+export function TransferPage({ start }: { start: Start }) {
   const [region, setRegion] = useState<Entity | null>(null);
   const [state, setState] = useState<Entity | null>(null);
   const [types, setTypes] = useState<RelationTypesQuery['relationTypes']>([]);
   const [from, setFrom] = useState(1);
   const [to, setTo] = useState(100);
   const { error, run } = useAction();
+  const startError = useStart(start.entity, setRegion);
   // Only when the page opens.
   useEffect(() => {
     run(async () => setTypes((await ask(operations.RelationTypes, {})).relationTypes));
@@ -41,7 +43,7 @@ export function TransferPage() {
       </p>
       <h1>{t.newChanges.traspaso}</h1>
       <p>{t.transferHint}</p>
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{error || startError}</ErrorMessage>
       <Form label={t.newChanges.traspaso} submit={t.prepareChanges} onSubmit={prepare}>
         <EntityPicker
           kinds={['REGION']}

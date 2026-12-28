@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 const ADD_ADMIN =
   process.env.ADD_ADMIN ?? 'docker compose exec -T api node apps/api/src/add-admin.ts';
@@ -28,4 +28,10 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel('Correo').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
+}
+
+/** Opens a form from the list of changes, which has a search of its own that looks like the form's. */
+export async function openForm(page: Page, name: string) {
+  await page.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }

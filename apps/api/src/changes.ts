@@ -498,6 +498,8 @@ export interface ListFilter {
   status?: Change['status'] | null | undefined;
   /** The id of whoever made them. */
   author?: string | null | undefined;
+  /** The slug of a state, a region or a city that they have something to do with. */
+  about?: Text;
 }
 export const hasText = (value: RawBuilder<unknown>, text: Text) =>
   sql<boolean>`strpos(lower(unaccent(${value})), lower(unaccent(${text?.trim() ?? ''}::text))) > 0`;
@@ -519,20 +521,23 @@ export async function listBatchChanges(
 
 /**
  * The ones that wait for a review go first, and then the last ones that someone touched. The ones
- * of a file are apart, unless someone looks for a name: then it does not matter how they came.
+ * of a file are apart, unless someone looks for something: then it does not matter how they came.
  */
 export async function listChanges(
   database: Database,
   first: number,
   skip = 0,
-  { text, status, author }: ListFilter = {},
+  { text, status, author, about }: ListFilter = {},
 ): Promise<Change[]> {
   const looksFor = Boolean(text?.trim());
+  const subject = sql`(SELECT current_entity(id) FROM entity WHERE slug = ${about ?? null})`;
   const { rows } = await sql<Change>`
     SELECT * FROM (
-      ${select} WHERE (${looksFor} OR c.batch_id IS NULL)
+      ${select} WHERE (${looksFor || Boolean(about)} OR c.batch_id IS NULL)
         AND (${status ?? null}::text IS NULL OR c.status = ${status ?? null})
         AND (${author ?? null}::uuid IS NULL OR c.author_id = ${author ?? null})
+        -- Also the ones of what was merged into it, and the ends of its relations.
+        AND (${!about} OR ${subject} IN (current_entity(c.entity_id), current_entity(r.object_id)))
     ) AS listed
     WHERE NOT ${looksFor}
       OR ${hasText(sql`concat_ws(' / ', name, "englishName", "newName", "newEnglishName", "intoName", "objectName", "disputeName", "placeName", "routeName", "eventName", "warName", "campaignName")`, text)}

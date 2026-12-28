@@ -362,6 +362,11 @@ type ChangeEvent {
 
 """What is empty asks for nothing."""
 input ChangeFilter {
+  """
+  The slug of a state, a region or a city. Only the changes to it, to its relations or to what was merged into it. The list of files does not use it.
+  """
+  about: String
+
   """Only the ones of whoever asks."""
   mine: Boolean
   status: ChangeStatus
@@ -584,6 +589,19 @@ input ColourChangeInput {
   slug: String!
 }
 
+"""A name with its years."""
+type DatedName {
+  """Nothing if it always had it."""
+  from: Int
+
+  """"es" or "en"."""
+  language: String!
+  name: String!
+
+  """Nothing if it never lost it."""
+  to: Int
+}
+
 """
 Land that several parties claim. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
@@ -744,6 +762,9 @@ type Entity {
 
   """In Spanish, or in English if there is none."""
   name: String!
+
+  """What it was called over time, first in Spanish and then in English."""
+  names: [DatedName!]!
 
   """In order of time. The cities of a state are apart, in `cities`."""
   relations(first: Int = 200): [Relation!]!
@@ -1611,7 +1632,7 @@ type Query {
   proposedChange(id: ID!): Change
 
   """
-  Only for members. The ones in review go first, and then the last ones that someone touched. The ones that came in a file are only there with `batch` or with a text.
+  Only for members. The ones in review go first, and then the last ones that someone touched. The ones that came in a file are only there with `batch`, with a text or with `about`.
   """
   proposedChanges(
     """Only the ones of this file, in its order and without filters."""

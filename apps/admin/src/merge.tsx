@@ -3,13 +3,16 @@ import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import { ChangeForm, type ChangeOf, NoteField, SourceFields } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
-import { Form } from './form.tsx';
+import { ErrorMessage, Form } from './form.tsx';
 import t from './i18n/es.json';
+import { type Start, useStart } from './start.ts';
 
 /** Several states become one, and the API works out its stages. */
-export function MergePage() {
+export function MergePage({ start }: { start: Start }) {
   const [state, setState] = useState<Entity | null>(null);
   const [others, setOthers] = useState<Entity[]>([]);
+
+  const error = useStart(start.entity, setState);
 
   const prepare = async (values: Record<string, string>) => {
     if (!state || !others.length) throw new ApiError('NOT_SEVERAL', 'One is missing');
@@ -30,6 +33,7 @@ export function MergePage() {
       </p>
       <h1>{t.newChanges.union}</h1>
       <p>{t.mergeHint}</p>
+      <ErrorMessage>{error}</ErrorMessage>
       <Form label={t.newChanges.union} submit={t.prepareChanges} onSubmit={prepare}>
         <EntityPicker kinds={['POLITY']} label={t.mergeInto} entity={state} onChoose={setState} />
         <EntityPicker

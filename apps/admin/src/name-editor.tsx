@@ -5,8 +5,13 @@ import { ChangeForm, type ChangeOf, YearsFields } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { type Start, useStart } from './start.ts';
 
-export function NameEditor({ change }: { change: ChangeOf<'NameChange'> | null }) {
+interface Props {
+  change: ChangeOf<'NameChange'> | null;
+  start?: Start;
+}
+export function NameEditor({ change, start }: Props) {
   const [entity, setEntity] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
   );
@@ -24,6 +29,12 @@ export function NameEditor({ change }: { change: ChangeOf<'NameChange'> | null }
       setFrom(found?.firstYear ?? from);
       setTo(found?.lastYear ?? to);
     });
+  const choose = (chosen: Entity) => {
+    setEntity(chosen);
+    // Nearly always it is the name of its whole life that is wrong.
+    read(chosen.slug, true);
+  };
+  const startError = useStart(start?.entity, choose);
   // Only when the page opens.
   useEffect(() => {
     if (change?.slug) read(change.slug, false);
@@ -45,16 +56,8 @@ export function NameEditor({ change }: { change: ChangeOf<'NameChange'> | null }
         return (await ask(operations.SaveNameChange, { id, change: input })).saveNameChange.id;
       }}
     >
-      <ErrorMessage>{error}</ErrorMessage>
-      <EntityPicker
-        label={t.findAny}
-        entity={entity}
-        onChoose={(chosen) => {
-          setEntity(chosen);
-          // Nearly always it is the name of its whole life that is wrong.
-          read(chosen.slug, true);
-        }}
-      />
+      <ErrorMessage>{error || startError}</ErrorMessage>
+      <EntityPicker label={t.findAny} entity={entity} onChoose={choose} />
       <fieldset>
         <legend>{t.newNames}</legend>
         <small>{t.newNamesHint}</small>

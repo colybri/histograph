@@ -6,16 +6,29 @@ import { ChangeForm, type ChangeOf } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { type Start, useStart } from './start.ts';
 
 /** The one of the states that are not part of an empire. */
 const MIDDLE = 1;
 
-export function ColourEditor({ change }: { change: ChangeOf<'ColourChange'> | null }) {
+interface Props {
+  change: ChangeOf<'ColourChange'> | null;
+  start?: Start;
+}
+export function ColourEditor({ change, start }: Props) {
   const [state, setState] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
   );
   const [{ hue, shade }, setColour] = useState(change?.colour ?? { hue: 0, shade: MIDDLE });
   const { error, run } = useAction();
+  const choose = (chosen: Entity) => {
+    setState(chosen);
+    run(async () => {
+      const { entity } = await ask(operations.Colour, { slug: chosen.slug });
+      if (entity?.colour) setColour(entity.colour);
+    });
+  };
+  const startError = useStart(start?.entity, choose);
 
   return (
     <ChangeForm
@@ -31,18 +44,12 @@ export function ColourEditor({ change }: { change: ChangeOf<'ColourChange'> | nu
         return (await ask(operations.SaveColourChange, { id, change: input })).saveColourChange.id;
       }}
     >
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{error || startError}</ErrorMessage>
       <EntityPicker
         kinds={['POLITY']}
         label={t.kinds.POLITY.find}
         entity={state}
-        onChoose={(chosen) => {
-          setState(chosen);
-          run(async () => {
-            const { entity } = await ask(operations.Colour, { slug: chosen.slug });
-            if (entity?.colour) setColour(entity.colour);
-          });
-        }}
+        onChoose={choose}
       />
       <Swatches
         legend={t.colour}

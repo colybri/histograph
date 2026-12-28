@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../accessible.ts';
-import { addAdmin, choosePassword, signIn } from './access.ts';
+import { addAdmin, choosePassword, openForm, signIn } from './access.ts';
 
 const HEADER = 'name;englishName;from;to;latitude;longitude;since;sourceTitle';
 
@@ -24,7 +24,7 @@ test('a file says which rows are wrong and, once corrected, reaches the map', as
     });
     await page.getByRole('button', { name: 'Enviar' }).click();
   };
-  await page.getByRole('link', { name: 'Subir un fichero' }).click();
+  await openForm(page, 'Subir un fichero');
   await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await expect(page.getByText('roman-empire', { exact: true })).toBeVisible();
