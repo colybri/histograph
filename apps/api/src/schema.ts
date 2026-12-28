@@ -18,14 +18,17 @@ import {
   listChanges,
   type NameChange,
   type RelationChange,
+  type StagesChange,
   type StateChange,
   saveCityChange,
   saveColourChange,
   saveDisputeChange,
   saveNameChange,
   saveRelationChange,
+  saveStagesChange,
   saveStateChange,
 } from './changes.ts';
+import type { Citation } from './citation.ts';
 import {
   bordersOfDispute,
   bordersOfDisputeChange,
@@ -37,7 +40,6 @@ import {
   partiesOfDisputeChange,
 } from './disputes.ts';
 import {
-  type Citation,
   type City,
   citiesOf,
   type Entity,
@@ -62,6 +64,7 @@ import {
   listRelationTypes,
   type RelationKind,
 } from './relation-types.ts';
+import { type Stage, stagesOfChange } from './stages.ts';
 
 const builder = createBuilder();
 
@@ -184,6 +187,26 @@ const ColourType = builder.objectRef<Pick<Entity, 'hue' | 'shade'>>('Colour').im
     hue: t.exposeInt('hue', { description: 'From 0 to 11.' }),
     shade: t.exposeInt('shade', {
       description: 'From 0 to 2. It only shows while the state is part of an empire.',
+    }),
+  }),
+});
+
+const StageType = builder.objectRef<Stage>('Stage').implement({
+  description: `A name with its years in the history of a state, such as the Republic in the one of Rome. ${YEAR}`,
+  fields: (t) => ({
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    englishName: t.exposeString('englishName'),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+    parent: t.exposeInt('parent', {
+      nullable: true,
+      description: 'The position in the list, from 0, of the one that it is inside of.',
+    }),
+    citation: t.field({
+      type: CitationType,
+      nullable: true,
+      description: 'Nothing in a change, whose source is its own.',
+      resolve: ({ citation }) => citation,
     }),
   }),
 });
@@ -330,6 +353,11 @@ EntityType.implement({
       resolve: async ({ id }, { first }, { loaders }) =>
         (await loaders.territories.load(id)).slice(0, page(first ?? MAX_PAGE, MAX_PAGE)),
     }),
+    stages: t.field({
+      type: [StageType],
+      description: 'Only of a state. The ones with the same parent never share a year.',
+      resolve: ({ id }, _args, { loaders }) => loaders.stages.load(id),
+    }),
     relations: t.field({
       type: [RelationObject],
       description: 'In order of time. The cities of a state are apart, in `cities`.',
@@ -418,6 +446,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
     ({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
+      stages: 'StagesChange',
     })[kind],
   fields: (t) => ({
     id: t.exposeID('id'),
@@ -603,6 +632,18 @@ builder.objectRef<DisputeChange>('DisputeChange').implement({
   }),
 });
 
+builder.objectRef<StagesChange>('StagesChange').implement({
+  description: 'All the stages of a state. Its years go from the first one to the last.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    stages: t.field({
+      type: [StageType],
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => stagesOfChange(database, id),
+    }),
+  }),
+});
+
 const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement({
   description: 'What a relation can go from and to.',
   fields: (t) => ({
@@ -736,6 +777,31 @@ const DisputeChangeInput = builder.inputType('DisputeChangeInput', {
     borders: t.field({ type: MultiPolygonType, required: true }),
     parties: t.field({ type: [DisputePartyInput], required: true }),
     source: t.field({ type: SourceInput, required: true }),
+    note: t.string(),
+  }),
+});
+
+const StageInput = builder.inputType('StageInput', {
+  fields: (t) => ({
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    englishName: t.string({ required: true }),
+    from: t.int({ required: true }),
+    to: t.int({ required: true }),
+    parent: t.int({
+      description: 'The position in the list, from 0, of the one that it is inside of.',
+    }),
+  }),
+});
+const StagesChangeInput = builder.inputType('StagesChangeInput', {
+  description: `All the stages that the state will have. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string({ required: true }),
+    stages: t.field({ type: [StageInput], required: true }),
+    source: t.field({
+      type: SourceInput,
+      required: true,
+      description: 'Of what is new. The stages that do not change keep theirs.',
+    }),
     note: t.string(),
   }),
 });
@@ -1095,6 +1161,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: DisputeChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveDisputeChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveStagesChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: StagesChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveStagesChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     stepChange: t.field({
       type: ChangeType,

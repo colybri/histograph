@@ -466,3 +466,53 @@ it('keeps a dispute with its parties', async () => {
   // The later one needs what this one added.
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
 });
+
+it('keeps the stages of a state', async () => {
+  const send = (stages: object[], id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: StagesChangeInput!) {
+        saveStagesChange(id: $id, change: $change) {
+          id slug from to ... on StagesChange { stages { name from to parent } }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change: { slug: 'rome', source: draft.source, stages } },
+    );
+  const empire = { name: 'Imperio', englishName: 'Empire', from: -26, to: 100 };
+  const early = { name: 'Principado', englishName: 'Principate', from: -26, to: 50, parent: 0 };
+  const { id, ...saved } = (await send([empire, early])).data.saveStagesChange;
+  expect(saved).toEqual({
+    ...{ slug: 'rome', from: -26, to: 100 },
+    stages: [
+      { name: 'Imperio', from: -26, to: 100, parent: null },
+      { name: 'Principado', from: -26, to: 50, parent: 0 },
+    ],
+  });
+  expect(code(await send([empire, { ...early, parent: null }]))).toBe('BAD_INPUT');
+  // Taking all of them away has the years of the state.
+  const none = (await send([], id)).data.saveStagesChange;
+  expect(none).toEqual({ id, slug: 'rome', from: -26, to: 100, stages: [] });
+
+  // The worker does this.
+  await sql`
+    WITH origin AS (
+      INSERT INTO source (id, code, title, version, url, license, attribution)
+      VALUES (gen_random_uuid(), 'atlas', 'Atlas', '', '', '', '') RETURNING id
+    ), version AS (
+      INSERT INTO stage_version VALUES (${id}, ${ROME}, 1, true, ${id}) RETURNING id
+    )
+    INSERT INTO stage
+    SELECT version.id, 0, NULL, 'Imperio', 'Empire', '[0027-01-01 BC,0101-01-01)', origin.id, 'p. 1'
+    FROM origin, version
+  `.execute(panel.database);
+  const { data } = await panel.ask(
+    '{ entity(slug: "rome") { stages { name from to parent citation { title locator } } } }',
+  );
+  expect(data.entity.stages).toEqual([
+    {
+      ...{ name: 'Imperio', from: -26, to: 100, parent: null },
+      citation: { title: 'Atlas', locator: 'p. 1' },
+    },
+  ]);
+});

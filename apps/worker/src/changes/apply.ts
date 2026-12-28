@@ -4,12 +4,11 @@ import { toSlug } from '../import/cliopatria.ts';
 import { colour } from '../import/contributions.ts';
 import { affect, findAffected, locateCities } from './city-states.ts';
 import {
-  stackCity,
   stackColours,
-  stackDispute,
   stackNames,
   stackRelations,
   stackTerritories,
+  stackWhole,
 } from './layers.ts';
 
 /** Why a published change cannot reach the map. The panel explains it. */
@@ -25,7 +24,7 @@ class CannotApply extends Error {
 
 interface Published {
   id: string;
-  kind: 'state' | 'city' | 'relation' | 'name' | 'colour' | 'dispute';
+  kind: 'state' | 'city' | 'relation' | 'name' | 'colour' | 'dispute' | 'stages';
   entityId: string | null;
   nameEs: string | null;
   nameEn: string | null;
@@ -87,8 +86,9 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
         WHEN y.change_id IS NOT NULL THEN 'city'
         WHEN n.change_id IS NOT NULL THEN 'name'
         WHEN h.change_id IS NOT NULL THEN 'colour'
-        WHEN d.change_id IS NOT NULL THEN 'dispute' ELSE 'relation' END AS kind,
-      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid) * daterange(NULL, (
+        WHEN d.change_id IS NOT NULL THEN 'dispute'
+        WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
+      coalesce((coalesce(t.valid, y.valid, r.valid, n.valid, d.valid, g.valid) * daterange(NULL, (
         SELECT max(upper(valid)) FROM territory_version WHERE change_id IS NULL
       )))::text, '') AS valid
     FROM change c
@@ -98,6 +98,7 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
     LEFT JOIN change_name n ON n.change_id = c.id
     LEFT JOIN change_colour h ON h.change_id = c.id
     LEFT JOIN change_dispute d ON d.change_id = c.id
+    LEFT JOIN change_stages g ON g.change_id = c.id
     WHERE ${which}
   `.execute(tx);
   return rows;
@@ -116,6 +117,10 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
       ...{ title: change.sourceTitle, url: change.sourceUrl ?? '' },
       ...{ version: '', license: '', attribution: '' },
     })
+    // It is still there if a later change kept something of this one after it was undone.
+    .onConflict((conflict) =>
+      conflict.column('id').doUpdateSet({ title: change.sourceTitle, url: change.sourceUrl ?? '' }),
+    )
     .execute();
   const { rows } = await sql<{ layer: string }>`
     SELECT nextval('change_layer')::text AS layer
@@ -124,6 +129,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
   const how = {
     ...{ state: applyBorders, city: applyCity, relation: applyRelation },
     ...{ name: applyName, colour: applyColour, dispute: applyDispute },
+    stages: applyStages,
   };
   await how[change.kind](tx, change, entity, layer);
   await redraw(tx, change, entity);
@@ -132,7 +138,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
 /** Everything that a change can have added to the map. The entities go last. */
 const TABLES = [
   ...(['territory_version', 'entity_relation', 'city_version'] as const),
-  'dispute_version' as const,
+  ...(['dispute_version', 'stage_version'] as const),
   ...(['name_version', 'colour_version', 'entity'] as const),
 ] as const;
 
@@ -149,21 +155,36 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackTerritories(tx, entity);
     await locateCities(tx);
   } else if (kind === 'city') {
-    await stackCity(tx, entity);
+    await stackWhole(tx, 'city_version', entity);
     await affect(tx, entity);
     await locateCities(tx);
   } else if (kind === 'name') {
     await stackNames(tx, entity);
   } else if (kind === 'colour') {
     await stackColours(tx, entity);
+  } else if (kind === 'stages') {
+    await stackWhole(tx, 'stage_version', entity);
   } else if (kind === 'dispute') {
-    await stackDispute(tx, entity);
+    await stackWhole(tx, 'dispute_version', entity);
   } else {
     await settleRelation(tx, change, entity);
   }
   // After working out the cities again, because some of them cited it.
-  await tx.deleteFrom('source').where('change_id', '=', id).execute();
+  await forgetSources(tx);
   await redraw(tx, change, entity);
+}
+
+/**
+ * The sources of the changes that are no longer on the map. A later change can keep a stage that
+ * one of them added, and then its source stays with it.
+ */
+async function forgetSources(tx: Transaction<Schema>): Promise<void> {
+  await sql`
+    DELETE FROM source s USING change c
+    WHERE c.id = s.change_id AND c.status <> 'published'
+      AND NOT EXISTS (SELECT FROM citation WHERE source_id = s.id)
+      AND NOT EXISTS (SELECT FROM stage WHERE source_id = s.id)
+  `.execute(tx);
 }
 
 /** Which years of the map have to be drawn again. */
@@ -278,7 +299,7 @@ async function applyCity(
     FROM change_city WHERE change_id = ${id}
   `.execute(tx);
   await cite(tx, id, sql`city_version_id`, id, locator);
-  await stackCity(tx, city);
+  await stackWhole(tx, 'city_version', city);
   await affect(tx, city);
   await locateCities(tx);
 }
@@ -369,8 +390,35 @@ async function applyDispute(
     WHERE change_id = ${id} AND NOT isempty(coalesce(valid, ${valid}::daterange) * ${valid}::daterange)
   `.execute(tx);
   await cite(tx, id, sql`dispute_version_id`, id, locator);
-  await stackDispute(tx, dispute);
+  await stackWhole(tx, 'dispute_version', dispute);
   if (dispute === id) await wakeUp(tx, id);
+}
+
+/** All the stages of a state. The ones that stay as they were keep their source. */
+async function applyStages(
+  tx: Transaction<Schema>,
+  { id, locator }: Published,
+  state: string,
+  layer: string,
+): Promise<void> {
+  await tx
+    .insertInto('stage_version')
+    .values({ id, entity_id: state, layer, current: false, change_id: id })
+    .execute();
+  await sql`
+    INSERT INTO stage (version_id, position, parent, name_es, name_en, valid, source_id, locator)
+    SELECT ${id}, s.position, s.parent, s.name_es, s.name_en, s.valid,
+      coalesce(before.source_id, ${id}), coalesce(before.locator, ${locator})
+    FROM change_stage s
+    LEFT JOIN LATERAL (
+      SELECT source_id, locator FROM stage JOIN stage_version v ON v.id = version_id
+      WHERE v.entity_id = ${state} AND v.current
+        AND (name_es, name_en, valid) = (s.name_es, s.name_en, s.valid)
+      LIMIT 1
+    ) AS before ON true
+    WHERE s.change_id = ${id}
+  `.execute(tx);
+  await stackWhole(tx, 'stage_version', state);
 }
 
 async function applyColour(

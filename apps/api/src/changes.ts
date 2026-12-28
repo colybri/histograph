@@ -3,9 +3,11 @@ import { FIRST_YEAR, hasRole, toPostgresRange } from '@histograph/domain';
 import { type RawBuilder, sql } from 'kysely';
 import type { Viewer } from './auth.ts';
 import { type MultiPolygon, readMultiPolygon } from './borders.ts';
-import { type City, type Period, toPeriod, years } from './entities.ts';
+import type { City } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
 import { isId } from './members.ts';
+import { type Period, toPeriod, years } from './period.ts';
+import { readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 
 type Text = string | null | undefined;
@@ -78,8 +80,18 @@ export interface DisputeChange extends Common {
   disputeEnglishName: string;
   disputeHolds: boolean;
 }
+/** All the stages of a state. */
+export interface StagesChange extends Common {
+  kind: 'stages';
+}
 export type Change =
-  StateChange | CityChange | RelationChange | NameChange | ColourChange | DisputeChange;
+  | StateChange
+  | CityChange
+  | RelationChange
+  | NameChange
+  | ColourChange
+  | DisputeChange
+  | StagesChange;
 
 /** Of what a program sends, or comes in a file. */
 export interface Origin {
@@ -133,6 +145,12 @@ export interface DisputeChangeInput extends CommonInput {
     to?: number | null | undefined;
   }[];
 }
+export interface StagesChangeInput {
+  slug: string;
+  stages: StageInput[];
+  source: CommonInput['source'];
+  note?: Text;
+}
 export interface ColourChangeInput {
   slug: string;
   hue: number;
@@ -158,13 +176,14 @@ const select = sql`
     c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug) AS slug,
     coalesce(c.new_name_es, dv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, d.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, d.valid, g.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
       WHEN n.change_id IS NOT NULL THEN 'name'
       WHEN h.change_id IS NOT NULL THEN 'colour'
-      WHEN d.change_id IS NOT NULL THEN 'dispute' ELSE 'relation' END AS kind,
+      WHEN d.change_id IS NOT NULL THEN 'dispute'
+      WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(y.location) AS longitude, ST_Y(y.location) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", h.hue, h.shade,
@@ -179,6 +198,7 @@ const select = sql`
   LEFT JOIN change_name n ON n.change_id = c.id
   LEFT JOIN change_colour h ON h.change_id = c.id
   LEFT JOIN change_dispute d ON d.change_id = c.id
+  LEFT JOIN change_stages g ON g.change_id = c.id
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
@@ -444,6 +464,60 @@ const repaired = (borders: string) => sql`(
 ) AS repaired`;
 const noLand = () => badInput('The borders do not surround any land', { problem: 'wrong_shape' });
 
+/** From the first borders of a state to the last ones. */
+async function lifeOf(database: Database, state: string, slug: string): Promise<Period> {
+  const { rows } = await sql<Period>`
+    SELECT ${years(sql`range_merge(range_agg(valid))`)} FROM map_territory
+    WHERE entity_id = ${state} HAVING count(*) > 0
+  `.execute(database);
+  if (!rows[0]) throw badInput(`"${slug}" has no borders on the map`);
+  return toPeriod(rows[0]);
+}
+
+export async function saveStagesChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: StagesChangeInput,
+): Promise<StagesChange> {
+  const { slug, source, note } = input;
+  const stages = readStages(input.stages);
+  const state = await findId(database, slug, 'polity');
+  const period = stages.length
+    ? {
+        from: Math.min(...stages.map(({ from }) => from)),
+        to: Math.max(...stages.map(({ to }) => to)),
+      }
+    : await lifeOf(database, state, slug);
+  return save(
+    database,
+    viewer,
+    id,
+    'stages',
+    { ...period, source, note },
+    { ...NOT_NEW, entity_id: state },
+    undefined,
+    async (transaction, changeId, valid) => {
+      await transaction
+        .insertInto('change_stages')
+        .values({ change_id: changeId, valid })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet({ valid }))
+        .execute();
+      await transaction.deleteFrom('change_stage').where('change_id', '=', changeId).execute();
+      if (!stages.length) return;
+      await transaction
+        .insertInto('change_stage')
+        .values(
+          stages.map(({ name, englishName, parent, from, to }, position) => ({
+            ...{ change_id: changeId, position, parent, name_es: name, name_en: englishName },
+            valid: toPostgresRange(from, to),
+          })),
+        )
+        .execute();
+    },
+  );
+}
+
 /** A colour is a decision of whoever edits the map, so it cites no source. */
 const OWN_SOURCE = { title: 'Histograph', locator: '' };
 
@@ -457,12 +531,7 @@ export async function saveColourChange(
     throw badInput('"hue" goes from 0 to 11, and "shade" from 0 to 2');
   }
   const entity = { ...NOT_NEW, entity_id: await findId(database, slug, 'polity') };
-  const { rows } = await sql<Period>`
-    SELECT ${years(sql`range_merge(range_agg(valid))`)} FROM map_territory
-    WHERE entity_id = ${entity.entity_id} HAVING count(*) > 0
-  `.execute(database);
-  const life = rows[0] && toPeriod(rows[0]);
-  if (!life) throw badInput(`"${slug}" has no borders on the map`);
+  const life = await lifeOf(database, entity.entity_id, slug);
   return save(
     database,
     viewer,

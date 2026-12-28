@@ -187,6 +187,33 @@ test('changes a name and a colour', async ({ page }) => {
   await expect(page.getByLabel('Claro')).toBeChecked();
 });
 
+test('divides the history of a state in stages', async ({ page }) => {
+  await page.getByRole('link', { name: 'Cambiar las etapas de un estado' }).click();
+  await page.getByLabel('Buscar un estado').fill('imperio romano');
+  await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await page.getByRole('button', { name: 'Añadir una etapa' }).click();
+  const [first, second] = [1, 2].map((i) => page.getByRole('group', { name: `Etapa ${i}` }));
+  if (!first || !second) throw new Error('There are two');
+  // It starts with the years of the state.
+  await expect(first.getByLabel('Primer año', { exact: true })).toHaveValue('31');
+  await first.getByLabel('Nombre en español').fill('Imperio');
+  await first.getByLabel('Nombre en inglés').fill('Empire');
+  await page.getByRole('button', { name: 'Añadir una etapa' }).click();
+  await second.getByLabel('Nombre en español').fill('Dominado');
+  await second.getByLabel('Nombre en inglés').fill('Dominate');
+  await second.getByLabel('Primer año', { exact: true }).fill('284');
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/comparten años/);
+  await second.getByLabel('Dentro de').selectOption({ index: 1 });
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(second.getByLabel('Nombre en español')).toHaveValue('Dominado');
+  await expect(second.getByLabel('Dentro de')).toHaveValue(/./);
+});
+
 test('changes a disputed land, starting from what the map has', async ({ page }) => {
   await open(page, 'Cambiar una zona en disputa');
   await page.getByLabel('Qué zona').selectOption('Abjasia');

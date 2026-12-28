@@ -1,6 +1,7 @@
 import { queries } from '@histograph/contracts';
 import { Citations } from './citations.tsx';
 import { Relations } from './relations.tsx';
+import { Stages, stagesIn } from './stages.tsx';
 import { formatArea, formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
 
@@ -25,7 +26,8 @@ export default function StateCard({
 
   const { entity } = card;
   const territory = entity.territories.find(({ from, to }) => from <= year && to >= year);
-  const { firstYear, lastYear, largest } = entity;
+  const { firstYear, lastYear, largest, stages } = entity;
+  const current = stagesIn(stages, year);
   return (
     <>
       <dl>
@@ -33,6 +35,12 @@ export default function StateCard({
           <div>
             <dt>{t.existed}</dt>
             <dd>{formatPeriod(firstYear, lastYear)}</dd>
+          </div>
+        )}
+        {current.length > 0 && (
+          <div>
+            <dt>{t.stage}</dt>
+            <dd>{current.join(' › ')}</dd>
           </div>
         )}
         {largest && (
@@ -55,6 +63,9 @@ export default function StateCard({
         <Relations entity={entity} year={year} onGo={onGo} onGoToCity={onGoToCity} />
         <Cities apiUrl={apiUrl} slug={slug} year={year} onGoToCity={onGoToCity} />
       </dl>
+      {stages.length > 0 && (
+        <Stages stages={stages} year={year} onGo={(first) => onGo(slug, first)} />
+      )}
       {territory && (
         <details>
           <summary>{t.border}</summary>

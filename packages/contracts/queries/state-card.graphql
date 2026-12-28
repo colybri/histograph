@@ -21,6 +21,18 @@ query StateCard($slug: String!) {
         license
       }
     }
+    stages {
+      name
+      from
+      to
+      parent
+      citation {
+        locator
+        title
+        url
+        license
+      }
+    }
     relations {
       typeCode
       label

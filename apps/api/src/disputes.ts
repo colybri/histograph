@@ -1,7 +1,7 @@
 import type { Database } from '@histograph/db';
 import { type RawBuilder, sql } from 'kysely';
 import type { MultiPolygon } from './borders.ts';
-import { type Period, toPeriod, years } from './entities.ts';
+import { type Period, toPeriod, years } from './period.ts';
 
 /** Land that several parties claim. It is not an entity: it only has a shape, years and parties. */
 export interface Dispute extends Period {

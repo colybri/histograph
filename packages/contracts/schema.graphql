@@ -496,6 +496,9 @@ type Entity {
   """Identifies it in addresses."""
   slug: String!
 
+  """Only of a state. The ones with the same parent never share a year."""
+  stages: [Stage!]!
+
   """In order of time."""
   territories(first: Int = 200): [Territory!]!
   wikidataId: String
@@ -636,6 +639,9 @@ type Mutation {
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveRelationChange(change: RelationChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
+  saveStagesChange(change: StagesChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
   saveStateChange(change: StateChangeInput!, id: ID): StateChange!
@@ -986,6 +992,93 @@ input SourceInput {
 
   """Nothing for a book that is not on the web."""
   url: String
+}
+
+"""
+A name with its years in the history of a state, such as the Republic in the one of Rome. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+type Stage {
+  """Nothing in a change, whose source is its own."""
+  citation: Citation
+  englishName: String!
+  from: Int!
+
+  """In Spanish."""
+  name: String!
+
+  """The position in the list, from 0, of the one that it is inside of."""
+  parent: Int
+  to: Int!
+}
+
+input StageInput {
+  englishName: String!
+  from: Int!
+
+  """In Spanish."""
+  name: String!
+
+  """The position in the list, from 0, of the one that it is inside of."""
+  parent: Int
+  to: Int!
+}
+
+"""
+All the stages of a state. Its years go from the first one to the last.
+"""
+type StagesChange implements Change {
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file that it came in."""
+  batchId: ID
+  batchRow: Int
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+  id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  problem: ChangeProblem
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  stages: [Stage!]!
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+"""
+All the stages that the state will have. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input StagesChangeInput {
+  note: String
+  slug: String!
+
+  """Of what is new. The stages that do not change keep theirs."""
+  source: SourceInput!
+  stages: [StageInput!]!
 }
 
 """In those years, the state had these borders."""

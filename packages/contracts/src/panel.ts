@@ -223,6 +223,25 @@ export type SourceInput = {
   url: string | null | undefined;
 };
 
+export type StageInput = {
+  englishName: string;
+  from: number;
+  /** In Spanish. */
+  name: string;
+  /** The position in the list, from 0, of the one that it is inside of. */
+  parent: number | null | undefined;
+  to: number;
+};
+
+/** All the stages that the state will have. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
+export type StagesChangeInput = {
+  note: string | null | undefined;
+  slug: string;
+  /** Of what is new. The stages that do not change keep theirs. */
+  source: SourceInput;
+  stages: Array<StageInput>;
+};
+
 /** It has either `slug` or `newState`. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
 export type StateChangeInput = {
   borderPrecision: BorderPrecision;
@@ -412,6 +431,26 @@ export type ChangeQuery = {
         note: string;
       }
     | {
+        __typename: 'StagesChange';
+        id: string;
+        editable: boolean;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+        stages: Array<{
+          name: string;
+          englishName: string;
+          from: number;
+          to: number;
+          parent: number | null;
+        }>;
+      }
+    | {
         __typename: 'StateChange';
         englishName: string | null;
         wikidataId: string | null;
@@ -515,6 +554,23 @@ export type ChangesQuery = {
         typeName: string;
         holds: boolean;
         objectName: string;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
+    | {
+        __typename: 'StagesChange';
         id: string;
         status: ChangeStatus;
         author: string;
@@ -727,6 +783,13 @@ export type SaveRelationChangeMutationVariables = Exact<{
 
 export type SaveRelationChangeMutation = { saveRelationChange: { id: string } };
 
+export type SaveStagesChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: StagesChangeInput;
+}>;
+
+export type SaveStagesChangeMutation = { saveStagesChange: { id: string } };
+
 export type SaveStateChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
   change: StateChangeInput;
@@ -747,6 +810,24 @@ export type SetMemberRoleMutationVariables = Exact<{
 }>;
 
 export type SetMemberRoleMutation = { setMemberRole: { id: string; role: MemberRole } };
+
+export type StagesQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type StagesQuery = {
+  entity: {
+    firstYear: number | null;
+    lastYear: number | null;
+    stages: Array<{
+      name: string;
+      englishName: string;
+      from: number;
+      to: number;
+      parent: number | null;
+    }>;
+  } | null;
+};
 
 export type StepBatchMutationVariables = Exact<{
   id: string | number;
@@ -805,7 +886,7 @@ export const operations = {
       BordersQueryVariables
     >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable slug name from to sourceTitle sourceUrl locator note ...on StateChange{englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on NameChange{newName newEnglishName}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
@@ -903,6 +984,11 @@ export const operations = {
       SaveRelationChangeMutation,
       SaveRelationChangeMutationVariables
     >,
+  SaveStagesChange:
+    'mutation SaveStagesChange($id:ID$change:StagesChangeInput!){saveStagesChange(id:$id change:$change){id}}' as Operation<
+      SaveStagesChangeMutation,
+      SaveStagesChangeMutationVariables
+    >,
   SaveStateChange:
     'mutation SaveStateChange($id:ID$change:StateChangeInput!){saveStateChange(id:$id change:$change){id}}' as Operation<
       SaveStateChangeMutation,
@@ -917,6 +1003,11 @@ export const operations = {
     'mutation SetMemberRole($memberId:ID!$role:MemberRole!){setMemberRole(memberId:$memberId role:$role){id role}}' as Operation<
       SetMemberRoleMutation,
       SetMemberRoleMutationVariables
+    >,
+  Stages:
+    'query Stages($slug:String!){entity(slug:$slug){firstYear lastYear stages{name englishName from to parent}}}' as Operation<
+      StagesQuery,
+      StagesQueryVariables
     >,
   StepBatch:
     'mutation StepBatch($id:ID!$step:BatchStep!$note:String){stepBatch(id:$id step:$step note:$note){id}}' as Operation<

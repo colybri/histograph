@@ -80,27 +80,25 @@ export async function stackRelations(
   `.execute(tx);
 }
 
-/** The same with the last version of a dispute. */
-export async function stackDispute(tx: Transaction<Schema>, dispute: string): Promise<void> {
-  await sql`
-    UPDATE dispute_version SET current = false WHERE dispute_id = ${dispute} AND current
-  `.execute(tx);
-  await sql`
-    UPDATE dispute_version SET current = true
-    WHERE id = (
-      SELECT id FROM dispute_version WHERE dispute_id = ${dispute} ORDER BY layer DESC LIMIT 1
-    )
-  `.execute(tx);
-}
+/** The tables where the last version replaces the others whole, by what each version is of. */
+const WHOLE = {
+  city_version: sql`entity_id`,
+  dispute_version: sql`dispute_id`,
+  stage_version: sql`entity_id`,
+};
 
-/** The last version of a city is the one that counts. */
-export async function stackCity(tx: Transaction<Schema>, city: string): Promise<void> {
+/** Works out which version counts of a city, of a dispute or of the stages of a state. */
+export async function stackWhole(
+  tx: Transaction<Schema>,
+  table: keyof typeof WHOLE,
+  id: string,
+): Promise<void> {
+  const versions = sql`${sql.table(table)}`;
+  const own = sql`${WHOLE[table]} = ${id}`;
   // In two steps, because there cannot be two at any moment.
-  await sql`UPDATE city_version SET current = false WHERE entity_id = ${city} AND current`.execute(
-    tx,
-  );
+  await sql`UPDATE ${versions} SET current = false WHERE ${own} AND current`.execute(tx);
   await sql`
-    UPDATE city_version SET current = true
-    WHERE id = (SELECT id FROM city_version WHERE entity_id = ${city} ORDER BY layer DESC LIMIT 1)
+    UPDATE ${versions} SET current = true
+    WHERE id = (SELECT id FROM ${versions} WHERE ${own} ORDER BY layer DESC LIMIT 1)
   `.execute(tx);
 }

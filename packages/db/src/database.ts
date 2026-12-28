@@ -283,6 +283,33 @@ export interface Schema {
     name_es: string | null;
     name_en: string | null;
   };
+  stage_version: {
+    id: string;
+    entity_id: string;
+    layer: string;
+    /** The one that counts: each state has one at most. */
+    current: boolean;
+    change_id: string;
+  };
+  stage: {
+    version_id: string;
+    position: number;
+    parent: number | null;
+    name_es: string;
+    name_en: string;
+    valid: string;
+    source_id: string;
+    locator: string;
+  };
+  change_stages: { change_id: string; valid: string };
+  change_stage: {
+    change_id: string;
+    position: number;
+    parent: number | null;
+    name_es: string;
+    name_en: string;
+    valid: string;
+  };
   change_dispute: {
     change_id: string;
     name_es: string;

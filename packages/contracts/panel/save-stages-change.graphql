@@ -1,0 +1,5 @@
+mutation SaveStagesChange($id: ID, $change: StagesChangeInput!) {
+  saveStagesChange(id: $id, change: $change) {
+    id
+  }
+}
