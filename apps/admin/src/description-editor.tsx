@@ -18,7 +18,7 @@ export function DescriptionEditor({ change, start }: Props) {
     change?.slug ? { slug: change.slug, name: change.name } : null,
   );
   const [description, setDescription] = useState(change?.description ?? '');
-  const { error, run } = useAction();
+  const { busy, error, run } = useAction();
   /** It starts from what the map says, so that only what is wrong has to change. */
   const choose = (chosen: Entity) => {
     setEntity(chosen);
@@ -55,6 +55,8 @@ export function DescriptionEditor({ change, start }: Props) {
       />
       <DescriptionField
         value={description}
+        // What it says now would replace what someone writes before it arrives.
+        disabled={busy}
         onChange={({ target }) => setDescription(target.value)}
       />
       <small>{t.noDescription}</small>
