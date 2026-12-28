@@ -225,3 +225,27 @@ export function createLoaders(database: Database) {
 }
 
 export type Loaders = ReturnType<typeof createLoaders>;
+
+/** Around the borders of all its years: west, south, east and north. Nothing without borders. */
+export async function extentOf(database: Database, entity: string): Promise<number[] | null> {
+  const { rows } = await sql<{ extent: number[] | null }>`
+    WITH whole AS (
+      SELECT ST_Extent(geom) AS box FROM map_territory WHERE entity_id = ${entity}
+    ), chosen AS (
+      SELECT CASE
+        -- What seems to go around the world may only cross its other side.
+        WHEN ST_XMax(box) - ST_XMin(box) > 300 THEN (
+          SELECT ST_Extent(ST_ShiftLongitude(geom)) FROM map_territory WHERE entity_id = ${entity}
+        )
+        ELSE box
+      END AS other, box FROM whole
+    ), best AS (
+      SELECT CASE WHEN ST_XMax(other) - ST_XMin(other) < ST_XMax(box) - ST_XMin(box)
+        THEN other ELSE box END AS box
+      FROM chosen
+    )
+    SELECT ARRAY[ST_XMin(box), ST_YMin(box), ST_XMax(box), ST_YMax(box)] AS extent
+    FROM best WHERE box IS NOT NULL
+  `.execute(database);
+  return rows[0]?.extent ?? null;
+}

@@ -41,7 +41,7 @@ El nombre, las fronteras y los vínculos no son datos fijos. Cada uno vale duran
 
 ## Estados
 
-Un estado tiene un inicio y un final. Sus fronteras cambian entre los dos, y con todas ellas se hace una única animación.
+Un estado tiene un inicio y un final. Sus fronteras cambian entre los dos, y con todas ellas se hace una única animación. El botón «Ver su evolución» de la ficha la reproduce, con el resto del mapa atenuado. Cada frontera se ve entre medio segundo y dos y medio, toda la historia dura 45 segundos como mucho, y los años sin fronteras se saltan.
 
 - Un cambio de dinastía o de régimen no crea otro estado: cambia quién gobierna, o empieza otra etapa.
 - Una **etapa** es un nombre con años y fuente. No tiene fronteras propias, puede contener otras y no se solapa con las de su nivel. Roma tiene Monarquía, República e Imperio, y el Imperio, Principado y Dominado.
@@ -60,7 +60,7 @@ Una región tiene su propio inicio, su final y sus fronteras, y conserva su hist
 
 ## Otras capas del mapa
 
-Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas.
+Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, las zonas en disputa y el relieve, que empiezan encendidas. La dirección de la página guarda las apagadas, como en `?without=cities,relief`.
 
 | Pieza | Qué tiene | Con qué se vincula |
 | --- | --- | --- |

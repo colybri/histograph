@@ -39,6 +39,14 @@
   "stages": "Etapas de su historia",
   "largest": "Mayor extensión",
   "goToLargest": "Ver en el mapa",
+  "evolution": "Ver su evolución",
+  "stopEvolution": "Salir de la evolución",
+  "layers": "Capas",
+  "layer": {
+    "cities": "Ciudades",
+    "disputes": "Zonas en disputa",
+    "relief": "Relieve"
+  },
   "border": "De dónde sale esta frontera",
   "seeOnWikidata": "Ver en Wikidata",
   "dispute": "Zona en disputa",

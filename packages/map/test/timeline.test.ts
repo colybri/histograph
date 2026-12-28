@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readYear, writeYear } from '../src/address.ts';
+import { readHidden, readYear, writeHidden, writeYear } from '../src/address.ts';
 import { formatPeriod, formatYear } from '../src/text.ts';
 import { Timeline } from '../src/timeline.ts';
 
@@ -27,6 +27,13 @@ describe('timeline', () => {
     expect(timeline.clamp(Number.NEGATIVE_INFINITY)).toBe(-3999);
     expect(timeline.clamp(5000)).toBe(9);
   });
+});
+
+it('keeps in the address the layers that are off', () => {
+  expect(writeHidden('?year=117', ['cities', 'relief'])).toBe('?year=117&without=cities,relief');
+  expect(readHidden('?year=117&without=relief,other,cities')).toEqual(['cities', 'relief']);
+  expect(writeHidden('?year=117&without=cities', [])).toBe('?year=117');
+  expect(writeYear('?without=cities,relief', 5)).toBe('?without=cities,relief&year=5');
 });
 
 describe('year in the address', () => {

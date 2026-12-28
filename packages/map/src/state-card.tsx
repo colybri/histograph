@@ -1,5 +1,6 @@
 import { queries, type StateCardQuery } from '@histograph/contracts';
 import { Citations } from './citations.tsx';
+import type { Period } from './evolution.ts';
 import { Relations } from './relations.tsx';
 import { Stages, stagesIn } from './stages.tsx';
 import { formatArea, formatPeriod, formatYear, t } from './text.ts';
@@ -16,6 +17,8 @@ export default function StateCard({
   year,
   onGo,
   onGoToCity,
+  evolving,
+  onEvolve,
 }: {
   apiUrl: string;
   slug: string;
@@ -23,6 +26,10 @@ export default function StateCard({
   /** Goes to another state in this year, or to this one in another year. */
   onGo: (slug: string, year: number) => void;
   onGoToCity: (slug: string) => void;
+  /** Whether its evolution is being seen. */
+  evolving: boolean;
+  /** Starts it with the years of each of its borders, or ends it. */
+  onEvolve: (periods: Period[] | null) => void;
 }) {
   const card = useCard(apiUrl, queries.StateCard, { slug });
   if (card === 'loading') return <p role="status">{t.cardLoading}</p>;
@@ -34,6 +41,15 @@ export default function StateCard({
   const current = stagesIn(stages, year);
   return (
     <>
+      {entity.territories.length > 0 && (
+        <button
+          type="button"
+          className="atlas-evolution"
+          onClick={() => onEvolve(evolving ? null : entity.territories)}
+        >
+          {evolving ? t.stopEvolution : t.evolution}
+        </button>
+      )}
       <dl>
         {firstYear !== null && lastYear !== null && (
           <div>
