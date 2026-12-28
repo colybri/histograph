@@ -1,30 +1,27 @@
 ---
 import { BattlePage } from '@histograph/map/battle';
 import t from '../i18n/es.json';
+import Page from '../layouts/Page.astro';
 
 const tilesUrl = import.meta.env.PUBLIC_TILES_URL ?? 'http://localhost:8333/tiles';
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={t.battle.description} />
-    <link rel="icon" href="data:," />
-    <link rel="preload" href={`${tilesUrl}/manifest.json`} as="fetch" crossorigin="anonymous" />
-    <title>{`${t.battle.title} · ${t.title}`}</title>
-  </head>
-  <body>
-    <!-- The address says which one it is, so there is nothing to draw until it is open. -->
-    <main><BattlePage client:only="react" tilesUrl={tilesUrl} /></main>
-  </body>
-</html>
+<Page title={`${t.battle.title} · ${t.title}`} description={t.battle.description}>
+  <link
+    slot="head"
+    rel="preload"
+    href={`${tilesUrl}/manifest.json`}
+    as="fetch"
+    crossorigin="anonymous"
+  />
+  <!-- The address says which one it is, so there is nothing to draw until it is open. -->
+  <main><BattlePage client:only="react" tilesUrl={tilesUrl} /></main>
+</Page>
 
 <style>
-  body {
+  :global(body) {
     margin: 0;
-    background: #f6efdf;
+    background: var(--card);
   }
 
   main {

@@ -6,13 +6,16 @@
     ".": "./src/index.ts",
     "./battle": "./src/battle-page.tsx",
     "./editor": "./src/editor.ts",
-    "./text": "./src/text.ts"
+    "./text": "./src/text.ts",
+    "./theme": "./src/theme.ts"
   },
   "scripts": {
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@fontsource/alegreya-sans": "6.0.0",
+    "@fontsource-variable/hanken-grotesk": "6.0.0",
+    "@fontsource-variable/newsreader": "6.0.0",
+    "@fontsource-variable/public-sans": "6.0.0",
     "@histograph/contracts": "workspace:*",
     "@histograph/domain": "workspace:*",
     "maplibre-gl": "6.23.1",

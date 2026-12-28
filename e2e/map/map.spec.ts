@@ -54,11 +54,10 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   await expect(states(page)).toBeVisible();
   const map = page.getByRole('region', { name: 'Mapa de estados e imperios' });
   const panel = page.getByRole('heading', { name: 'Imperio romano' });
-  // The territories may still be on their way.
-  await expect(async () => {
-    await map.click();
-    await expect(panel).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  // Before that there would be nothing to press, and the card that says so covers the map.
+  await drawn(page);
+  await map.click();
+  await expect(panel).toBeVisible();
 
   await page.getByRole('button', { name: 'Cerrar' }).click();
   await expect(panel).toBeHidden();
@@ -208,6 +207,16 @@ test('draws the relief, and works without it', async ({ page }) => {
   expect(shaded.length).toBeGreaterThan(flat.length * 1.2);
 });
 
+test('changes the theme without loading the map again', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, '/?year=117#3.5/41/18');
+  await page.getByRole('button', { name: 'Pasar al tema claro' }).click();
+  await drawn(page);
+  // The same picture that whoever arrives with the light theme sees.
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot('rome-117.png');
+});
+
 // If a change is intended: pnpm test:local --update-snapshots
 for (const [name, address] of [
   ['rome-117', '/?year=117#3.5/41/18'],
@@ -220,3 +229,11 @@ for (const [name, address] of [
     await expect(page).toHaveScreenshot(`${name}.png`);
   });
 }
+
+test('draws the dark theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, '/?year=117#3.5/41/18');
+  await drawn(page);
+  await expectAccessible(page);
+  await expect(page).toHaveScreenshot('rome-117-dark.png');
+});

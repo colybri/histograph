@@ -1,3 +1,4 @@
+import './theme.ts';
 import './battle.css';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { battleAddress, mapAddress, readBattle } from './address.ts';

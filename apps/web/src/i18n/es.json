@@ -1,6 +1,8 @@
 {
   "title": "Histograph",
   "description": "La historia de estados, imperios y dinastías, sobre un mapa y una línea temporal.",
+  "toDark": "Pasar al tema oscuro",
+  "toLight": "Pasar al tema claro",
   "battle": {
     "title": "Batalla",
     "description": "Una batalla o un asedio, con quién participó, cómo acabó y el terreno donde ocurrió."

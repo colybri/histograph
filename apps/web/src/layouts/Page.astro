@@ -1,0 +1,37 @@
+---
+import '@histograph/map/theme';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Before anything is drawn, or the page would flash in the other theme. -->
+    <script is:inline>
+      (() => {
+        let theme;
+        try {
+          theme = localStorage.getItem('theme');
+        } catch {
+          // Without permission to read it, the one of the system.
+        }
+        const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = theme ?? (isDark ? 'dark' : 'light');
+      })();
+    </script>
+    <slot name="head" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

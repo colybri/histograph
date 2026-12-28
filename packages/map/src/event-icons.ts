@@ -1,5 +1,6 @@
 import type { EventKind } from './data.ts';
-import { EVENT_INK, PAPER, wayColour } from './style.ts';
+import { PALETTES, sideColour } from './style.ts';
+import type { Theme } from './theme.ts';
 
 /** Each drawing fits in a square of 24, so that the kinds can be told without the colour. */
 const DRAWINGS: Record<EventKind, { lines?: string; shape?: string }> = {
@@ -25,7 +26,8 @@ const DRAWINGS: Record<EventKind, { lines?: string; shape?: string }> = {
 export const EVENT_KINDS = Object.keys(DRAWINGS) as EventKind[];
 
 /** A pin whose tip is at the bottom. Drawn at twice its size. */
-export function eventIcon(kind: EventKind): ImageData {
+export function eventIcon(kind: EventKind, theme: Theme): ImageData {
+  const { event, paper } = PALETTES[theme];
   const [width, height, radius] = [56, 68, 25];
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
@@ -35,9 +37,9 @@ export function eventIcon(kind: EventKind): ImageData {
   context.arc(x, y, radius, Math.PI * 0.75, Math.PI * 0.25);
   context.lineTo(x, height - 3);
   context.closePath();
-  context.fillStyle = PAPER;
+  context.fillStyle = paper;
   context.fill();
-  context.strokeStyle = EVENT_INK;
+  context.strokeStyle = event;
   context.lineWidth = 4;
   context.lineJoin = 'round';
   context.stroke();
@@ -46,7 +48,7 @@ export function eventIcon(kind: EventKind): ImageData {
   const scale = 1.4;
   context.translate(x - 12 * scale, y - 12 * scale);
   context.scale(scale, scale);
-  context.fillStyle = EVENT_INK;
+  context.fillStyle = event;
   context.lineWidth = 2;
   context.lineCap = 'round';
   if (shape) context.fill(new Path2D(shape));
@@ -55,7 +57,8 @@ export function eventIcon(kind: EventKind): ImageData {
 }
 
 /** The head of the arrow of an army, which points to the north. Drawn at twice its size. */
-export function arrowIcon(side: number): ImageData {
+export function arrowIcon(side: number, theme: Theme): ImageData {
+  const { ink, paper } = PALETTES[theme];
   const size = 48;
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext('2d');
@@ -63,9 +66,9 @@ export function arrowIcon(side: number): ImageData {
   const head = new Path2D('M24 8 L41 42 L24 34 L7 42 Z');
   context.lineJoin = 'round';
   context.lineWidth = 7;
-  context.strokeStyle = PAPER;
+  context.strokeStyle = paper;
   context.stroke(head);
-  context.fillStyle = wayColour(side);
+  context.fillStyle = side > 0 ? sideColour(side) : ink;
   context.fill(head);
   return context.getImageData(0, 0, size, size);
 }

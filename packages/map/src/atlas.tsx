@@ -48,6 +48,7 @@ import { PlaceNameCard } from './place-name-card.tsx';
 import { RouteCard } from './route-card.tsx';
 import { StateSearch } from './state-search.tsx';
 import { formatArea, formatDating, formatPeriod, t } from './text.ts';
+import { readTheme, useTheme } from './theme.ts';
 import { Timeline } from './timeline.ts';
 import { TimelineBar } from './timeline-bar.tsx';
 import { sidesIn, WarCard } from './war-card.tsx';
@@ -229,6 +230,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         onPlaceNames: (kind, all) => setPlaceNames((current) => ({ ...current, [kind]: all })),
         onRelief: setRelief,
         hidden: off,
+        theme: readTheme(),
       });
       if (cancelled) return created.remove();
       map.current = created;
@@ -255,6 +257,11 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     selectEvent,
     selectCampaign,
   ]);
+
+  const theme = useTheme();
+  useEffect(() => {
+    if (ready) map.current?.setTheme(theme);
+  }, [ready, theme]);
 
   useEffect(() => {
     if (!ready) return;

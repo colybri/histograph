@@ -1,0 +1,78 @@
+---
+import t from '../i18n/es.json';
+---
+
+<button type="button" id="theme">
+  <svg
+    viewBox="0 0 24 24"
+    width="20"
+    height="20"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path class="in-light" d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"></path>
+    <path
+      class="in-dark"
+      d="M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.300 17.300 19 19M19 5l-1.7 1.7M6.7 17.300 5 19"
+    ></path>
+  </svg>
+  <span class="in-light">{t.toDark}</span>
+  <span class="in-dark">{t.toLight}</span>
+</button>
+
+<script>
+  document.querySelector('#theme')?.addEventListener('click', () => {
+    const { dataset } = document.documentElement;
+    dataset.theme = dataset.theme === 'dark' ? 'light' : 'dark';
+    try {
+      localStorage.setItem('theme', dataset.theme);
+    } catch {
+      // Without permission to keep it, it lasts until the page closes.
+    }
+  });
+</script>
+
+<style>
+  button {
+    display: grid;
+    place-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--soft);
+  }
+
+  button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+  }
+
+  span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .in-dark,
+  :global([data-theme='dark']) .in-light {
+    display: none;
+  }
+
+  :global([data-theme='dark']) .in-dark {
+    display: revert;
+  }
+</style>
