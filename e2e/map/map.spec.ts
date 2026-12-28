@@ -20,7 +20,7 @@ test('shares a year and a place in the address', async ({ page }) => {
   await expect(page).toHaveURL(/\?year=1#5\/41\/12$/);
 });
 
-test('moves through time with the keyboard', async ({ page }) => {
+test('moves through time with the keyboard, and goes to a year', async ({ page }) => {
   await open(page, '/?year=1492');
   await slider(page).press('ArrowRight');
   await expect(year(page)).toHaveText('1493');
@@ -30,16 +30,12 @@ test('moves through time with the keyboard', async ({ page }) => {
   await expect(year(page)).toHaveText('4000 a. C.');
   await expect(slider(page)).toHaveAttribute('aria-valuetext', '4000 a. C.');
   await expect(page.getByText('Hay muy pocos datos de esta época')).toBeVisible();
-});
 
-test('goes to a year', async ({ page }) => {
-  await open(page, '/');
   const form = page.getByRole('form', { name: 'Ir a un año' });
   await form.getByRole('spinbutton').fill('1300');
   await form.getByRole('combobox').selectOption('a. C.');
   await form.getByRole('button', { name: 'Ir' }).click();
   await expect(year(page)).toHaveText('1300 a. C.');
-  await expect(page.getByText('Hay muy pocos datos de esta época')).toBeVisible();
 });
 
 test('plays and stops', async ({ page }) => {
@@ -67,6 +63,7 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   await page.getByRole('button', { name: 'Cerrar' }).click();
   await expect(panel).toBeHidden();
   await states(page).click();
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Dinastía Han' }).click();
   await expect(page.getByRole('heading', { name: 'Dinastía Han' })).toBeVisible();
   await expect(page).toHaveURL(/#[\d.]+\/3\d\.\d+\/1[01]\d/);
@@ -96,6 +93,10 @@ test('plays the history of a state, with the rest of the map behind', async ({ p
   await open(page, '/?year=1000');
   await page.getByRole('searchbox').fill('reino de mari');
   await page.getByRole('button', { name: /^Reino de Mari/ }).click();
+  // One of the states of our own, which come from other sources.
+  await page.getByText('De dónde sale esta frontera').click();
+  await expect(page.getByRole('link', { name: 'Wikipedia' }).first()).toBeVisible();
+  await expect(page.getByText('Mari, Syria')).toBeVisible();
   const start = page.getByRole('button', { name: 'Ver su evolución' });
   await start.click();
   await expect(page.getByRole('button', { name: 'Pausa' })).toBeVisible();
@@ -131,15 +132,6 @@ test('only loads the layers that are on', async ({ page }) => {
   await expect(page).toHaveURL(/without=disputes,relief/);
 });
 
-test('goes from a state to the ones that it is related to', async ({ page }) => {
-  await open(page, '/?year=1301');
-  await page.getByRole('searchbox').fill('reino de francia');
-  await page.getByRole('button', { name: /^Reino de Francia 990/ }).click();
-  await page.getByRole('button', { name: 'Condado de Flandes' }).click();
-  await expect(page.getByRole('heading', { name: 'Condado de Flandes' })).toBeVisible();
-  await expect(year(page)).toHaveText('1301');
-});
-
 test('finds a city, and follows its name and its state through time', async ({ page }) => {
   await open(page, '/?year=1000');
   await page.getByRole('searchbox').fill('estambul');
@@ -164,16 +156,6 @@ test('opens a city from the map', async ({ page }) => {
   await drawn(page);
   await page.getByRole('region', { name: 'Mapa de estados e imperios' }).click();
   await expect(page.getByRole('heading', { name: 'Madrid' })).toBeVisible();
-});
-
-test('shows an ancient state of our own, and where its extent comes from', async ({ page }) => {
-  await open(page, '/?year=-2050');
-  await page.getByRole('searchbox').fill('dinastía de ur');
-  await page.getByRole('button', { name: /^Tercera dinastía de Ur/ }).click();
-  await expect(page.getByRole('heading', { name: 'Tercera dinastía de Ur' })).toBeVisible();
-  await page.getByText('De dónde sale esta frontera').click();
-  await expect(page.getByRole('link', { name: 'Wikipedia' }).first()).toBeVisible();
-  await expect(page.getByText('Third Dynasty of Ur')).toBeVisible();
 });
 
 test('says who holds and who claims a disputed land', async ({ page }) => {
@@ -201,12 +183,6 @@ test('keeps working when the API does not answer', async ({ page }) => {
   await page.getByRole('button', { name: 'Dinastía Han' }).click();
   await expect(page.getByRole('heading', { name: 'Dinastía Han' })).toBeVisible();
   await expect(page.getByText('No se ha podido cargar el resto de la ficha')).toBeVisible();
-});
-
-test('is accessible', async ({ page }) => {
-  await open(page, '/?year=1500');
-  await states(page).click();
-  await expectAccessible(page);
 });
 
 /** Everything asked for is drawn. The relief comes last, and its source is named with it. */

@@ -109,12 +109,17 @@ jobs:
           if-no-files-found: ignore
 
   containers:
-    name: Local environment
+    # Two machines, one for each size of screen, because these are the slowest tests.
+    name: Local environment (${{ matrix.screen }})
     needs: changes
     if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-24.04
     # Some machines of GitHub take half as long again as others.
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [desktop, mobile]
     env:
       COMPOSE_FILE: compose.yaml:docker/ci/compose.yaml
     steps:
@@ -169,7 +174,7 @@ jobs:
       - run: make relief zoom=4
         if: ${{ github.event_name == 'push' || steps.data.outputs.cache-matched-key == '' }}
       - name: Keep the imported data for the next runs
-        if: &new-data ${{ steps.data.outputs.cache-hit != 'true' }}
+        if: &new-data ${{ matrix.screen == 'desktop' && steps.data.outputs.cache-hit != 'true' }}
         run: docker/ci/data.sh save && make up
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: *new-data
@@ -177,12 +182,13 @@ jobs:
           path: .cache/data
           key: ${{ steps.data.outputs.cache-primary-key }}
       - run: make test
+        if: ${{ matrix.screen == 'desktop' }}
       - run: docker/ci/serve-built.sh
-      - run: pnpm test:local
+      - run: pnpm test:local --project ${{ matrix.screen }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: map-reports
+          name: map-reports-${{ matrix.screen }}
           path: |
             playwright-report/
             test-results/

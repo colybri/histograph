@@ -51,6 +51,9 @@ test('adds a type of relation, uses it, and sees it on the map', async ({ page }
   await reader.getByRole('searchbox').fill('reino de francia');
   await reader.getByRole('button', { name: /^Reino de Francia 990/ }).click();
   await expect(reader.getByText(`Aduanas ${unique}`)).toBeVisible();
+  await reader.getByRole('button', { name: 'Condado de Flandes' }).first().click();
+  await expect(reader.getByRole('heading', { name: 'Condado de Flandes' })).toBeVisible();
+  await expect(reader).toHaveURL(/year=1301/);
   await reader.close();
 
   await change.getByRole('link').click();
@@ -60,17 +63,10 @@ test('adds a type of relation, uses it, and sees it on the map', async ({ page }
   await page.getByRole('link', { name: 'Tipos de relación' }).click();
   await row.getByRole('button', { name: /^Borrar/ }).click();
   await expect(page.getByRole('alert')).toContainText('Hay cambios que usan este tipo');
-});
 
-test('deletes a type that nobody has used', async ({ page }, info) => {
-  const unique = `${Date.now().toString(36)}${info.project.name}`;
-  const email = `unused-${unique}@example.org`;
-  await choosePassword(page, addAdmin(email, 'Editora'));
-  await signIn(page, email);
-  await page.getByRole('link', { name: 'Tipos de relación' }).click();
   await page.getByLabel('Nombre').fill(`Sobrante ${unique}`);
-  await page.getByRole('button', { name: 'Añadir' }).click();
-  const row = page.getByRole('row', { name: `Sobrante ${unique}` });
-  await row.getByRole('button', { name: /^Borrar/ }).click();
-  await expect(row).toHaveCount(0);
+  await add.click();
+  const unused = page.getByRole('row', { name: `Sobrante ${unique}` });
+  await unused.getByRole('button', { name: /^Borrar/ }).click();
+  await expect(unused).toHaveCount(0);
 });

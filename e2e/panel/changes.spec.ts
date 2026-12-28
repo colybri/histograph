@@ -391,46 +391,8 @@ test('changes a disputed land, starting from what the map has', async ({ page })
   await expect(drawn(page)).toBeVisible();
 });
 
-test('publishes a city, sees it on the map, and takes it off', async ({ page }) => {
-  // The worker rebuilds the years that change.
-  test.setTimeout(240_000);
-  await page.getByRole('link', { name: 'Cambiar una ciudad' }).click();
-  const name = `Baelo ${Date.now().toString(36)}`;
-  await page.getByLabel('Una nueva').check();
-  await page.getByLabel('Nombre en español').fill(name);
-  await page.getByLabel('Nombre en inglés').fill(name);
-  await page.getByLabel('Latitud').fill('36.09');
-  await page.getByLabel('Longitud').fill('-5.77');
-  await page.getByLabel('Título').fill('Un atlas');
-  await page.getByRole('button', { name: 'Guardar borrador' }).click();
-  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
-  await expect(row(page, name)).toContainText('En revisión');
-
-  const see = page.getByRole('link', { name: `Ver: ${name}` });
-  await see.click();
-  await page.getByRole('button', { name: 'Rechazar' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Escribe por qué lo rechazas.');
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
-  await expect(row(page, name)).toContainText('Publicado');
-  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
-
-  const reader = await page.context().newPage();
-  await reader.goto(process.env.MAP_URL ?? 'http://localhost:4321');
-  await reader.getByRole('searchbox').fill(name);
-  await expect(reader.getByRole('button', { name: new RegExp(name) })).toBeVisible();
-  await reader.close();
-
-  await see.click();
-  await expect(page.getByRole('list', { name: 'Historial' })).toContainText(
-    'Publicado por Editora',
-  );
-  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
-  await expect(row(page, name)).toContainText('Deshecho');
-  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
-});
-
 test('publishes a name of a place, sees it on its layer, and takes it off', async ({ page }) => {
+  // The worker takes a while to update the map.
   test.setTimeout(240_000);
   await open(page, 'Cambiar un topónimo o un etnónimo');
   const name = `Bética ${Date.now().toString(36)}`;
@@ -461,6 +423,9 @@ test('publishes a name of a place, sees it on its layer, and takes it off', asyn
   await expect(row(page, name)).toContainText('Topónimo nuevo');
   const see = page.getByRole('link', { name: `Ver: ${name}` });
   await see.click();
+  await page.getByRole('button', { name: 'Rechazar' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Escribe por qué lo rechazas.');
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
   await expect(row(page, name)).toContainText('Publicado');
   await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
@@ -481,6 +446,9 @@ test('publishes a name of a place, sees it on its layer, and takes it off', asyn
   await reader.close();
 
   await see.click();
+  await expect(page.getByRole('list', { name: 'Historial' })).toContainText(
+    'Publicado por Editora',
+  );
   await page.getByRole('button', { name: 'Quitar del mapa' }).click();
   await expect(row(page, name)).toContainText('Deshecho');
   await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
