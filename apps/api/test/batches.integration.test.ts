@@ -141,3 +141,41 @@ it('reads what was waiting when the API starts again', async () => {
   await Promise.all([readBatches(panel.database), readBatches(panel.database)]);
   expect(await read(id)).toMatchObject({ status: 'DONE', total: 1 });
 });
+
+it('looks for changes by name, status and author, also the ones of a file', async () => {
+  const { id } = await upload(cities('Ébora', 'Olisipo'));
+  const draft = await panel.ask(
+    `mutation { saveNameChange(change: { slug: "rome", name: "Roma", from: 1, to: 9,
+      source: { title: "An atlas", locator: "" } }) { id } }`,
+    people.admin.cookie,
+  );
+  expect(draft.errors).toBeUndefined();
+  const names = async (list: string, filter: string, args = '') =>
+    (
+      await panel.ask(`{ ${list}(${args} filter: { ${filter} }) { name } }`, people.admin.cookie)
+    ).data[list].map(({ name }: { name: string }) => name);
+
+  expect(await names('proposedChanges', 'text: " ebo "')).toEqual(['Ébora']);
+  expect(await names('proposedChanges', 'text: "ebora", status: DRAFT')).toEqual([]);
+  expect(await names('proposedChanges', 'text: "ebora", mine: true')).toEqual([]);
+  // A percent sign is a letter like any other.
+  expect(await names('proposedChanges', 'text: "%"')).toEqual([]);
+  // What waits for a review goes first, although the other is later.
+  expect(await names('proposedChanges', 'text: "o"')).toEqual(
+    expect.arrayContaining(['Olisipo', 'rome']),
+  );
+  expect((await names('proposedChanges', 'text: "o"')).at(-1)).not.toBe('Olisipo');
+  expect(await names('proposedChanges', 'mine: true')).toEqual(['rome']);
+
+  const all = await names('batches', '');
+  expect(all.length).toBeGreaterThan(2);
+  expect(await names('batches', '', 'first: 1, skip: 1,')).toEqual([all[1]]);
+  expect(await names('batches', 'text: "CITIES"')).toEqual(
+    all.filter((name: string) => name === 'cities.csv'),
+  );
+  // The ones of the programs that have a key of hers.
+  expect(await names('batches', 'mine: true')).toHaveLength(2);
+  const waiting = await names('batches', 'status: REVIEW');
+  await step(id, 'PUBLISH');
+  expect(await names('batches', 'status: REVIEW')).toHaveLength(waiting.length - 1);
+});

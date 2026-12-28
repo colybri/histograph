@@ -27,6 +27,8 @@ import {
   type EventChange,
   findChange,
   type KindChange,
+  type ListFilter,
+  listBatchChanges,
   listChanges,
   type MergeChange,
   type NameChange,
@@ -1708,6 +1710,19 @@ function readType<Input extends { type?: unknown; typeCode?: string | null | und
   return { ...change, type: code };
 }
 
+const ChangeFilter = builder.inputType('ChangeFilter', {
+  description: 'What is empty asks for nothing.',
+  fields: (t) => ({
+    text: t.string({ description: 'Part of a name, in any case and without accents.' }),
+    status: t.field({ type: ChangeStatus }),
+    mine: t.boolean({ description: 'Only the ones of whoever asks.' }),
+  }),
+});
+const readFilter = (
+  filter: typeof ChangeFilter.$inferInput | null | undefined,
+  viewer: string,
+): ListFilter => ({ ...filter, author: filter?.mine ? viewer : null });
+
 const isStateChange = (change: Change): change is StateChange => change.kind === 'state';
 
 builder.queryType({
@@ -1737,31 +1752,38 @@ builder.queryType({
     proposedChanges: t.field({
       type: [ChangeType],
       description:
-        'Only for members. The last ones that someone touched go first, without the ones that came in a file.',
+        'Only for members. The ones in review go first, and then the last ones that someone touched. The ones that came in a file are only there with `batch` or with a text.',
       args: {
         first: t.arg.int({ defaultValue: 50 }),
         skip: t.arg.int({ defaultValue: 0 }),
-        batch: t.arg.id({ description: 'Only the ones of this file, in its order.' }),
+        batch: t.arg.id({
+          description: 'Only the ones of this file, in its order and without filters.',
+        }),
+        filter: t.arg({ type: ChangeFilter }),
       },
       complexity: ({ first }) => ({ field: 1, multiplier: first ?? 50 }),
-      resolve: (_root, { first, skip, batch }, { viewer, database }) => {
-        requireRole(viewer, 'reader');
-        return listChanges(
-          database,
-          page(first ?? 50, MAX_PAGE),
-          batch ?? null,
-          Math.max(skip ?? 0, 0),
-        );
+      resolve: (_root, { first, skip, batch, filter }, { viewer, database }) => {
+        const { id } = requireRole(viewer, 'reader');
+        const [size, start] = [page(first ?? 50, MAX_PAGE), Math.max(skip ?? 0, 0)];
+        return batch
+          ? listBatchChanges(database, batch, size, start)
+          : listChanges(database, size, start, readFilter(filter, id));
       },
     }),
     batches: t.field({
       type: [BatchType],
-      description: 'Only for members. The last ones go first.',
-      args: { first: t.arg.int({ defaultValue: 20 }) },
+      description:
+        'Only for members. The ones with changes in review go first, and then the last ones. With a status, the ones that have some change in it.',
+      args: {
+        first: t.arg.int({ defaultValue: 20 }),
+        skip: t.arg.int({ defaultValue: 0 }),
+        filter: t.arg({ type: ChangeFilter }),
+      },
       complexity: ({ first }) => ({ field: 1, multiplier: first ?? 20 }),
-      resolve: (_root, { first }, { viewer, database }) => {
-        requireRole(viewer, 'reader');
-        return listBatches(database, page(first ?? 20, MAX_PAGE));
+      resolve: (_root, { first, skip, filter }, { viewer, database }) => {
+        const { id } = requireRole(viewer, 'reader');
+        const [size, start] = [page(first ?? 20, MAX_PAGE), Math.max(skip ?? 0, 0)];
+        return listBatches(database, size, start, readFilter(filter, id));
       },
     }),
     batch: t.field({

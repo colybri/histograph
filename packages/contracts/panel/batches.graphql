@@ -1,5 +1,5 @@
-query Batches {
-  batches(first: 20) {
+query Batches($first: Int!, $skip: Int, $filter: ChangeFilter) {
+  batches(first: $first, skip: $skip, filter: $filter) {
     id
     name
     author

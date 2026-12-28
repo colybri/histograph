@@ -55,4 +55,12 @@ test('a file says which rows are wrong and, once corrected, reaches the map', as
   await expect(page.getByRole('status')).toHaveText('2 cambios');
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();
   await expect(page.getByRole('row', { name: `${run}.csv` }).first()).toBeVisible();
+
+  // Whoever looks for a city does not know that it came in a file.
+  await page.getByLabel('Buscar por nombre').fill(`malaka ${run}`);
+  await expect(page.getByRole('row', { name: `Malaka ${run}` })).toContainText('Deshecho');
+  await expect(page.getByRole('row', { name: `Gadir ${run}` })).toHaveCount(0);
+  await page.getByLabel('Situación').selectOption('Publicado');
+  await expect(page.getByText('No hay ningún cambio así.')).toBeVisible();
+  await expectAccessible(page);
 });

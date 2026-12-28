@@ -84,6 +84,15 @@ export type CampaignMovementInput = {
   source: SourceInput | null | undefined;
 };
 
+/** What is empty asks for nothing. */
+export type ChangeFilter = {
+  /** Only the ones of whoever asks. */
+  mine: boolean | null | undefined;
+  status: ChangeStatus | null | undefined;
+  /** Part of a name, in any case and without accents. */
+  text: string | null | undefined;
+};
+
 /** Why a published change is not on the map. */
 export type ChangeProblem =
   | 'FAILED'
@@ -601,7 +610,11 @@ export type BatchQuery = {
   } | null;
 };
 
-export type BatchesQueryVariables = Exact<{ [key: string]: never }>;
+export type BatchesQueryVariables = Exact<{
+  first: number;
+  skip: number | null | undefined;
+  filter: ChangeFilter | null | undefined;
+}>;
 
 export type BatchesQuery = {
   batches: Array<{
@@ -999,6 +1012,7 @@ export type ChangesQueryVariables = Exact<{
   first: number;
   skip: number | null | undefined;
   batch: string | number | null | undefined;
+  filter: ChangeFilter | null | undefined;
 }>;
 
 export type ChangesQuery = {
@@ -1851,7 +1865,7 @@ export const operations = {
       BatchQueryVariables
     >,
   Batches:
-    'query Batches{batches(first:20){id name author apiKey kind createdAt status total drafts inReview published}}' as Operation<
+    'query Batches($first:Int!$skip:Int$filter:ChangeFilter){batches(first:$first skip:$skip filter:$filter){id name author apiKey kind createdAt status total drafts inReview published}}' as Operation<
       BatchesQuery,
       BatchesQueryVariables
     >,
@@ -1875,7 +1889,7 @@ export const operations = {
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on CampaignChange{sideName holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID$filter:ChangeFilter){proposedChanges(first:$first skip:$skip batch:$batch filter:$filter){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on CampaignChange{sideName holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,

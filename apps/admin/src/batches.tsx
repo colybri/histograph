@@ -1,16 +1,23 @@
-import { type BatchesQuery, type BatchQuery, operations } from '@histograph/contracts/panel';
+import {
+  type BatchesQuery,
+  type BatchQuery,
+  type ChangeFilter,
+  operations,
+} from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
 import { ApiError, ask, sendFile } from './api.ts';
 import { type Change, ChangeTable } from './change-table.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Form, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { usePages } from './pages.ts';
 import { formatDate } from './years.ts';
 
 type Batch = NonNullable<BatchQuery['batch']>;
 type Listed = BatchesQuery['batches'][number];
 
 const REFRESH_MS = 1500;
+const BATCHES_PAGE = 10;
 const PAGE = 50;
 /** The most that the API gives at once. */
 const MAX_PAGE = 200;
@@ -29,16 +36,13 @@ function describe({ status, total, drafts, inReview, published }: Omit<Listed, '
 const author = ({ author, apiKey }: Pick<Listed, 'author' | 'apiKey'>) =>
   apiKey ? `${author} · ${t.withKey.toLowerCase()} ${apiKey}` : author;
 
-/** The files that someone has sent, and what the panel prepared. Nothing until the first one. */
-export function Batches() {
-  const [batches, setBatches] = useState<Listed[]>([]);
-  const { error, run } = useAction();
-  useEffect(
-    () => void run(async () => setBatches((await ask(operations.Batches, {})).batches)),
-    [],
+/** The files that someone has sent, and what the panel prepared. Nothing if there is none. */
+export function Batches({ filter }: { filter: ChangeFilter }) {
+  const { list, error, busy, hasMore, more } = usePages<Listed>(
+    BATCHES_PAGE,
+    async (first, skip) => (await ask(operations.Batches, { first, skip, filter })).batches,
   );
-  if (error) return <ErrorMessage>{error}</ErrorMessage>;
-  if (!batches.length) return null;
+  if (!list?.length) return <ErrorMessage>{error}</ErrorMessage>;
   return (
     <section aria-label={t.files}>
       <h2>{t.files}</h2>
@@ -51,7 +55,7 @@ export function Batches() {
           </tr>
         </thead>
         <tbody>
-          {batches.map((batch) => (
+          {list.map((batch) => (
             <tr key={batch.id}>
               <th scope="row">
                 <a href={`#/cambios/lote/${batch.id}`}>{batch.name}</a>
@@ -66,6 +70,12 @@ export function Batches() {
           ))}
         </tbody>
       </table>
+      <ErrorMessage>{error}</ErrorMessage>
+      {hasMore && (
+        <button type="button" className="secondary" disabled={busy} onClick={more}>
+          {t.moreFiles}
+        </button>
+      )}
     </section>
   );
 }
@@ -134,7 +144,7 @@ export function BatchPage({ id }: { id: string }) {
 
   const load = async () => setBatch((await ask(operations.Batch, { id })).batch);
   const more = async (skip: number, first = PAGE) => {
-    const page = await ask(operations.Changes, { batch: id, first, skip });
+    const page = await ask(operations.Changes, { batch: id, first, skip, filter: null });
     setChanges((all) => [...all.slice(0, skip), ...page.proposedChanges]);
   };
   /** Again the ones on the screen. */

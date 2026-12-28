@@ -491,17 +491,52 @@ const select = sql`
   LEFT JOIN entity o ON o.id = r.object_id
 `;
 
-/** The last ones that someone touched go first. The ones of a file go in its order, and apart. */
+/** Which ones of a list someone wants. Nothing asks for all of them. */
+export interface ListFilter {
+  /** Part of a name, in any case and without accents. */
+  text?: Text;
+  status?: Change['status'] | null | undefined;
+  /** The id of whoever made them. */
+  author?: string | null | undefined;
+}
+export const hasText = (value: RawBuilder<unknown>, text: Text) =>
+  sql<boolean>`strpos(lower(unaccent(${value})), lower(unaccent(${text?.trim() ?? ''}::text))) > 0`;
+
+/** The ones of a file, in its order. */
+export async function listBatchChanges(
+  database: Database,
+  batch: string,
+  first: number,
+  skip = 0,
+): Promise<Change[]> {
+  if (!isId(batch)) return [];
+  const { rows } = await sql<Change>`
+    ${select} WHERE c.batch_id = ${batch}
+    ORDER BY c.batch_row, c.id LIMIT ${first} OFFSET ${skip}
+  `.execute(database);
+  return rows.map(toChange);
+}
+
+/**
+ * The ones that wait for a review go first, and then the last ones that someone touched. The ones
+ * of a file are apart, unless someone looks for a name: then it does not matter how they came.
+ */
 export async function listChanges(
   database: Database,
   first: number,
-  batch: string | null = null,
   skip = 0,
+  { text, status, author }: ListFilter = {},
 ): Promise<Change[]> {
-  if (batch && !isId(batch)) return [];
+  const looksFor = Boolean(text?.trim());
   const { rows } = await sql<Change>`
-    ${select} WHERE c.batch_id IS NOT DISTINCT FROM ${batch}::uuid
-    ORDER BY c.batch_row, c.updated_at DESC, c.id LIMIT ${first} OFFSET ${skip}
+    SELECT * FROM (
+      ${select} WHERE (${looksFor} OR c.batch_id IS NULL)
+        AND (${status ?? null}::text IS NULL OR c.status = ${status ?? null})
+        AND (${author ?? null}::uuid IS NULL OR c.author_id = ${author ?? null})
+    ) AS listed
+    WHERE NOT ${looksFor}
+      OR ${hasText(sql`concat_ws(' / ', name, "englishName", "newName", "newEnglishName", "intoName", "objectName", "disputeName", "placeName", "routeName", "eventName", "warName", "campaignName")`, text)}
+    ORDER BY status = 'review' DESC, "updatedAt" DESC, id LIMIT ${first} OFFSET ${skip}
   `.execute(database);
   return rows.map(toChange);
 }
