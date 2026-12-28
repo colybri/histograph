@@ -5,6 +5,7 @@ import { colour } from '../import/contributions.ts';
 import { affect, findAffected, HOLDING, locateCities, trackCities } from './city-states.ts';
 import {
   stackColours,
+  stackGeneralNames,
   stackKinds,
   stackNames,
   stackRelations,
@@ -44,13 +45,20 @@ interface Published {
   valid: string;
 }
 
+/** With more than these, locating all the cities is faster than looking for the affected ones. */
+const MANY_CHANGES = 50;
+
 /**
  * Brings the tables of the map up to date: takes away the changes that have been undone, and puts
  * the new ones on top of the rest. The ones that stay are not touched.
  */
 export async function applyChanges(database: Database): Promise<void> {
   await database.transaction().execute(async (tx) => {
-    await trackCities(tx);
+    const { rows } = await sql<{ total: number }>`
+      SELECT count(*)::int AS total FROM change
+      WHERE (status = 'published') <> (applied_at IS NOT NULL) AND problem IS NULL
+    `.execute(tx);
+    await trackCities(tx, (rows[0]?.total ?? 0) > MANY_CHANGES);
     // From the last one, because they can refer to what an earlier one added.
     const undone = await read(
       tx,
@@ -155,7 +163,13 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
 const TABLES = [
   ...(['territory_version', 'entity_relation', 'city_version'] as const),
   ...(['dispute_version', 'stage_version'] as const),
-  ...(['name_version', 'colour_version', 'kind_version', 'entity'] as const),
+  ...([
+    'name_version',
+    'general_name_version',
+    'colour_version',
+    'kind_version',
+    'entity',
+  ] as const),
 ] as const;
 
 /** The versions that the change covered show again, except where a later one covers them. */
@@ -174,6 +188,7 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await affect(tx, entity);
   } else if (kind === 'name') {
     await stackNames(tx, entity);
+    await stackGeneralNames(tx, entity);
   } else if (kind === 'colour') {
     await stackColours(tx, entity);
   } else if (kind === 'kind') {
@@ -216,14 +231,29 @@ async function redraw(
       : null;
   const life = sql`(
     SELECT range_agg(valid) FROM map_territory
-    WHERE entity_id = ${entity} OR (${kind === 'colour' || kind === 'merge'} AND ${entity} IN (realm_id, painted_as))
+    WHERE entity_id = ${entity} OR (${kind === 'colour'} AND ${entity} IN (realm_id, painted_as))
+  )`;
+  // The same without the view, which takes a while when many come together. What takes its colour
+  // from this one only does while it has a link with it.
+  const drawnOrLinked = sql`(
+    SELECT range_agg(period) FROM (
+      SELECT unnest(shown) AS period FROM territory_version
+      WHERE entity_id = ${entity} AND hypothesis = 'main' AND status = 'published'
+      UNION ALL
+      SELECT unnest(r.shown * t.shown) FROM entity_relation r
+      JOIN territory_version t ON t.entity_id = r.subject_id
+        AND t.hypothesis = 'main' AND t.status = 'published' AND t.shown && r.shown
+      WHERE r.object_id = ${entity} AND r.type IN (${sql.join(HOLDING)})
+    ) AS periods
   )`;
   const years =
-    kind === 'colour' || kind === 'kind' || kind === 'merge'
-      ? life
-      : kind === 'name'
-        ? sql`${life} * (SELECT range_agg(valid) FROM name_version WHERE change_id = ${id})`
-        : drawn;
+    kind === 'kind' || kind === 'merge'
+      ? drawnOrLinked
+      : kind === 'colour'
+        ? life
+        : kind === 'name'
+          ? sql`${life} * (SELECT range_agg(valid) FROM name_version WHERE change_id = ${id})`
+          : drawn;
   await sql`
     UPDATE map_update SET pending = true, years = years + coalesce(${years}, '{}'::datemultirange)
   `.execute(tx);
@@ -337,6 +367,12 @@ async function applyName(
   layer: string,
 ): Promise<void> {
   await sql`
+    INSERT INTO general_name_version (entity_id, layer, name_es, name_en, change_id)
+    SELECT ${entity}, ${layer}, name_es, name_en, ${id}
+    FROM change_name WHERE change_id = ${id} AND is_general
+  `.execute(tx);
+  await stackGeneralNames(tx, entity);
+  await sql`
     INSERT INTO name_version (entity_id, lang, name, valid, change_id, layer, shown)
     SELECT ${entity}, lang, name, daterange(
       CASE WHEN lower(own) > lower(life) THEN lower(own) END,
@@ -354,7 +390,7 @@ async function applyName(
             WHERE object_id = ${entity} AND type = 'belongs_to_group'
         ) AS periods
       ) AS lived
-    WHERE change_id = ${id} AND name IS NOT NULL
+    WHERE change_id = ${id} AND name IS NOT NULL AND NOT is_general
   `.execute(tx);
   await stackNames(tx, entity);
 }

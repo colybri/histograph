@@ -418,7 +418,7 @@ it('keeps a name and a colour, with what says something else later', async () =>
       'saveNameChange',
       'NameChangeInput',
       { slug, from: 1, to: 50, source, ...change },
-      '... on NameChange { newName newEnglishName }',
+      'from to ... on NameChange { newName newEnglishName isGeneral }',
     );
   const { saveNameChange } = (await rename({ name: ' Urbe ' })).data;
   expect(saveNameChange).toMatchObject({ name: 'Roma', newName: 'Urbe', newEnglishName: null });
@@ -451,6 +451,18 @@ it('keeps a name and a colour, with what says something else later', async () =>
   expect(await later(name)).toBe(0);
   await publish((await rename({ name: 'Ciudad', from: 50, to: 60 })).data.saveNameChange.id);
   expect(await later(name)).toBe(1);
+
+  // A general one has the years of the state, and says nothing of the others.
+  const whole = (await rename({ name: 'Roma eterna', isGeneral: true })).data.saveNameChange;
+  expect(whole).toMatchObject({ from: -26, to: 100, newName: 'Roma eterna', isGeneral: true });
+  expect(code(await rename({ name: 'Urbe', isGeneral: true, slug: 'rome-city' }))).toBe(
+    'BAD_INPUT',
+  );
+  await publish(whole.id);
+  expect(await later(name)).toBe(1);
+  expect(await later(whole.id)).toBe(0);
+  await publish((await rename({ name: 'La Roma', isGeneral: true })).data.saveNameChange.id);
+  expect(await later(whole.id)).toBe(1);
   await publish((await paint({ hue: 4 })).data.saveColourChange.id);
   expect(await later(colour)).toBe(1);
 });

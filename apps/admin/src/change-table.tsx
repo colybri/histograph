@@ -15,7 +15,7 @@ function describe(change: Change): string {
   }
   if (change.__typename === 'NameChange') {
     const names = [change.newName, change.newEnglishName].filter(Boolean).join(' / ');
-    return `${t.newChanges.nombre}: ${names}`;
+    return `${change.isGeneral ? t.changesGeneralName : t.newChanges.nombre}: ${names}`;
   }
   if (change.__typename === 'StagesChange') return t.newChanges.etapas;
   if (change.__typename === 'KindChange') return change.isRegion ? t.toRegion : t.toState;

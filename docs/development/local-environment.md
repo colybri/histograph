@@ -21,6 +21,7 @@ La primera vez descarga las imágenes, crea `.env` y espera a que cada servicio 
 | `make psql` | Abre una consola de la base de datos |
 | `make admin email=tu@correo name=Nombre` | Añade a un administrador del panel y muestra el enlace para elegir su contraseña. Si ya existe, le da un enlace nuevo |
 | `make migrate` | Aplica las migraciones pendientes. `make up` ya lo hace |
+| `make arrange email=tu@correo` | Publica, en nombre de ese administrador, lo decidido sobre los [estados importados](../data/sources.md#ordenar-los-estados-importados): cuáles son uno solo y cuáles son regiones. Basta con una vez |
 | `make seed` | Llena una base vacía con los datos históricos, comprueba su calidad y publica las teselas del mapa. Si ya está llena, solo vuelve a publicarlas |
 | `make relief` | Descarga el relieve y lo publica hasta el zoom 6. Con `zoom=8` llega hasta el máximo del mapa |
 | `make backup` | Copia la base de datos al almacén `backups` |

@@ -52,7 +52,19 @@ Las decisiones sobre grupos y homónimos están en [`data/cliopatria.json`](../.
 
 ## Cuándo se leen estos ficheros
 
-Los ficheros de `data/` se importan **una sola vez**, con el primer `make seed`. Desde entonces los datos están en nuestra base y se cambian desde el panel, como dice el [ADR 0014](../adr/0014-own-data-model.md). Los nombres, los colores y las zonas en disputa todavía no se pueden editar allí. En local, para que se note un cambio en los ficheros hay que borrar los datos con `make reset` y volver a importar.
+Los ficheros de `data/` se importan **una sola vez**, con el primer `make seed`. Desde entonces los datos están en nuestra base y se cambian desde el panel, como dice el [ADR 0014](../adr/0014-own-data-model.md). En local, para que se note un cambio en los ficheros hay que borrar los datos con `make reset` y volver a importar.
+
+## Ordenar los estados importados
+
+Cliopatria reparte algunos estados en varios, uno por régimen, y repite otros con el núcleo de un reino aparte. [`data/arrangement.json`](../../data/arrangement.json) recoge lo que se decidió sobre ellos el 28 de diciembre de 2026:
+
+- `merges`: 85 estados que eran varios. Otros 167 salen del mapa, y sus nombres pasan a ser etapas del que queda. `name` y `englishName` son su nombre general, que no hace falta si ya lo es el último.
+- `regionMerges`: los once núcleos de Francia, que son una sola región.
+- `regions`: los 41 que son regiones y no estados. Son veinte núcleos, contando el de Francia, y los 21 condados franceses e ingleses.
+
+`make arrange email=tu@correo` lo publica en nombre de un administrador, como cambios suyos. Cada unión se puede deshacer desde el panel. Hay que ejecutarlo una vez en cada base, y si se repite solo hace lo que falte.
+
+Las uniones son criterio del proyecto, y ningún historiador las ha revisado. Cada una cita el artículo de Wikipedia que cuenta esa historia. Se ha comprobado que el artículo existe, no lo que dice.
 
 ## Nombres en español
 

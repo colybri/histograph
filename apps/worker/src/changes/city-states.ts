@@ -29,11 +29,15 @@ const below = (entity: string) => sql`
 /**
  * Starts a list of cities to locate. Several changes add theirs, and `locateCities` works out all
  * of them at once at the end, because where each city is depends only on the borders that are left.
+ *
+ * With `every`, it locates them all, without looking for the ones of each change. A row without a
+ * city says so.
  */
-export async function trackCities(tx: Transaction<Schema>): Promise<void> {
+export async function trackCities(tx: Transaction<Schema>, every = false): Promise<void> {
   await sql`
     CREATE TEMP TABLE touched (city_id uuid, years datemultirange) ON COMMIT DROP
   `.execute(tx);
+  if (every) await sql`INSERT INTO touched VALUES (NULL, '{}')`.execute(tx);
 }
 
 /**
@@ -60,7 +64,7 @@ export async function findAffected(
       WHEN EXISTS (SELECT FROM region WHERE ST_Intersects(geom, location)) THEN valid
       ELSE valid * ${years}::daterange
     END) AS years
-    FROM near
+    FROM near WHERE NOT EXISTS (SELECT FROM touched WHERE city_id IS NULL)
   `.execute(tx);
 }
 
@@ -82,6 +86,10 @@ export async function affect(tx: Transaction<Schema>, city?: string): Promise<vo
  * cities as they were.
  */
 export async function locateCities(tx: Transaction<Schema>): Promise<void> {
+  await sql`
+    INSERT INTO touched SELECT entity_id, datemultirange(valid) FROM city
+    WHERE EXISTS (SELECT FROM touched WHERE city_id IS NULL)
+  `.execute(tx);
   await sql`
     CREATE TEMP TABLE affected ON COMMIT DROP AS
     SELECT city_id, location, range_agg(period * city.valid) AS years
@@ -139,9 +147,14 @@ export async function locateCities(tx: Transaction<Schema>): Promise<void> {
       FROM alone JOIN region ON ST_Intersects(geom, location)
       CROSS JOIN LATERAL unnest(shown) AS period
       WHERE alone.years && period
+    ), held AS MATERIALIZED (
+      -- Once for each region, and not for each of its cities.
+      SELECT region_id, period, valid, holder_id
+      FROM (SELECT DISTINCT region_id, period FROM around) AS one,
+        LATERAL holders_of(region_id, period)
     )
     SELECT city_id, holder_id AS state_id, region_id, years * datemultirange(valid) AS years
-    FROM around CROSS JOIN LATERAL holders_of(region_id, period)
+    FROM around JOIN held USING (region_id, period)
     WHERE years && valid
   `.execute(tx);
   await sql`

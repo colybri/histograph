@@ -122,7 +122,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
     WITH published AS (
       SELECT c.id, published_at, coalesce(entity_id, c.id) AS entity, type, object_id, both_ways,
         t.valid AS drawn, y.change_id IS NOT NULL AS is_city, r.valid AS related,
-        n.valid AS named, n.name_es, n.name_en, h.change_id IS NOT NULL AS is_colour,
+        n.valid AS named, n.is_general, n.name_es, n.name_en, h.change_id IS NOT NULL AS is_colour,
         d.change_id IS NOT NULL AS is_dispute, k.change_id IS NOT NULL AS is_kind, g.change_id IS NOT NULL AS is_stages
       FROM change c
       LEFT JOIN change_territory t ON t.change_id = c.id
@@ -144,7 +144,8 @@ export async function countLater(database: Database, change: Change): Promise<nu
       WHEN own.is_stages THEN later.is_stages AND later.entity = own.entity
       WHEN own.is_kind THEN later.is_kind AND later.entity = own.entity
       WHEN own.is_colour THEN later.is_colour AND later.entity = own.entity
-      WHEN own.named IS NOT NULL THEN later.entity = own.entity AND later.named && own.named
+      WHEN own.named IS NOT NULL THEN later.entity = own.entity AND later.is_general = own.is_general
+        AND (own.is_general OR later.named && own.named)
         AND (num_nonnulls(own.name_es, later.name_es) = 2
           OR num_nonnulls(own.name_en, later.name_en) = 2)
       WHEN own.drawn IS NOT NULL THEN later.entity = own.entity AND later.drawn && own.drawn

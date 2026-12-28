@@ -184,6 +184,12 @@ El otro conserva todo lo suyo, así que deshacer es quitar las copias y volver a
 
 La mutación `mergeStates` prepara de una vez, como borradores de un `change_batch` de formato `merge`, una unión por cada estado que sale y las etapas del que se queda: una por cada estado, con su nombre, y dentro las que ya tuviera. Dos regiones también se pueden unir, una a una, con `saveMergeChange`.
 
+Dos seguidos con el mismo nombre comparten etapa, y si solo saldría una, no se añade ninguna.
+
+## Nombre general
+
+El mapa escribe en cada año el nombre de ese año: «Segundo Imperio francés» en 1860. Donde no hay año, como en la ficha, el buscador o los vínculos, se usa el nombre general, «Francia». Está en `entity.general_name_es` y `general_name_en`, y si falta se usa el último nombre. Se cambia con `saveNameChange` y `isGeneral`, solo en estados y regiones.
+
 ## Disputas
 
 Una zona en disputa no es de nadie en el modelo: `dispute_version` guarda su forma y sus años, y `dispute_party`, quién la controla (`controls`) y quién la reclama (`claims`), cada uno con sus años. Una parte puede no ser un estado del mapa, como Palestina, y entonces solo tiene nombre.
@@ -254,7 +260,7 @@ El worker aplica los cambios en el orden en que se publicaron:
 - Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
 - De una ciudad, de una zona en disputa o de las etapas de un estado solo cuenta la última versión entera, la que tiene `current`.
 - Un nombre que llega a un extremo de la vida de lo que nombra no tiene límite por ese lado. Así sigue siendo el último, y vale también para los años que se añadan después. El `slug` no cambia con el nombre, para que las direcciones sigan funcionando.
-- Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación. Lo mismo hace `kind_version` con la clase, estado o región.
+- Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación. Lo mismo hacen `kind_version` con la clase, estado o región, y `general_name_version` con el nombre general.
 - Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.
 - Un `located_in` tapa cualquier otro de esa ciudad en esos años, porque solo puede estar en un estado. Lo que dice una persona tapa siempre lo deducido de las fronteras.
 - El estado deducido de una ciudad no tiene versiones: se calcula otra vez cuando cambian las fronteras de su alrededor. Si un cambio mete la ciudad en un estado donde no estaba, sale de los demás.

@@ -93,7 +93,7 @@ async function publish(
     | { box: [number, number, number, number]; region?: boolean }
     | { point: [number, number] }
     | { type: string; object: string; holds?: boolean }
-    | { es?: string; en?: string }
+    | { es?: string; en?: string; general?: boolean }
     | { hue: number; shade: number }
     | { kind: 'polity' | 'region' }
     | { into: string }
@@ -143,10 +143,10 @@ async function publish(
       .values({ change_id: id, valid, hue, shade })
       .execute();
   } else if (!('type' in what)) {
-    const { es = null, en = null } = what;
+    const { es = null, en = null, general = false } = what;
     await database
       .insertInto('change_name')
-      .values({ change_id: id, valid, name_es: es, name_en: en })
+      .values({ change_id: id, valid, name_es: es, name_en: en, is_general: general })
       .execute();
   } else {
     const { type, holds = true } = what;
@@ -445,6 +445,55 @@ it('changes the name of a city', async () => {
     ['West', 1, 100],
     ['Oeste', 101, 200],
   ]);
+});
+
+it('locates the cities the same when many changes come together', async () => {
+  const cities = () =>
+    list(sql`
+    SELECT concat_ws(' ', s.slug, o.slug, ${years}) AS row FROM map_relation r
+    JOIN entity s ON s.id = subject_id JOIN entity o ON o.id = object_id
+    WHERE type = 'located_in' ORDER BY s.slug, valid
+  `);
+  const before = await cities();
+  const moved = () => publish({ entity: 'neighbour', box: [0, 0, 5, 10], years: [50, 80] });
+  const alone = await moved();
+  await updateMap(database, storage);
+  const after = await cities();
+  expect(after).not.toEqual(before);
+  await undo(alone);
+
+  await moved();
+  for (let i = 0; i <= 50; i++) await publish({ entity: 'empire', hue: i % 12, shade: 0 });
+  await updateMap(database, storage);
+  expect(await cities()).toEqual(after);
+  await sql`UPDATE change SET status = 'undone'`.execute(database);
+  await updateMap(database, storage);
+  expect(await cities()).toEqual(before);
+});
+
+it('gives a general name, which the map does not show', async () => {
+  const before = await everything();
+  const general = () =>
+    list(sql`
+      SELECT concat_ws(' ', name_of(id, 'es'), name_of(id, 'en')) AS row FROM entity
+      WHERE slug = 'empire'
+    `);
+  const map = await labels('empire');
+  const first = await publish({ entity: 'empire', es: 'Roma', en: 'Rome', general: true });
+  const second = await publish({ entity: 'empire', es: 'La Roma', general: true });
+  await updateMap(database, storage);
+  expect(await general()).toEqual(['La Roma Rome']);
+  expect(await labels('empire')).toEqual(map);
+  // A name with years is only for the map.
+  const late = await publish({ entity: 'empire', es: 'Imperio' });
+  await updateMap(database, storage);
+  expect(await general()).toEqual(['La Roma Rome']);
+  await undo(second);
+  expect(await general()).toEqual(['Roma Rome']);
+  await undo(first);
+  expect(await general()).toEqual(['Imperio Empire']);
+  await undo(late);
+  expect(await everything()).toEqual(before);
 });
 
 const colourOf = (slug: string) =>

@@ -35,6 +35,19 @@ export async function stackNames(tx: Transaction<Schema>, entity: string): Promi
   `.execute(tx);
 }
 
+/** The last general name in each language is the one that counts. Without any, there is none. */
+export async function stackGeneralNames(tx: Transaction<Schema>, entity: string): Promise<void> {
+  await sql`
+    UPDATE entity SET general_name_es = last.es, general_name_en = last.en
+    FROM (
+      SELECT (array_agg(name_es ORDER BY layer DESC) FILTER (WHERE name_es IS NOT NULL))[1] AS es,
+        (array_agg(name_en ORDER BY layer DESC) FILTER (WHERE name_en IS NOT NULL))[1] AS en
+      FROM general_name_version WHERE entity_id = ${entity}
+    ) AS last
+    WHERE id = ${entity}
+  `.execute(tx);
+}
+
 /** The last colour of a state is the one that counts. */
 export async function stackColours(tx: Transaction<Schema>, entity: string): Promise<void> {
   await sql`

@@ -39,13 +39,8 @@ export interface Relation extends Period {
 
 const entityColumns = sql`
   e.id, e.slug, e.kind, e.wikidata_id AS "wikidataId", e.hue, e.shade,
-  coalesce(
-    (SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang = 'es' ORDER BY valid DESC LIMIT 1),
-    (SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang = 'en' ORDER BY valid DESC LIMIT 1),
-    e.slug
-  ) AS name,
-  (SELECT name FROM entity_name n WHERE n.entity_id = e.id AND lang = 'en' ORDER BY valid DESC LIMIT 1)
-    AS "englishName"
+  coalesce(name_of(e.id, 'es'), name_of(e.id, 'en'), e.slug) AS name,
+  name_of(e.id, 'en') AS "englishName"
 `;
 
 export async function findEntity(database: Database, slug: string): Promise<Entity | undefined> {
@@ -71,6 +66,12 @@ export async function searchEntities(
   if (!words) return [];
   const { rows } = await sql<Entity>`
     WITH query AS (SELECT lower(unaccent(${words})) AS q),
+    called AS (
+      SELECT entity_id, name FROM entity_name
+      UNION ALL
+      SELECT id, name FROM entity, unnest(ARRAY[general_name_es, general_name_en]) AS name
+      WHERE name IS NOT NULL
+    ),
     match AS (
       SELECT n.entity_id, min(CASE
         WHEN plain = q THEN 0
@@ -78,7 +79,7 @@ export async function searchEntities(
         WHEN strpos(plain, q) > 0 THEN 2
         WHEN word_similarity(q, plain) >= 0.5 THEN 3
       END) AS rank
-      FROM query, entity_name n, LATERAL (SELECT lower(unaccent(n.name)) AS plain) p
+      FROM query, called n, LATERAL (SELECT lower(unaccent(n.name)) AS plain) p
       GROUP BY n.entity_id
     ),
     found AS (

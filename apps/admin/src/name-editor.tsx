@@ -13,6 +13,7 @@ export function NameEditor({ change }: { change: ChangeOf<'NameChange'> | null }
   const [current, setCurrent] = useState<NamesQuery['entity']>(null);
   const [from, setFrom] = useState(change?.from ?? 1);
   const [to, setTo] = useState(change?.to ?? 100);
+  const [isGeneral, setIsGeneral] = useState(change?.isGeneral ?? false);
   const { error, run } = useAction();
 
   const read = (slug: string, withYears: boolean) =>
@@ -39,7 +40,7 @@ export function NameEditor({ change }: { change: ChangeOf<'NameChange'> | null }
       onSave={async (id, common, { newName = '', newEnglishName = '' }) => {
         if (!entity) throw new ApiError('NOT_CHOSEN', 'Nothing chosen');
         if (!newName.trim() && !newEnglishName.trim()) throw new ApiError('NO_NAME', 'No name');
-        const names = { name: newName, englishName: newEnglishName };
+        const names = { name: newName, englishName: newEnglishName, isGeneral };
         const input = { ...common, slug: entity.slug, ...names };
         return (await ask(operations.SaveNameChange, { id, change: input })).saveNameChange.id;
       }}
@@ -74,7 +75,19 @@ export function NameEditor({ change }: { change: ChangeOf<'NameChange'> | null }
           defaultValue={change?.newEnglishName ?? ''}
         />
       </fieldset>
-      <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={isGeneral}
+          onChange={({ target }) => setIsGeneral(target.checked)}
+        />
+        {t.generalName}
+      </label>
+      {isGeneral ? (
+        <small>{t.generalNameHint}</small>
+      ) : (
+        <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
+      )}
     </ChangeForm>
   );
 }

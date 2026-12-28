@@ -35,6 +35,9 @@ export interface Schema {
     merged_into: Generated<string | null>;
     hue: Generated<number>;
     shade: Generated<number>;
+    /** Whatever it was called each year. Null if its last name is enough. */
+    general_name_es: Generated<string | null>;
+    general_name_en: Generated<string | null>;
     change_id: Generated<string | null>;
   };
   name_version: {
@@ -52,6 +55,13 @@ export interface Schema {
     lang: GeneratedAlways<string>;
     name: GeneratedAlways<string>;
     valid: GeneratedAlways<string>;
+  };
+  general_name_version: {
+    entity_id: string;
+    layer: string;
+    name_es: string | null;
+    name_en: string | null;
+    change_id: string;
   };
   /** Empty for what nobody has given another colour. */
   colour_version: {
@@ -304,6 +314,7 @@ export interface Schema {
     valid: string;
     name_es: string | null;
     name_en: string | null;
+    is_general: Generated<boolean>;
   };
   stage_version: {
     id: string;

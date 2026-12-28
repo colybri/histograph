@@ -1,0 +1,716 @@
+{
+  "merges": [
+    {
+      "name": "Francia",
+      "englishName": "France",
+      "into": "french-fifth-republic",
+      "others": [
+        "kingdom-of-france",
+        "french-first-republic",
+        "french-directory",
+        "french-consulate",
+        "first-french-empire",
+        "bourbon-kingdom-of-france",
+        "french-second-republic",
+        "second-french-empire",
+        "french-third-republic",
+        "vichy-france",
+        "french-fourth-republic"
+      ],
+      "article": "Historia de Francia"
+    },
+    {
+      "name": "España",
+      "englishName": "Spain",
+      "into": "kingdom-of-spain",
+      "others": ["first-spanish-republic", "second-spanish-republic", "francoist-spain"],
+      "article": "Historia de España"
+    },
+    {
+      "name": "Portugal",
+      "into": "portugal",
+      "others": ["kingdom-of-portugal", "portuguese-republic", "estado-novo"],
+      "article": "Historia de Portugal"
+    },
+    {
+      "name": "Reino Unido",
+      "into": "united-kingdom",
+      "others": ["kingdom-of-great-britain"],
+      "article": "Historia del Reino Unido"
+    },
+    {
+      "name": "Irlanda",
+      "englishName": "Ireland",
+      "into": "eire",
+      "others": ["irish-free-state"],
+      "article": "Historia de Irlanda"
+    },
+    {
+      "name": "Escocia",
+      "englishName": "Scotland",
+      "into": "kingdom-of-scotland",
+      "others": ["kingdom-of-alba"],
+      "article": "Historia de Escocia"
+    },
+    {
+      "name": "Isla de Man",
+      "englishName": "Isle of Man",
+      "into": "kingdom-of-mann",
+      "others": ["kingdom-of-the-isles"],
+      "article": "Reino de Mann y las Islas"
+    },
+    {
+      "name": "Navarra",
+      "englishName": "Navarre",
+      "into": "kingdom-of-navarre",
+      "others": ["kingdom-of-pamplona"],
+      "article": "Reino de Navarra"
+    },
+    {
+      "name": "Reino visigodo",
+      "into": "visigothic-kingdom",
+      "others": ["visigoths"],
+      "article": "Reino visigodo"
+    },
+    {
+      "name": "Países Bajos",
+      "into": "netherlands",
+      "others": ["sovereign-principality-of-the-united-netherlands"],
+      "article": "Historia de los Países Bajos"
+    },
+    {
+      "name": "Italia",
+      "englishName": "Italy",
+      "into": "republic-of-italy",
+      "others": ["kingdom-of-italy"],
+      "article": "Historia de Italia"
+    },
+    {
+      "name": "Mónaco",
+      "englishName": "Monaco",
+      "into": "principality-of-monaco",
+      "others": ["kingdom-of-monaco"],
+      "article": "Historia de Mónaco"
+    },
+    {
+      "name": "Saboya",
+      "englishName": "Savoy",
+      "into": "house-of-savoy",
+      "others": ["county-of-savoy", "duchy-of-savoy"],
+      "article": "Casa de Saboya"
+    },
+    {
+      "name": "Brandeburgo",
+      "englishName": "Brandenburg",
+      "into": "electorate-of-brandenburg",
+      "others": ["margraviate-of-brandenburg"],
+      "article": "Margraviato de Brandeburgo"
+    },
+    {
+      "name": "Sajonia",
+      "englishName": "Saxony",
+      "into": "electorate-of-saxony",
+      "others": ["kingdom-of-saxony"],
+      "article": "Historia de Sajonia"
+    },
+    {
+      "name": "Hannover",
+      "englishName": "Hanover",
+      "into": "electorate-of-hanover",
+      "others": ["kingdom-of-hanover"],
+      "article": "Reino de Hannover"
+    },
+    {
+      "name": "Austria",
+      "englishName": "Austria",
+      "into": "second-republic-of-austria",
+      "others": ["republic-of-austria"],
+      "article": "Historia de Austria"
+    },
+    {
+      "name": "Hungría",
+      "into": "hungary",
+      "others": ["principality-of-hungary", "kingdom-of-hungary", "hungarian-peoples-republic"],
+      "article": "Historia de Hungría"
+    },
+    {
+      "name": "Polonia",
+      "englishName": "Poland",
+      "into": "republic-of-poland",
+      "others": ["second-polish-republic"],
+      "article": "Historia de Polonia"
+    },
+    {
+      "name": "Polonia-Lituania",
+      "englishName": "Poland-Lithuania",
+      "into": "polish-lithuanian-commonwealth",
+      "others": ["polish-lithuania-kingdom", "house-of-jagiellon"],
+      "article": "República de las Dos Naciones"
+    },
+    {
+      "name": "Rumania",
+      "into": "romania",
+      "others": [
+        "united-principalities-of-moldavia-and-wallachia",
+        "kingdom-of-romania",
+        "socialist-republic-of-romania"
+      ],
+      "article": "Historia de Rumania"
+    },
+    {
+      "name": "Bulgaria",
+      "englishName": "Bulgaria",
+      "into": "republic-of-bulgaria",
+      "others": ["principality-of-bulgaria", "kingdom-of-bulgaria", "peoples-republic-of-bulgaria"],
+      "article": "Historia de Bulgaria"
+    },
+    {
+      "name": "Albania",
+      "englishName": "Albania",
+      "into": "republic-of-albania",
+      "others": ["albania", "peoples-socialist-republic-of-albania"],
+      "article": "Historia de Albania"
+    },
+    {
+      "name": "Grecia",
+      "englishName": "Greece",
+      "into": "third-hellenic-republic",
+      "others": [
+        "first-hellenic-republic",
+        "kingdom-of-greece",
+        "second-hellenic-republic",
+        "greek-junta"
+      ],
+      "article": "Historia de Grecia"
+    },
+    {
+      "name": "Bosnia medieval",
+      "englishName": "Medieval Bosnia",
+      "into": "banate-of-bosnia",
+      "others": ["kingdom-of-bosnia"],
+      "article": "Reino de Bosnia"
+    },
+    {
+      "name": "Serbia medieval",
+      "englishName": "Medieval Serbia",
+      "into": "kingdom-of-serbia",
+      "others": [
+        "grand-principality-of-serbia",
+        "serbian-empire",
+        "moravian-serbia",
+        "serbian-despots"
+      ],
+      "article": "Historia de Serbia"
+    },
+    {
+      "name": "Doclea",
+      "englishName": "Duklja",
+      "into": "kingdom-of-duklja",
+      "others": ["great-principality-of-duklja"],
+      "article": "Doclea"
+    },
+    {
+      "name": "Islandia",
+      "englishName": "Iceland",
+      "into": "republic-of-iceland",
+      "others": ["kingdom-of-iceland"],
+      "article": "Historia de Islandia"
+    },
+    {
+      "name": "Galicia-Volinia",
+      "englishName": "Galicia-Volhynia",
+      "into": "kingdom-of-galicia-volhynia",
+      "others": ["principality-of-galicia-volhynia"],
+      "article": "Reino de Galicia-Volinia"
+    },
+    {
+      "name": "Vladímir-Súzdal",
+      "englishName": "Vladimir-Suzdal",
+      "into": "principality-of-rostov-suzdal",
+      "others": ["principality-of-vladimir-suzdal"],
+      "article": "Principado de Vladímir-Súzdal"
+    },
+    {
+      "name": "Riazán",
+      "englishName": "Ryazan",
+      "into": "principality-of-ryazan",
+      "others": ["ryazan"],
+      "article": "Principado de Riazán"
+    },
+    {
+      "name": "México",
+      "into": "mexico",
+      "others": [
+        "first-mexican-empire",
+        "federated-republic-of-mexico",
+        "centralist-republic-of-mexico",
+        "second-federal-republic-of-mexico",
+        "second-mexican-empire"
+      ],
+      "article": "Historia de México"
+    },
+    {
+      "name": "Colombia",
+      "englishName": "Colombia",
+      "into": "republic-of-colombia",
+      "others": [
+        "new-granada",
+        "republic-of-new-granada",
+        "granadine-confederation",
+        "united-states-of-colombia"
+      ],
+      "article": "Historia de Colombia"
+    },
+    {
+      "name": "Brasil",
+      "englishName": "Brazil",
+      "into": "republic-of-brazil",
+      "others": [
+        "empire-of-brazil",
+        "brazilian-republic",
+        "unitary-state-of-brazil",
+        "federated-republic-of-brazil"
+      ],
+      "article": "Historia del Brasil"
+    },
+    {
+      "name": "Haití",
+      "englishName": "Haiti",
+      "into": "republic-of-haiti",
+      "others": ["empire-of-haiti", "second-empire-of-haiti"],
+      "article": "Historia de Haití"
+    },
+    {
+      "name": "Cuba",
+      "englishName": "Cuba",
+      "into": "communist-cuba",
+      "others": ["republic-of-cuba"],
+      "article": "Historia de Cuba"
+    },
+    {
+      "name": "Imperio inca",
+      "englishName": "Inca Empire",
+      "into": "inca-empire",
+      "others": ["cuzco"],
+      "article": "Imperio incaico"
+    },
+    {
+      "name": "Chimú",
+      "englishName": "Chimú",
+      "into": "chimu-empire",
+      "others": ["chimor"],
+      "article": "Cultura chimú"
+    },
+    {
+      "name": "Ciudades mayas",
+      "englishName": "Maya city-states",
+      "into": "mayan-city-states",
+      "others": ["later-mayan-city-states"],
+      "article": "Cultura maya"
+    },
+    {
+      "name": "Argentina",
+      "englishName": "Argentina",
+      "into": "argentine-republic",
+      "others": ["rio-de-la-plata", "argentine-confederation"],
+      "article": "Historia de la Argentina"
+    },
+    {
+      "name": "Japón",
+      "into": "japan",
+      "others": [
+        "asuka-japan",
+        "nara-japan",
+        "heian-japan",
+        "kamakura-shogunate",
+        "kenmu-restoration",
+        "ashikaga-shogunate",
+        "warring-states-japan",
+        "tokugawa-shogunate",
+        "empire-of-japan"
+      ],
+      "article": "Historia de Japón"
+    },
+    {
+      "name": "Corea",
+      "englishName": "Korea",
+      "into": "joseon",
+      "others": ["korean-empire"],
+      "article": "Historia de Corea"
+    },
+    {
+      "name": "Dinastía Song",
+      "englishName": "Song dynasty",
+      "into": "northern-song",
+      "others": ["southern-song"],
+      "article": "Dinastía Song"
+    },
+    {
+      "name": "Mongolia",
+      "into": "mongolia",
+      "others": ["great-mongol-state", "mongolian-peoples-republic"],
+      "article": "Historia de Mongolia"
+    },
+    {
+      "name": "Tailandia",
+      "englishName": "Thailand",
+      "into": "kingdom-of-thailand",
+      "others": ["rattanakosin-kingdom"],
+      "article": "Historia de Tailandia"
+    },
+    {
+      "name": "Lanna",
+      "englishName": "Lan Na",
+      "into": "lan-na-kingdom",
+      "others": ["lan-na"],
+      "article": "Lanna"
+    },
+    {
+      "name": "Laos",
+      "englishName": "Laos",
+      "into": "communist-laos",
+      "others": ["kingdom-of-laos"],
+      "article": "Historia de Laos"
+    },
+    {
+      "name": "Camboya",
+      "englishName": "Cambodia",
+      "into": "kingdom-of-cambodia",
+      "others": ["khmer-rouge", "peoples-republic-of-kampuchea"],
+      "article": "Historia de Camboya"
+    },
+    {
+      "name": "Birmania",
+      "englishName": "Myanmar",
+      "into": "union-of-myanmar",
+      "others": ["konbaung-dynasty", "burma"],
+      "article": "Historia de Birmania"
+    },
+    {
+      "name": "Nepal",
+      "into": "nepal",
+      "others": ["kingdom-of-nepal"],
+      "article": "Historia de Nepal"
+    },
+    {
+      "name": "Kutai",
+      "englishName": "Kutai",
+      "into": "sultanate-of-kutai-kartanegara",
+      "others": ["kutai-kingdom"],
+      "article": "Kutai"
+    },
+    {
+      "name": "Ryūkyū",
+      "englishName": "Ryukyu",
+      "into": "ryukyu-kingdom",
+      "others": ["chuzan"],
+      "article": "Reino de Ryūkyū"
+    },
+    {
+      "name": "Bujará",
+      "englishName": "Bukhara",
+      "into": "khanate-of-bukhara",
+      "others": ["emirate-of-bukhara"],
+      "article": "Emirato de Bujará"
+    },
+    {
+      "name": "Afganistán",
+      "into": "afghanistan",
+      "others": [
+        "durrani-empire",
+        "durrani-dynasty",
+        "emirate-of-afghanistan",
+        "kingdom-of-afghanistan",
+        "republic-of-afghanistan"
+      ],
+      "article": "Historia de Afganistán"
+    },
+    {
+      "name": "Irán",
+      "englishName": "Iran",
+      "into": "islamic-republic-of-iran",
+      "others": ["qajar-dynasty", "pahlavi-dynasty"],
+      "article": "Historia de Irán"
+    },
+    {
+      "name": "Irak",
+      "englishName": "Iraq",
+      "into": "republic-of-iraq",
+      "others": ["kingdom-of-iraq", "iraqi-republic"],
+      "article": "Historia de Irak"
+    },
+    {
+      "name": "Siria",
+      "englishName": "Syria",
+      "into": "syrian-arab-republic",
+      "others": ["second-syrian-republic", "republic-of-syria"],
+      "article": "Historia de Siria"
+    },
+    {
+      "name": "Arabia Saudí",
+      "englishName": "Saudi Arabia",
+      "into": "kingdom-of-saudi-arabia",
+      "others": ["third-saudi-state", "kingdom-of-hejaz-and-nejd"],
+      "article": "Historia de Arabia Saudita"
+    },
+    {
+      "name": "Emiratos Árabes Unidos",
+      "into": "united-arab-emirates",
+      "others": ["trucial-states"],
+      "article": "Historia de los Emiratos Árabes Unidos"
+    },
+    {
+      "name": "Kuwait",
+      "englishName": "Kuwait",
+      "into": "state-of-kuwait",
+      "others": ["emirate-of-kuwait"],
+      "article": "Historia de Kuwait"
+    },
+    {
+      "name": "Baréin",
+      "englishName": "Bahrain",
+      "into": "kingdom-of-bahrain",
+      "others": ["bahrain"],
+      "article": "Historia de Baréin"
+    },
+    {
+      "name": "Catar",
+      "englishName": "Qatar",
+      "into": "state-of-qatar",
+      "others": ["qatar-dynasty", "qatar"],
+      "article": "Historia de Catar"
+    },
+    {
+      "name": "Lázica",
+      "into": "lazica",
+      "others": ["kingdom-of-lazica"],
+      "article": "Lázica"
+    },
+    {
+      "name": "Egipto moderno",
+      "englishName": "Modern Egypt",
+      "into": "arab-republic-of-egypt",
+      "others": [
+        "muhammad-ali-dynasty",
+        "khedivate-of-egypt",
+        "kingdom-of-egypt",
+        "republic-of-egypt",
+        "united-arab-republic"
+      ],
+      "article": "Historia de Egipto"
+    },
+    {
+      "name": "Libia",
+      "englishName": "Libya",
+      "into": "state-of-libya",
+      "others": [
+        "kingdom-of-libya",
+        "libyan-arab-republic",
+        "great-socialist-peoples-libyan-arab-jamahiriya"
+      ],
+      "article": "Historia de Libia"
+    },
+    {
+      "name": "Etiopía",
+      "into": "ethiopia",
+      "others": ["ethiopian-empire"],
+      "article": "Historia de Etiopía"
+    },
+    {
+      "name": "Kanem-Bornu",
+      "englishName": "Kanem-Bornu",
+      "into": "bornu-empire",
+      "others": ["empire-of-kanem"],
+      "article": "Imperio Kanem-Bornu"
+    },
+    {
+      "name": "Makuria",
+      "into": "makuria",
+      "others": ["makuria-kingdom"],
+      "article": "Makuria"
+    },
+    {
+      "name": "Esuatini",
+      "into": "eswatini",
+      "others": ["swaziland"],
+      "article": "Historia de Suazilandia"
+    },
+    {
+      "name": "República Democrática del Congo",
+      "into": "democratic-republic-of-the-congo",
+      "others": ["zaire"],
+      "article": "Historia de la República Democrática del Congo"
+    },
+    {
+      "name": "Zimbabue",
+      "englishName": "Zimbabwe",
+      "into": "republic-of-zimbabwe",
+      "others": ["rhodesia", "zimbabwe-rhodesia"],
+      "article": "Historia de Zimbabue"
+    },
+    {
+      "name": "Mali",
+      "englishName": "Mali",
+      "into": "republic-of-mali",
+      "others": ["mali-federation"],
+      "article": "Historia de Mali"
+    },
+    {
+      "name": "Roma",
+      "englishName": "Rome",
+      "into": "roman-empire",
+      "others": ["roman-kingdom", "roman-republic"],
+      "article": "Antigua Roma"
+    },
+    {
+      "name": "Imperio bizantino",
+      "into": "byzantine-empire",
+      "others": ["eastern-roman-empire"],
+      "article": "Imperio bizantino"
+    },
+    {
+      "name": "Macedonia antigónida",
+      "into": "antigonid-macedonia",
+      "others": ["antigonid-dynasty"],
+      "article": "Dinastía antigónida"
+    },
+    {
+      "name": "Fenicia",
+      "into": "phoenicia",
+      "others": ["phoenician-empire"],
+      "article": "Fenicia"
+    },
+    {
+      "name": "Hunos",
+      "into": "huns",
+      "others": ["hunnic-empire"],
+      "article": "Hunos"
+    },
+    {
+      "name": "Rusia hasta 1917",
+      "englishName": "Russia until 1917",
+      "into": "russian-empire",
+      "others": ["grand-principality-of-moscow", "tsardom-of-russia", "russian-republic"],
+      "article": "Historia de Rusia"
+    },
+    {
+      "name": "Alemania",
+      "englishName": "Germany",
+      "into": "federated-republic-of-germany",
+      "others": ["german-empire", "weimar-republic", "nazi-germany", "federal-republic-of-germany"],
+      "article": "Historia de Alemania"
+    },
+    {
+      "name": "Egipto antiguo",
+      "englishName": "Ancient Egypt",
+      "into": "old-kingdom-of-egypt",
+      "others": [
+        "early-dynastic-period-of-egypt",
+        "middle-kingdom-of-egypt",
+        "new-kingdom-of-egypt",
+        "twenty-first-dynasty-of-egypt",
+        "twenty-second-dynasty-of-egypt",
+        "twenty-sixth-dynasty-of-egypt",
+        "thirtieth-dynasty-of-egypt"
+      ],
+      "article": "Antiguo Egipto"
+    },
+    {
+      "name": "Serbia",
+      "englishName": "Serbia",
+      "into": "republic-of-serbia",
+      "others": ["principality-of-serbia-modern", "kingdom-of-serbia-modern"],
+      "article": "Historia de Serbia"
+    },
+    {
+      "name": "Montenegro",
+      "into": "montenegro",
+      "others": ["principality-of-montenegro", "kingdom-of-montenegro"],
+      "article": "Historia de Montenegro"
+    },
+    {
+      "name": "Estonia",
+      "englishName": "Estonia",
+      "into": "republic-of-estonia",
+      "others": ["estonia"],
+      "article": "Historia de Estonia"
+    },
+    {
+      "name": "Armenia",
+      "englishName": "Armenia",
+      "into": "republic-of-armenia",
+      "others": ["armenia"],
+      "article": "Historia de Armenia"
+    },
+    {
+      "name": "Yemen del Norte",
+      "englishName": "North Yemen",
+      "into": "kingdom-of-yemen",
+      "others": ["yemen-arab-republic"],
+      "article": "Historia de Yemen"
+    }
+  ],
+  "regionMerges": [
+    {
+      "name": "Francia, el territorio propio",
+      "englishName": "France proper",
+      "into": "kingdom-of-france-proper",
+      "others": [
+        "french-first-republic-proper",
+        "french-directory-proper",
+        "french-consulate-proper",
+        "first-french-empire-proper",
+        "bourbon-kingdom-of-france-proper",
+        "french-second-republic-proper",
+        "second-french-empire-proper",
+        "french-third-republic-proper",
+        "vichy-france-proper",
+        "french-fourth-republic-proper"
+      ],
+      "article": "Historia de Francia"
+    }
+  ],
+  "regions": [
+    "bahrain-proper",
+    "batavian-republic-proper",
+    "british-empire-proper",
+    "carolingian-empire-proper",
+    "chenla-proper",
+    "dutch-republic-proper",
+    "habsburg-monarchy-proper",
+    "holy-roman-empire-proper",
+    "kalmar-union-proper",
+    "kingdom-of-bohemia-proper",
+    "kingdom-of-england-proper",
+    "kingdom-of-france-proper",
+    "kingdom-of-poland-proper",
+    "kingdom-of-the-franks-proper",
+    "macedonian-empire-proper",
+    "merovingian-empire-proper",
+    "netherlands-proper",
+    "portuguese-empire-proper",
+    "russian-federation-proper",
+    "spanish-empire-proper",
+    "county-of-anjou",
+    "county-of-armagnac",
+    "county-of-artois",
+    "county-of-auvergne",
+    "county-of-blois",
+    "county-of-boulogne",
+    "county-of-champagne",
+    "county-of-flanders",
+    "county-of-foix",
+    "county-of-maine",
+    "county-of-nevers",
+    "county-of-perigord",
+    "county-of-poitou",
+    "county-of-rouergue",
+    "county-of-toulouse",
+    "county-of-touraine",
+    "county-of-vermandois",
+    "county-of-vexin",
+    "county-of-bearn",
+    "earldom-of-desmond",
+    "earldom-of-ulster"
+  ]
+}
