@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores, los topónimos, los etnónimos, las rutas, los sucesos y las zonas en disputa, y los envía a revisión."
+      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores, los topónimos, los etnónimos, las rutas, los sucesos, las guerras y las zonas en disputa, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -74,6 +74,9 @@
     "NO_ROUTE_STATES": "Añade al menos un estado. Solo un río puede no tener ninguno.",
     "ROUTE_YEARS": "Los años de cada tramo y de cada estado tienen que estar dentro de los de la ruta.",
     "WRONG_DATE": "Esa fecha no existe en el calendario elegido, o el final es anterior al principio.",
+    "NO_SIDES": "Una guerra necesita al menos dos bandos.",
+    "NO_MEMBERS": "Cada bando necesita al menos un miembro.",
+    "MEMBER_DATES": "Las fechas de cada miembro tienen que estar dentro de las de la guerra.",
     "STAGE_OUT": "Una etapa se sale de los años de la que la contiene.",
     "STAGES_OVERLAP": "Dos etapas del mismo nivel comparten años. Cambia los años, o pon una dentro de la otra.",
     "SAME_KIND": "Ya es de esa clase. Elígelo otra vez.",
@@ -173,6 +176,7 @@
     "toponimo": "Cambiar un topónimo o un etnónimo",
     "ruta": "Cambiar una ruta",
     "suceso": "Cambiar un suceso",
+    "guerra": "Cambiar una guerra",
     "disputa": "Cambiar una zona en disputa"
   },
   "changeKinds": {
@@ -325,6 +329,13 @@
     "TREATY": "Tratado",
     "OTHER": "Otro suceso"
   },
+  "battleForms": {
+    "LAND": "Terrestre",
+    "NAVAL": "Marítima",
+    "AIR": "Aérea",
+    "BOMBARDMENT": "Bombardeo"
+  },
+  "battleFormsHint": "Marca más de uno si hace falta, como en un desembarco.",
   "date": "Cuándo",
   "firstDate": "Cuándo empezó",
   "lastDate": "Cuándo terminó",
@@ -375,6 +386,39 @@
   "result": "Resultado",
   "howItEnded": "Cómo acabó (opcional)",
   "howItEndedHint": "Por ejemplo, «Victoria cartaginesa».",
+  "war": "Guerra",
+  "whichWar": "Qué guerra",
+  "newWar": "Una nueva",
+  "newWarMark": "guerra nueva",
+  "warStays": "Cambiar sus datos",
+  "warGoes": "Quitar la guerra del mapa",
+  "warGoesHint": "Sus batallas y las guerras que contiene se quedan, sin ella.",
+  "warKind": "Qué es",
+  "warKinds": {
+    "WAR": "Guerra",
+    "CIVIL_WAR": "Guerra civil",
+    "REVOLT": "Revuelta",
+    "OTHER": "Otro conflicto"
+  },
+  "largerWar": "Es parte de otra mayor (opcional)",
+  "noLargerWar": "No es parte de otra",
+  "ofWar": "De qué guerra fue parte (opcional)",
+  "noWar": "De ninguna",
+  "outOfWar": "Ojo: queda fuera de los años de esa guerra ({years}). Puedes guardarlo igual.",
+  "ofSiege": "De qué asedio fue parte (opcional)",
+  "ofSiegeHint": "Por ejemplo, un combate o un bombardeo durante el asedio.",
+  "noSiege": "De ninguno",
+  "side": "Bando",
+  "sideName": "Nombre del bando",
+  "addSide": "Añadir otro bando",
+  "member": "Miembro",
+  "addSideMember": "Añadir otro miembro al bando",
+  "memberStateHint": "Si lo eliges, el mapa lo resalta con el color de su bando.",
+  "fromTheStart": "Estuvo desde el principio",
+  "untilTheEnd": "Estuvo hasta el final",
+  "joined": "Cuándo entró",
+  "withdrew": "Cuándo salió",
+  "howWarEndedHint": "Por ejemplo, «Victoria romana».",
   "dispute": "Zona en disputa",
   "whichDispute": "Qué zona",
   "newDispute": "Una nueva",

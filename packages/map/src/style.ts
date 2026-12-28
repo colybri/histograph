@@ -46,6 +46,13 @@ export const colourOf = (hue: number, shade: number): string => {
   return `hsl(${h}, ${s}%, ${LIGHTNESS[shade] ?? 55}%)`;
 };
 
+/** Of the sides of a war, while it is open. Its card says which is which. */
+/** The most that a war has. */
+const MAX_SIDES = 10;
+const SIDES = ['#2b6496', '#b23a24', '#4f7a34', '#7b4f93', '#b07a1c', '#3f7f7c'];
+/** Counting from 1. */
+export const sideColour = (side: number): string => SIDES[(side - 1) % SIDES.length] ?? INK;
+
 /** Reads `hue` and `shade` from the tiles. */
 export const territoryColour = [
   'match',
@@ -54,6 +61,14 @@ export const territoryColour = [
     LIGHTNESS.flatMap((_, shade) => [hue * LIGHTNESS.length + shade, colourOf(hue, shade)]),
   ),
   '#888',
+] as unknown as ExpressionSpecification;
+
+/** The colour of its side, if there is one, or its own. */
+export const shownColour = [
+  'match',
+  ['coalesce', ['feature-state', 'side'], 0],
+  ...Array.from({ length: MAX_SIDES }, (_, i) => [i + 1, sideColour(i + 1)]).flat(),
+  territoryColour,
 ] as unknown as ExpressionSpecification;
 
 /** One value for the borders that match the ones of today, and another for the approximate ones. */

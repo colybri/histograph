@@ -685,7 +685,8 @@ it('keeps an event, with its date and who took part', async () => {
         saveEventChange(id: $id, change: $change) {
           id slug name from to
           ... on EventChange {
-            eventKind eventName eventEnglishName holds longitude latitude citySlug result
+            eventKind forms eventName eventEnglishName holds longitude latitude citySlug result
+            ofSiegeSlug ofSiegeName
             first { year month day } last { year month day } approximate calendar
             participants { role name slug leaders won }
           }
@@ -705,6 +706,7 @@ it('keeps an event, with its date and who took part', async () => {
     won: true,
   };
   const battle = {
+    ...{ forms: ['LAND', 'BOMBARDMENT'] },
     ...{ kind: 'BATTLE', name: 'Batalla de Roma', englishName: 'Battle of Rome', holds: true },
     ...{ first: date, approximate: false, calendar: 'JULIAN', longitude: 12.5, latitude: 41.9 },
     ...{ city: 'rome-city', result: 'Victoria romana', source: draft.source },
@@ -713,16 +715,18 @@ it('keeps an event, with its date and who took part', async () => {
   const { id, ...saved } = (await send(battle)).data.saveEventChange;
   expect(saved).toEqual({
     ...{ slug: null, name: 'Batalla de Roma', from: 1065, to: 1065, eventKind: 'BATTLE' },
+    forms: ['LAND', 'BOMBARDMENT'],
     ...{ eventName: 'Batalla de Roma', eventEnglishName: 'Battle of Rome', holds: true },
     ...{ first: date, last: date, approximate: false, calendar: 'JULIAN' },
     ...{ longitude: 12.5, latitude: 41.9, citySlug: 'rome-city', result: 'Victoria romana' },
+    ...{ ofSiegeSlug: null, ofSiegeName: null },
     participants: [
       attacker,
       { role: 'DEFENDER', name: 'Los galos', slug: null, leaders: null, won: false },
     ],
   });
   // Only the kind, the name, the date and the point are needed.
-  const { englishName, city, result, ...least } = battle;
+  const { englishName, city, result, forms, ...least } = battle;
   const siege = { ...least, kind: 'SIEGE', first: { year: 1 }, last: { year: 2, month: 3 } };
   const again = (await send({ ...siege, participants: [] }, id)).data.saveEventChange;
   expect(again).toMatchObject({
@@ -743,6 +747,9 @@ it('keeps an event, with its date and who took part', async () => {
     { city: 'rome' },
     { participants: [{ ...attacker, slug: 'rome-city' }] },
     { participants: [{ ...attacker, name: '' }] },
+    { kind: 'SIEGE' },
+    { war: 'nowhere' },
+    { siege: 'nowhere' },
     { slug: 'nowhere' },
   ]) {
     expect(code(await send({ ...battle, ...wrong }))).toBe('BAD_INPUT');
@@ -772,6 +779,19 @@ it('keeps an event, with its date and who took part', async () => {
     participants: [{ slug: 'rome' }, { slug: null }],
   });
 
+  // Only a siege can have battles in it.
+  expect(code(await send({ ...battle, siege: 'battle-of-rome' }))).toBe('BAD_INPUT');
+  const become = (kind: string) =>
+    sql`UPDATE event_version SET kind = ${kind}, forms = '{}' WHERE change_id = ${id}`.execute(
+      panel.database,
+    );
+  await become('siege');
+  const part = (await send({ ...battle, siege: 'battle-of-rome' })).data.saveEventChange;
+  expect(part).toMatchObject({ ofSiegeSlug: 'battle-of-rome', ofSiegeName: 'Batalla de Roma' });
+  const own = { ...battle, slug: 'battle-of-rome', siege: 'battle-of-rome' };
+  expect(code(await send(own))).toBe('BAD_INPUT');
+  await become('battle');
+
   const gone = (await send({ ...battle, slug: 'battle-of-rome', holds: false })).data
     .saveEventChange;
   expect(gone).toMatchObject({ slug: 'battle-of-rome', name: 'Batalla de Roma', holds: false });
@@ -779,6 +799,126 @@ it('keeps an event, with its date and who took part', async () => {
   expect(await step('admin', gone.id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
   // The later one needs what this one added.
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
+});
+
+it('keeps a war, with its sides and when each member was in them', async () => {
+  const send = (change: object, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: WarChangeInput!) {
+        saveWarChange(id: $id, change: $change) {
+          id slug name from to
+          ... on WarChange {
+            warKind warName warEnglishName holds calendar approximate result parentSlug parentName
+            first { year month } last { year month }
+            sides {
+              name won
+              members { name slug joined { year month day } withdrew { year month day } }
+            }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change },
+    );
+  const day = { year: 1043, month: 9, day: 8 };
+  const isle = { name: 'La isla' };
+  const sides = [
+    {
+      name: 'Aliados',
+      won: true,
+      members: [
+        { name: 'Roma', slug: 'rome' },
+        { ...isle, joined: day },
+      ],
+    },
+    { name: 'Eje', won: false, members: [{ ...isle, withdrew: day }] },
+  ];
+  const war = {
+    ...{ kind: 'WAR', name: 'Guerra de la isla', holds: true, approximate: false },
+    ...{ first: { year: 1039, month: 9 }, last: { year: 1045 }, calendar: 'JULIAN' },
+    ...{ result: 'Victoria aliada', source: draft.source, sides },
+  };
+  const { id, ...saved } = (await send(war)).data.saveWarChange;
+  const stays = { slug: null, joined: null, withdrew: null };
+  expect(saved).toEqual({
+    ...{ slug: null, name: 'Guerra de la isla', from: 1039, to: 1045, warKind: 'WAR' },
+    ...{ warName: 'Guerra de la isla', warEnglishName: null, holds: true, calendar: 'JULIAN' },
+    ...{ approximate: false, result: 'Victoria aliada', parentSlug: null, parentName: null },
+    ...{ first: { year: 1039, month: 9 }, last: { year: 1045, month: null } },
+    sides: [
+      {
+        ...{ name: 'Aliados', won: true },
+        members: [
+          { ...stays, name: 'Roma', slug: 'rome' },
+          { ...stays, ...isle, joined: day },
+        ],
+      },
+      { name: 'Eje', won: false, members: [{ ...stays, ...isle, withdrew: day }] },
+    ],
+  });
+  const member = (changed: object) => ({
+    sides: [sides[0], { ...sides[1], members: [{ ...isle, ...changed }] }],
+  });
+  for (const wrong of [
+    { sides: sides.slice(1) },
+    { sides: [sides[0], { ...sides[1], members: [] }] },
+    { last: { year: 1038 } },
+    { parent: 'nowhere' },
+    member({ joined: { year: 1038 } }),
+    member({ withdrew: { year: 1046 } }),
+    member({ joined: { year: 1042 }, withdrew: { year: 1041 } }),
+    member({ slug: 'rome-city' }),
+    member({ name: '' }),
+  ]) {
+    expect(code(await send({ ...war, ...wrong }))).toBe('BAD_INPUT');
+  }
+  expect((await send(war, id)).data.saveWarChange.sides).toEqual(saved.sides);
+
+  // The worker does this, with another one that is part of it.
+  await step('emma', id, 'SUBMIT');
+  await step('admin', id, 'PUBLISH');
+  const part = '00000000-0000-4000-8000-0000000000f1';
+  await sql`
+    INSERT INTO war_version (id, war_id, slug, kind, name_es, valid, dated, calendar, parent_id,
+      layer, current, holds, change_id)
+    SELECT w.id, w.id, w.slug, 'war', w.slug, valid, dated, calendar, parent, 1, true, true, change_id
+    FROM change_war, LATERAL (VALUES (change_id, 'isle-war', NULL::uuid), (${part}::uuid, 'isle-part', change_id))
+      AS w (id, slug, parent)
+    WHERE change_id = ${id}
+  `.execute(panel.database);
+  const { data } = await panel.ask(
+    '{ wars { slug parentSlug } war(slug: "isle-part") { parentName first { year } } }',
+  );
+  expect(data).toEqual({
+    wars: [
+      { slug: 'isle-part', parentSlug: 'isle-war' },
+      { slug: 'isle-war', parentSlug: null },
+    ],
+    war: { parentName: 'isle-war', first: { year: 1039 } },
+  });
+  for (const parent of ['isle-part', 'isle-war']) {
+    expect(code(await send({ ...war, slug: 'isle-war', parent }))).toBe('BAD_INPUT');
+  }
+  const inside = (await send({ ...war, parent: 'isle-part' })).data.saveWarChange;
+  expect(inside).toMatchObject({ slug: null, parentSlug: 'isle-part' });
+
+  // A battle says its war.
+  const battle = await panel.ask(
+    `mutation ($change: EventChangeInput!) {
+      saveEventChange(change: $change) { ... on EventChange { ofWarSlug ofWarName } }
+    }`,
+    people.emma.cookie,
+    {},
+    {
+      change: {
+        ...{ kind: 'BATTLE', name: 'Batalla', holds: true, first: { year: 1040 }, war: 'isle-war' },
+        ...{ approximate: false, calendar: 'JULIAN', longitude: 1, latitude: 1, participants: [] },
+        source: draft.source,
+      },
+    },
+  );
+  expect(battle.data.saveEventChange).toEqual({ ofWarSlug: 'isle-war', ofWarName: 'isle-war' });
 });
 
 it('keeps the stages of a state', async () => {

@@ -1,4 +1,4 @@
-import type { EventParty, HistoricalEvent } from './data.ts';
+import type { EventParty, HistoricalEvent, War } from './data.ts';
 import { formatDating, t } from './text.ts';
 
 const ROLES = ['attacker', 'defender', 'signatory', 'mediator', 'other'] as const;
@@ -12,27 +12,66 @@ export const byRole = (parties: readonly EventParty[]) =>
 /** What happened, when, where, between whom, and how it ended. */
 export function EventCard({
   event,
+  events,
+  war,
   year,
   states,
   onGo,
   onGoToCity,
+  onGoToWar,
+  onGoToEvent,
 }: {
   event: HistoricalEvent;
+  /** All of them, in order. */
+  events: readonly HistoricalEvent[];
+  /** The one that it is part of. */
+  war: War | undefined;
   year: number;
   /** The ones of this year: only what is there leads to its card. */
   states: readonly { slug: string }[];
   onGo: (slug: string, year: number) => void;
   onGoToCity: (slug: string) => void;
+  onGoToWar: (war: War) => void;
+  onGoToEvent: (event: HistoricalEvent) => void;
 }) {
-  const { name, kind, first, last, calendar, place, parties, result, source, reference } = event;
+  const { name, kind, forms, first, last, calendar, place, parties, result, source, reference } =
+    event;
+  const siege = events.find(({ slug }) => slug === event.siege);
+  const fights = events.filter((one) => one.siege === event.slug);
   const hasDay = first.day !== null || last.day !== null;
   return (
     <>
       <h2>{name}</h2>
       <p>
-        {t.eventKind[kind]}, {formatDating(event)}
+        {[
+          t.eventKind[kind],
+          new Intl.ListFormat('es').format(forms.map((form) => t.battleForm[form])),
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        , {formatDating(event)}
       </p>
       <dl>
+        {war && (
+          <div>
+            <dt>{t.eventWar}</dt>
+            <dd>
+              <button type="button" className="atlas-link" onClick={() => onGoToWar(war)}>
+                {war.name}
+              </button>
+            </dd>
+          </div>
+        )}
+        {siege && (
+          <div>
+            <dt>{t.eventSiege}</dt>
+            <dd>
+              <button type="button" className="atlas-link" onClick={() => onGoToEvent(siege)}>
+                {siege.name}
+              </button>
+            </dd>
+          </div>
+        )}
         {byRole(parties).map((group) => (
           <div key={group.role}>
             <dt>{t.eventRole[group.role]}</dt>
@@ -60,6 +99,19 @@ export function EventCard({
           <div>
             <dt>{t.result}</dt>
             <dd>{result}</dd>
+          </div>
+        )}
+        {fights.length > 0 && (
+          <div>
+            <dt>{t.siegeEvents}</dt>
+            {fights.map((fight) => (
+              <dd key={fight.slug}>
+                <button type="button" className="atlas-link" onClick={() => onGoToEvent(fight)}>
+                  {fight.name}
+                </button>{' '}
+                <small>{formatDating(fight)}</small>
+              </dd>
+            ))}
           </div>
         )}
         {place && (

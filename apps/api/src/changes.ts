@@ -15,13 +15,14 @@ import type { Viewer } from './auth.ts';
 import { type MultiPolygon, readMultiPolygon } from './borders.ts';
 import type { City, Entity } from './entities.ts';
 import { badInput, FORBIDDEN, fail } from './errors.ts';
-import type { EventKind, EventParty } from './events.ts';
+import type { BattleForm, EventKind, EventParty } from './events.ts';
 import { isId } from './members.ts';
 import { type Period, toPeriod, years } from './period.ts';
 import type { PlaceName } from './place-names.ts';
 import { type RouteKind, readLine } from './routes.ts';
 import { readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
+import type { WarKind } from './wars.ts';
 
 type Text = string | null | undefined;
 
@@ -129,6 +130,7 @@ export interface RouteChange extends Common {
 export interface EventChange extends Common, Dating {
   kind: 'event';
   eventKind: EventKind;
+  forms: BattleForm[];
   eventName: string;
   eventEnglishName: string | null;
   longitude: number;
@@ -136,7 +138,24 @@ export interface EventChange extends Common, Dating {
   eventPlaceSlug: string | null;
   eventPlaceName: string | null;
   result: string | null;
+  /** The war that it was part of. */
+  ofWarSlug: string | null;
+  ofWarName: string | null;
+  /** The siege that it was part of. */
+  ofSiegeSlug: string | null;
+  ofSiegeName: string | null;
   eventHolds: boolean;
+}
+/** It happened in those years, or it never did. */
+export interface WarChange extends Common, Dating {
+  kind: 'war';
+  warKind: WarKind;
+  warName: string;
+  warEnglishName: string | null;
+  parentSlug: string | null;
+  parentName: string | null;
+  result: string | null;
+  warHolds: boolean;
 }
 /** All the stages of a state. */
 export interface StagesChange extends Common {
@@ -159,6 +178,7 @@ export type Change =
   | PlaceNameChange
   | RouteChange
   | EventChange
+  | WarChange
   | StagesChange
   | MergeChange;
 
@@ -254,10 +274,13 @@ interface DateInput {
   month?: number | null | undefined;
   day?: number | null | undefined;
 }
+type MaybeDate = DateInput | null | undefined;
 export interface EventChangeInput extends Omit<CommonInput, 'from' | 'to'> {
   /** Nothing for a new one. */
   slug?: Text;
   kind: EventKind;
+  /** Only for a battle. */
+  forms?: BattleForm[] | null | undefined;
   name: string;
   englishName?: Text;
   first: DateInput;
@@ -269,6 +292,9 @@ export interface EventChangeInput extends Omit<CommonInput, 'from' | 'to'> {
   latitude: number;
   city?: Text;
   result?: Text;
+  war?: Text;
+  /** Only for a battle. */
+  siege?: Text;
   holds: boolean;
   participants: {
     role: EventParty['role'];
@@ -276,6 +302,32 @@ export interface EventChangeInput extends Omit<CommonInput, 'from' | 'to'> {
     slug?: Text;
     leaders?: Text;
     won: boolean;
+  }[];
+}
+export interface WarChangeInput extends Omit<CommonInput, 'from' | 'to'> {
+  /** Nothing for a new one. */
+  slug?: Text;
+  kind: WarKind;
+  name: string;
+  englishName?: Text;
+  first: DateInput;
+  /** Nothing if it did not last longer than the first one. */
+  last?: DateInput | null | undefined;
+  approximate: boolean;
+  calendar: Calendar;
+  /** The larger war that it is part of. */
+  parent?: Text;
+  result?: Text;
+  holds: boolean;
+  sides: {
+    name: string;
+    won: boolean;
+    members: {
+      name: string;
+      slug?: Text;
+      joined?: DateInput | null | undefined;
+      withdrew?: DateInput | null | undefined;
+    }[];
   }[];
 }
 export interface StagesChangeInput {
@@ -316,10 +368,10 @@ const select = sql`
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
-    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug) AS slug,
-    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
+    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug, zv.slug) AS slug,
+    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, g.valid, j.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, g.valid, j.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -330,6 +382,7 @@ const select = sql`
       WHEN p.change_id IS NOT NULL THEN 'placeName'
       WHEN w.change_id IS NOT NULL THEN 'route'
       WHEN v.change_id IS NOT NULL THEN 'event'
+      WHEN z.change_id IS NOT NULL THEN 'war'
       WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
@@ -344,9 +397,14 @@ const select = sql`
     f.slug AS "refersToSlug", coalesce(${nameOf(sql`f.id`)}, f.slug) AS "refersToName",
     w.kind AS "routeKind", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
     w.holds AS "routeHolds",
-    v.kind AS "eventKind", v.name_es AS "eventName", v.name_en AS "eventEnglishName", v.dated,
-    v.calendar, v.result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
+    v.kind AS "eventKind", v.forms, v.name_es AS "eventName", v.name_en AS "eventEnglishName",
+    coalesce(v.dated, z.dated) AS dated, coalesce(v.calendar, z.calendar) AS calendar,
+    coalesce(v.result, z.result) AS result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
     coalesce(${nameOf(sql`l.id`)}, l.slug) AS "eventPlaceName",
+    q.slug AS "ofWarSlug", q.name_es AS "ofWarName",
+    qs.slug AS "ofSiegeSlug", qs.name_es AS "ofSiegeName",
+    z.kind AS "warKind", z.name_es AS "warName", z.name_en AS "warEnglishName", z.holds AS "warHolds",
+    zp.slug AS "parentSlug", zp.name_es AS "parentName",
     r.type, rt.name AS "typeName", r.holds, o.slug AS "objectSlug", coalesce(${nameOf(sql`o.id`)}, o.slug, '') AS "objectName"
   FROM change c
   JOIN member m ON m.id = c.author_id
@@ -361,6 +419,10 @@ const select = sql`
   LEFT JOIN change_place_name p ON p.change_id = c.id
   LEFT JOIN change_route w ON w.change_id = c.id
   LEFT JOIN change_dated_event v ON v.change_id = c.id
+  LEFT JOIN war q ON q.id = v.war_id
+  LEFT JOIN event qs ON qs.id = v.siege_id
+  LEFT JOIN change_war z ON z.change_id = c.id
+  LEFT JOIN war zp ON zp.id = z.parent_id
   LEFT JOIN entity l ON l.id = current_entity(v.place_id)
   LEFT JOIN entity u ON u.id = p.used_by_id
   LEFT JOIN entity f ON f.id = p.refers_to_id
@@ -371,6 +433,7 @@ const select = sql`
   LEFT JOIN place_name_version pv ON pv.place_name_id = c.entity_id AND pv.current
   LEFT JOIN route_version wv ON wv.route_id = c.entity_id AND wv.current
   LEFT JOIN event_version vv ON vv.event_id = c.entity_id AND vv.current
+  LEFT JOIN war_version zv ON zv.war_id = c.entity_id AND zv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
@@ -397,10 +460,10 @@ export async function findChange(database: Database, id: string): Promise<Change
   return rows[0] ? toChange(rows[0]) : null;
 }
 
-/** The years of an event are the ones of its source, which can be in another calendar. */
+/** The years of an event or a war are the ones of its source, which can be in another calendar. */
 function toChange(row: Change): Change {
   const change = toPeriod(row);
-  if (change.kind !== 'event') return change;
+  if (change.kind !== 'event' && change.kind !== 'war') return change;
   const dating = fromEdtf((row as unknown as { dated: string }).dated, change.calendar);
   return { ...change, ...dating, from: dating.first.year, to: dating.last.year };
 }
@@ -755,19 +818,24 @@ export async function saveEventChange(
   id: string | null,
   input: EventChangeInput,
 ): Promise<EventChange> {
-  const { kind, holds, calendar, approximate, city } = input;
+  const { kind, holds, calendar, approximate, city, war, siege } = input;
   const first = toDate(input.first);
   const dating = { first, last: input.last ? toDate(input.last) : first, approximate, calendar };
   if (input.participants.length > MAX_EVENT_PARTIES) {
     throw badInput(`An event has up to ${MAX_EVENT_PARTIES} parties`);
   }
+  const forms = [...new Set(input.forms ?? [])];
+  if (forms.length && kind !== 'battle') throw badInput('Only a battle has forms');
+  if (siege && kind !== 'battle') throw badInput('Only a battle is part of a siege');
   const row = {
-    ...{ kind, holds, calendar, location: toPoint(input) },
+    ...{ kind, forms, holds, calendar, location: toPoint(input) },
     ...{ valid: toDays(dating), dated: toEdtf(dating) },
     name_es: text('name', input.name, 1, 200),
     name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
     place_id: city ? await findId(database, city, 'city', 'city') : null,
     result: input.result?.trim() ? text('result', input.result, 1, 500) : null,
+    war_id: war ? await findWarId(database, war, 'war') : null,
+    siege_id: siege ? await findSiegeId(database, siege) : null,
   };
   const parties = await Promise.all(
     input.participants.map(async ({ role, name, slug, leaders, won }, position) => ({
@@ -779,6 +847,9 @@ export async function saveEventChange(
   const entity = input.slug
     ? { ...NOT_NEW, entity_id: await findEventId(database, input.slug) }
     : { ...NOT_NEW, entity_id: null, new_name_es: row.name_es, new_name_en: row.name_en };
+  if (row.siege_id && row.siege_id === entity.entity_id) {
+    throw badInput('An event cannot be part of itself');
+  }
   return save(
     database,
     viewer,
@@ -804,6 +875,126 @@ export async function saveEventChange(
         .execute();
     },
   );
+}
+
+const MAX_SIDES = 10;
+const MAX_MEMBERS = 100;
+
+export async function saveWarChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: WarChangeInput,
+): Promise<WarChange> {
+  const { kind, holds, calendar, approximate, parent } = input;
+  const first = toDate(input.first);
+  const dating = { first, last: input.last ? toDate(input.last) : first, approximate, calendar };
+  if (input.sides.length < 2 || input.sides.length > MAX_SIDES) {
+    throw badInput(`A war has from 2 to ${MAX_SIDES} sides`);
+  }
+  if (input.sides.some(({ members }) => !members.length || members.length > MAX_MEMBERS)) {
+    throw badInput(`A side has from 1 to ${MAX_MEMBERS} members`);
+  }
+  const own = input.slug ? await findWarId(database, input.slug, 'slug') : null;
+  const row = {
+    ...{ kind, holds, calendar, valid: toDays(dating), dated: toEdtf(dating) },
+    name_es: text('name', input.name, 1, 200),
+    name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
+    parent_id: parent ? await findWarId(database, parent, 'parent') : null,
+    result: input.result?.trim() ? text('result', input.result, 1, 500) : null,
+  };
+  if (own && row.parent_id) await requireNotInside(database, row.parent_id, own);
+  const sides = input.sides.map(({ name, won }, position) => ({
+    ...{ position, won, name: text('side.name', name, 1, 200) },
+  }));
+  const members = await Promise.all(
+    input.sides.flatMap(({ members }, side) =>
+      members.map(async ({ name, slug, joined, withdrew }, position) => ({
+        ...{ side, position, name: text('member.name', name, 1, 200) },
+        entity_id: slug ? await findId(database, slug, ['polity', 'region']) : null,
+        ...toStay(dating, joined, withdrew),
+      })),
+    ),
+  );
+  const entity = own
+    ? { ...NOT_NEW, entity_id: own }
+    : { ...NOT_NEW, entity_id: null, new_name_es: row.name_es, new_name_en: row.name_en };
+  return save(
+    database,
+    viewer,
+    id,
+    'war',
+    { ...input, from: dating.first.year, to: dating.last.year },
+    entity,
+    undefined,
+    async (transaction, change_id) => {
+      await transaction
+        .insertInto('change_war')
+        .values({ change_id, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+      // With their members.
+      await transaction.deleteFrom('change_war_side').where('change_id', '=', change_id).execute();
+      await transaction
+        .insertInto('change_war_side')
+        .values(sides.map((side) => ({ change_id, ...side })))
+        .execute();
+      await transaction
+        .insertInto('change_war_member')
+        .values(members.map((member) => ({ change_id, ...member })))
+        .execute();
+    },
+  );
+}
+
+/** When a member came in and went out, which has to be during the war. */
+function toStay(war: Dating, joined: MaybeDate, withdrew: MaybeDate) {
+  const [first, last] = [
+    joined ? toDate(joined) : war.first,
+    withdrew ? toDate(withdrew) : war.last,
+  ];
+  toDays({ ...war, first, last });
+  if (first.year < war.first.year || last.year > war.last.year) {
+    throw badInput('A member is in the war before it starts, or after it ends');
+  }
+  const write = (date: HistoricalDate) =>
+    toEdtf({ ...war, first: date, last: date, approximate: false });
+  return { joined: joined ? write(first) : null, withdrew: withdrew ? write(last) : null };
+}
+
+/** A war cannot be part of itself, nor of one of its parts. */
+async function requireNotInside(database: Database, war: string, own: string): Promise<void> {
+  const { rows } = await sql`
+    WITH RECURSIVE larger AS (
+      SELECT id, parent_id FROM war WHERE id = ${war}
+      UNION SELECT w.id, w.parent_id FROM war w JOIN larger ON w.id = larger.parent_id
+    )
+    SELECT FROM larger WHERE id = ${own}
+  `.execute(database);
+  if (rows.length) throw badInput('A war cannot be part of itself');
+}
+
+async function findSiegeId(database: Database, slug: string): Promise<string> {
+  const found = await database
+    .selectFrom('event')
+    .select('id')
+    .where('slug', '=', slug)
+    .where('kind', '=', 'siege')
+    .executeTakeFirst();
+  if (!found) {
+    throw badInput(`There is no siege "${slug}"`, { column: 'siege', problem: 'not_on_map' });
+  }
+  return found.id;
+}
+
+async function findWarId(database: Database, slug: string, column: string): Promise<string> {
+  const found = await database
+    .selectFrom('war')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  if (!found) throw badInput(`There is no war "${slug}"`, { column, problem: 'not_on_map' });
+  return found.id;
 }
 
 const toDate = ({ year, month, day }: DateInput): HistoricalDate => ({

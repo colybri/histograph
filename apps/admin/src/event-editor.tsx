@@ -1,34 +1,36 @@
 import {
+  type BattleForm,
   type EventKind,
   type EventQuery,
   type EventRole,
   type EventsQuery,
   operations,
 } from '@histograph/contracts/panel';
-import {
-  type Calendar,
-  type HistoricalDate,
-  toPostgresDays,
-  usualCalendar,
-} from '@histograph/domain';
 import { PlaceMap } from '@histograph/map/editor';
 import { useEffect, useMemo, useState } from 'react';
-import { ApiError, ask } from './api.ts';
+import { ask } from './api.ts';
 import { ChangeForm, type ChangeOf, TILES_URL } from './change-form.tsx';
-import { DateField } from './date-field.tsx';
+import { DatingFields, useDating } from './dating-fields.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { PointFields, toPlace, usePoint } from './point-fields.tsx';
+import { useWars, WarDates, WarPicker } from './war-picker.tsx';
 import { formatYear } from './years.ts';
 
 const KINDS: EventKind[] = ['BATTLE', 'SIEGE', 'TREATY', 'OTHER'];
+const FORMS: BattleForm[] = ['LAND', 'NAVAL', 'AIR', 'BOMBARDMENT'];
 const ROLES: EventRole[] = ['ATTACKER', 'DEFENDER', 'SIGNATORY', 'MEDIATOR', 'OTHER'];
-const CALENDARS = { julian: 'JULIAN', gregorian: 'GREGORIAN' } as const;
 
 type Found = Pick<
   NonNullable<EventQuery['event']>,
-  'first' | 'last' | 'calendar' | 'participants' | 'citySlug' | 'cityName'
+  | 'participants'
+  | 'citySlug'
+  | 'cityName'
+  | 'ofWarSlug'
+  | 'ofWarName'
+  | 'ofSiegeSlug'
+  | 'ofSiegeName'
 >;
 /** With a key because they come and go. */
 interface Participant {
@@ -49,14 +51,12 @@ const readParticipants = ({ participants }: Found): Participant[] =>
   participants.map(({ role, name, slug, leaders, won }) => ({
     ...{ key: ++lastKey, role, name, slug, leaders: leaders ?? '', won },
   }));
-const readDate = ({ year, month, day }: HistoricalDate): HistoricalDate => ({ year, month, day });
-/** Nothing if it was over at once. */
-const readLast = ({ first, last }: Found): HistoricalDate | null =>
-  JSON.stringify(readDate(first)) === JSON.stringify(readDate(last)) ? null : readDate(last);
-const readCalendar = ({ calendar }: Found): Calendar =>
-  calendar === 'JULIAN' ? 'julian' : 'gregorian';
 const readCity = ({ citySlug, cityName }: Found): Entity | null =>
   citySlug ? { slug: citySlug, name: cityName ?? citySlug } : null;
+const readWar = ({ ofWarSlug, ofWarName }: Found): Entity | null =>
+  ofWarSlug ? { slug: ofWarSlug, name: ofWarName ?? ofWarSlug } : null;
+const readSiege = ({ ofSiegeSlug, ofSiegeName }: Found): Entity | null =>
+  ofSiegeSlug ? { slug: ofSiegeSlug, name: ofSiegeName ?? ofSiegeSlug } : null;
 
 /** A battle, a siege, a treaty or something else: a date, a point, and who took part. */
 export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null }) {
@@ -65,16 +65,16 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
   /** Nothing for a new one. */
   const [slug, setSlug] = useState(change?.slug ?? '');
   const [kind, setKind] = useState<EventKind>(change?.eventKind ?? 'BATTLE');
+  /** Only for a battle. */
+  const [forms, setForms] = useState<BattleForm[]>(change?.forms ?? []);
   const [name, setName] = useState(change?.eventName ?? '');
   const [englishName, setEnglishName] = useState(change?.eventEnglishName ?? '');
   const [holds, setHolds] = useState(change?.holds ?? true);
-  const [first, setFirst] = useState<HistoricalDate>(
-    change ? readDate(change.first) : { year: 1, month: null, day: null },
-  );
-  const [last, setLast] = useState(() => (change ? readLast(change) : null));
-  const [approximate, setApproximate] = useState(change?.approximate ?? false);
-  /** Nothing for the one that sources use at that time. */
-  const [chosenCalendar, setCalendar] = useState(() => (change ? readCalendar(change) : null));
+  const when = useDating(change, { first: { year: 1, month: null, day: null }, last: null });
+  const [war, setWar] = useState(() => (change ? readWar(change) : null));
+  /** Only for a battle. */
+  const [siege, setSiege] = useState(() => (change ? readSiege(change) : null));
+  const { wars, error: listError } = useWars();
   const { point, setPoint, placeAt } = usePoint(change);
   const [city, setCity] = useState(() => (change ? readCity(change) : null));
   const [participants, setParticipants] = useState<Participant[]>(() =>
@@ -83,10 +83,10 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
   const [result, setResult] = useState(change?.result ?? '');
   const [mapError, setMapError] = useState('');
   const { error, run } = useAction();
-  const calendar = chosenCalendar ?? usualCalendar(first);
+  const sieges = events.filter((one) => one.kind === 'SIEGE' && one.slug !== slug);
   const drawn = useMemo(
-    () => ({ first, last, city, participants, point }),
-    [first, last, city, participants, point],
+    () => ({ when, city, participants, point }),
+    [when, city, participants, point],
   );
   // Only when the page opens.
   useEffect(() => {
@@ -101,12 +101,12 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
       const { event } = await ask(operations.Event, { slug: chosen });
       if (!event) return;
       setKind(event.kind);
+      setForms(event.forms);
       setName(event.name);
       setEnglishName(event.englishName ?? '');
-      setFirst(readDate(event.first));
-      setLast(readLast(event));
-      setApproximate(event.approximate);
-      setCalendar(readCalendar(event));
+      when.read(event);
+      setWar(readWar(event));
+      setSiege(readSiege(event));
       placeAt([event.longitude, event.latitude]);
       setCity(readCity(event));
       setParticipants(readParticipants(event));
@@ -130,18 +130,16 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
       <ChangeForm
         change={change}
         label={t.newChanges.suceso}
-        from={first.year}
-        to={(last ?? first).year}
+        from={when.from}
+        to={when.to}
         drawn={drawn}
         onSave={async (id, { source, note }) => {
-          try {
-            toPostgresDays({ first, last: last ?? first, approximate, calendar });
-          } catch {
-            throw new ApiError('WRONG_DATE', 'Not a date');
-          }
           const input = {
             ...{ source, note, slug: slug || null, kind, name, englishName, holds },
-            ...{ first, last, approximate, calendar: CALENDARS[calendar] },
+            ...(kind === 'BATTLE'
+              ? { forms, siege: siege?.slug ?? null }
+              : { forms: [], siege: null }),
+            ...{ ...when.toInput(), war: war?.slug ?? null },
             ...{ longitude: Number(point.longitude), latitude: Number(point.latitude) },
             ...{ city: city?.slug ?? null, result },
             participants: participants.map(({ key, ...participant }) => participant),
@@ -149,7 +147,7 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
           return (await ask(operations.SaveEventChange, { id, change: input })).saveEventChange.id;
         }}
       >
-        <ErrorMessage>{error || mapError}</ErrorMessage>
+        <ErrorMessage>{error || listError || mapError}</ErrorMessage>
         <fieldset>
           <legend>{t.event}</legend>
           <label className="field">
@@ -189,6 +187,22 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
               ))}
             </select>
           </label>
+          {kind === 'BATTLE' &&
+            FORMS.map((form) => (
+              <label key={form} className="choice">
+                <input
+                  type="checkbox"
+                  checked={forms.includes(form)}
+                  onChange={({ target }) =>
+                    setForms((all) =>
+                      FORMS.filter((one) => (one === form ? target.checked : all.includes(one))),
+                    )
+                  }
+                />
+                {t.battleForms[form]}
+              </label>
+            ))}
+          {kind === 'BATTLE' && <small>{t.battleFormsHint}</small>}
           <Field
             label={t.spanishName}
             name="eventName"
@@ -205,38 +219,32 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
             onChange={({ target }) => setEnglishName(target.value)}
           />
         </fieldset>
-        <DateField label={last ? t.firstDate : t.date} value={first} onChange={setFirst} />
-        {last && <DateField label={t.lastDate} value={last} onChange={setLast} />}
+        <DatingFields value={when} />
         <fieldset>
-          <legend>{t.aboutDate}</legend>
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={last !== null}
-              onChange={({ target }) => setLast(target.checked ? first : null)}
-            />
-            {t.lasted}
-          </label>
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={approximate}
-              onChange={({ target }) => setApproximate(target.checked)}
-            />
-            {t.approximateDate}
-          </label>
-          {/* A whole year is the same one in both. */}
-          {(first.month !== null || (last && last.month !== null)) && (
+          <legend>{t.war}</legend>
+          <WarPicker label={t.ofWar} none={t.noWar} wars={wars} war={war} onChoose={setWar} />
+          <WarDates wars={wars} war={war} from={when.from} to={when.to} />
+          {kind === 'BATTLE' && (
             <label className="field">
-              {t.calendar}
+              {t.ofSiege}
               <select
-                value={calendar}
-                onChange={({ target }) => setCalendar(target.value as Calendar)}
+                value={siege?.slug ?? ''}
+                onChange={({ target }) =>
+                  setSiege(sieges.find((one) => one.slug === target.value) ?? null)
+                }
               >
-                <option value="julian">{t.calendars.julian}</option>
-                <option value="gregorian">{t.calendars.gregorian}</option>
+                <option value="">{t.noSiege}</option>
+                {/* The one of an old change may no longer be on the map. */}
+                {siege && !sieges.some((one) => one.slug === siege.slug) && (
+                  <option value={siege.slug}>{siege.name}</option>
+                )}
+                {sieges.map((one) => (
+                  <option key={one.slug} value={one.slug}>
+                    {`${one.name} (${formatYear(one.first.year)})`}
+                  </option>
+                ))}
               </select>
-              <small>{t.calendarHint}</small>
+              <small>{t.ofSiegeHint}</small>
             </label>
           )}
         </fieldset>
@@ -297,7 +305,7 @@ export function EventEditor({ change }: { change: ChangeOf<'EventChange'> | null
       <section className="map-column" aria-label={t.place}>
         <PlaceMap
           tilesUrl={TILES_URL}
-          year={first.year}
+          year={when.from}
           place={toPlace(point)}
           tool={readOnly ? 'choose' : 'place'}
           onChoose={() => {}}

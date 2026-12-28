@@ -1,5 +1,15 @@
 import { queries } from '@histograph/contracts';
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { Dating } from '@histograph/domain';
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   LAYERS,
   type Layer,
@@ -23,6 +33,7 @@ import {
   type Relief,
   type Route,
   type Territory,
+  type War,
 } from './data.ts';
 import { DisputeCard } from './dispute-card.tsx';
 import { EventCard } from './event-card.tsx';
@@ -34,6 +45,7 @@ import { StateSearch } from './state-search.tsx';
 import { formatArea, formatDating, formatPeriod, t } from './text.ts';
 import { Timeline } from './timeline.ts';
 import { TimelineBar } from './timeline-bar.tsx';
+import { partsOf, sidesIn, WarCard } from './war-card.tsx';
 
 interface Loaded {
   manifest: Manifest;
@@ -84,6 +96,8 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const [routeSlug, setRouteSlug] = useState<string>();
   const [events, setEvents] = useState<HistoricalEvent[]>([]);
   const [eventSlug, setEventSlug] = useState<string>();
+  const [wars, setWars] = useState<War[]>([]);
+  const [warSlug, setWarSlug] = useState<string>();
   /** Only one card is open. */
   const closeCards = useCallback(() => {
     setSelected(undefined);
@@ -92,6 +106,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     setPlaceName(undefined);
     setRouteSlug(undefined);
     setEventSlug(undefined);
+    setWarSlug(undefined);
   }, []);
   const selectState = useCallback(
     (territory: Territory | null | undefined) => {
@@ -189,7 +204,10 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         onSelectEvent: selectEvent,
         onDisputes: setDisputes,
         onRoutes: setRoutes,
-        onEvents: setEvents,
+        onEvents: (all, allWars) => {
+          setEvents(all);
+          setWars(allWars);
+        },
         onPlaceNames: (kind, all) => setPlaceNames((current) => ({ ...current, [kind]: all })),
         onRelief: setRelief,
         hidden: off,
@@ -293,7 +311,6 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
 
   useEffect(() => {
     if (!ready) return;
-    map.current?.highlight(evolving ?? null);
     if (!evolving) return;
     const controller = new AbortController();
     ask(apiUrl, queries.StateExtent, { slug: evolving }, controller.signal).then(
@@ -311,6 +328,19 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     );
     return () => controller.abort();
   }, [ready, evolving, apiUrl]);
+
+  // The sides of the war that is open, or of the one of the battle that is.
+  const showsWars = !hidden.includes('events');
+  const seenWar = useMemo(() => {
+    const seen = warSlug ?? events.find(({ slug }) => slug === eventSlug)?.war;
+    return showsWars ? wars.find(({ slug }) => slug === seen) : undefined;
+  }, [wars, events, warSlug, eventSlug, showsWars]);
+  useEffect(() => {
+    if (!ready) return;
+    const sides = seenWar && inYear([seenWar], year).length ? sidesIn(seenWar, year) : null;
+    // Without any of them on the map, everything would be dim.
+    map.current?.highlight(evolving ? new Map([[evolving, 0]]) : sides?.size ? sides : null);
+  }, [ready, evolving, seenWar, year]);
 
   const evolve = (slug: string, periods: Period[] | null) => {
     setPlaying(false);
@@ -416,6 +446,22 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     selectEvent(event);
     map.current?.focusPoint(event);
   };
+  const currentWars = hidden.includes('events') ? [] : inYear(wars, year);
+  const openWar = currentWars.find(({ slug }) => slug === warSlug);
+  const goToWar = (war: War) => {
+    if (!currentWars.includes(war)) changeYear(loaded?.timeline.clamp(war.from) ?? war.from);
+    closeCards();
+    setWarSlug(war.slug);
+    const parts = partsOf(wars, war.slug);
+    const covered = panels.current?.offsetWidth ?? 0;
+    const isWide = covered < (container.current?.clientWidth ?? 0) / 2;
+    map.current?.focusPoints(
+      events
+        .filter((event) => event.war !== null && parts.has(event.war))
+        .map(({ point }) => point),
+      isWide ? covered : 0,
+    );
+  };
 
   const notice = !territories
     ? undefined
@@ -459,6 +505,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
                 openPlaceName?.name ??
                 openRoute?.name ??
                 openEvent?.name ??
+                openWar?.name ??
                 selected?.name ??
                 (selected === null && t.nothingHere)}
             </p>
@@ -515,10 +562,29 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               <CloseButton onClose={() => setEventSlug(undefined)} />
               <EventCard
                 event={openEvent}
+                war={wars.find(({ slug }) => slug === openEvent.war)}
+                events={events}
+                onGoToWar={goToWar}
+                onGoToEvent={goToEvent}
                 year={year}
                 states={territories}
                 onGo={go}
                 onGoToCity={(slug) => goToCity(slug, year)}
+              />
+            </section>
+          )}
+          {openWar && territories && (
+            <section className="atlas-panel atlas-selection">
+              <CloseButton onClose={() => setWarSlug(undefined)} />
+              <WarCard
+                war={openWar}
+                wars={wars}
+                events={events}
+                year={year}
+                states={territories}
+                onGo={go}
+                onGoToWar={goToWar}
+                onGoToEvent={goToEvent}
               />
             </section>
           )}
@@ -546,6 +612,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               placeNames={currentPlaceNames}
               routes={currentRoutes}
               events={currentEvents}
+              wars={currentWars}
               onChoose={(territory) => {
                 selectState(territory);
                 map.current?.focus(territory);
@@ -563,10 +630,17 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
                 map.current?.focusRoute(chosen);
               }}
               onChooseEvent={goToEvent}
+              onChooseWar={goToWar}
             />
           )}
-          {!hidden.includes('events') && events.length > 0 && (
-            <EventList events={events} open={openEvent?.slug} onChoose={goToEvent} />
+          {!hidden.includes('events') && events.length + wars.length > 0 && (
+            <EventList
+              events={events}
+              wars={wars}
+              open={(openEvent ?? openWar)?.slug}
+              onChoose={goToEvent}
+              onChooseWar={goToWar}
+            />
           )}
           {ready && <LayerList hidden={hidden} onToggle={toggle} />}
         </div>
@@ -666,22 +740,26 @@ function StateList({
   placeNames,
   routes,
   events,
+  wars,
   onChoose,
   onChooseDispute,
   onChoosePlaceName,
   onChooseRoute,
   onChooseEvent,
+  onChooseWar,
 }: {
   territories: Territory[];
   disputes: Dispute[];
   placeNames: { kind: PlaceNameKind; placeNames: PlaceName[] }[];
   routes: Route[];
   events: HistoricalEvent[];
+  wars: War[];
   onChoose: (territory: Territory) => void;
   onChooseDispute: (dispute: Dispute) => void;
   onChoosePlaceName: (kind: PlaceNameKind, placeName: PlaceName) => void;
   onChooseRoute: (route: Route) => void;
   onChooseEvent: (event: HistoricalEvent) => void;
+  onChooseWar: (war: War) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -708,7 +786,8 @@ function StateList({
       {open && (
         <>
           <NamedList title={t.disputes} all={disputes} onChoose={onChooseDispute} />
-          <NamedList title={t.layer.events} all={events} onChoose={onChooseEvent} />
+          <NamedList title={t.wars} all={wars} onChoose={onChooseWar} />
+          <NamedList title={t.events} all={events} onChoose={onChooseEvent} />
           <NamedList title={t.layer.routes} all={routes} onChoose={onChooseRoute} />
           {placeNames.map(({ kind, placeNames: all }) => (
             <NamedList
@@ -727,33 +806,58 @@ function StateList({
 /** All of them, because most are only on the map for a year, and nobody would find them. */
 function EventList({
   events,
+  wars,
   open,
   onChoose,
+  onChooseWar,
 }: {
   events: HistoricalEvent[];
+  wars: War[];
   /** The slug of the one with its card open. */
   open: string | undefined;
   onChoose: (event: HistoricalEvent) => void;
+  onChooseWar: (war: War) => void;
 }) {
   return (
     <details className="atlas-panel">
       <summary>
-        {t.allEvents} ({events.length})
+        {t.allEvents} ({events.length + wars.length})
       </summary>
+      <DatedList title={t.wars} all={wars} open={open} onChoose={onChooseWar} />
+      <DatedList title={t.events} all={events} open={open} onChoose={onChoose} />
+    </details>
+  );
+}
+
+function DatedList<One extends Dating & { slug: string; name: string }>({
+  title,
+  all,
+  open,
+  onChoose,
+}: {
+  title: string;
+  all: One[];
+  open: string | undefined;
+  onChoose: (one: One) => void;
+}) {
+  if (!all.length) return null;
+  return (
+    <>
+      <h2>{title}</h2>
       <ul>
-        {events.map((event) => (
-          <li key={event.slug}>
+        {all.map((one) => (
+          <li key={one.slug}>
             <button
               type="button"
-              aria-current={event.slug === open || undefined}
-              onClick={() => onChoose(event)}
+              aria-current={one.slug === open || undefined}
+              onClick={() => onChoose(one)}
             >
-              {event.name} <small>{formatDating(event)}</small>
+              {one.name} <small>{formatDating(one)}</small>
             </button>
           </li>
         ))}
       </ul>
-    </details>
+    </>
   );
 }
 

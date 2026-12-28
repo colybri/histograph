@@ -2,6 +2,7 @@ import { fromPostgresYear, toHistoricalYear } from '@histograph/domain';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { writePage } from '../docs/model.ts';
 import { checkDatabase, createDatabase, type Database, migrate } from '../src/index.ts';
 import { startPostgis } from './postgis.ts';
 
@@ -43,4 +44,11 @@ it('fails when the database is unreachable', async () => {
   const unreachable = createDatabase('postgres://nobody@127.0.0.1:1/none');
   await expect(checkDatabase(unreachable)).rejects.toThrow();
   await unreachable.destroy();
+});
+
+// To write it again: pnpm docs:model
+it('has the page of the data model up to date', async () => {
+  await expect(await writePage(database)).toMatchFileSnapshot(
+    '../../../docs/architecture/data-model.html',
+  );
 });

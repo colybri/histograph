@@ -88,6 +88,7 @@ query Change($id: ID!) {
     }
     ... on EventChange {
       eventKind
+      forms
       eventName
       eventEnglishName
       holds
@@ -95,6 +96,10 @@ query Change($id: ID!) {
       latitude
       citySlug
       cityName
+      ofWarSlug
+      ofWarName
+      ofSiegeSlug
+      ofSiegeName
       first {
         year
         month
@@ -114,6 +119,45 @@ query Change($id: ID!) {
         slug
         leaders
         won
+      }
+    }
+    ... on WarChange {
+      warKind
+      warName
+      warEnglishName
+      holds
+      first {
+        year
+        month
+        day
+      }
+      last {
+        year
+        month
+        day
+      }
+      approximate
+      calendar
+      parentSlug
+      parentName
+      result
+      sides {
+        name
+        won
+        members {
+          name
+          slug
+          joined {
+            year
+            month
+            day
+          }
+          withdrew {
+            year
+            month
+            day
+          }
+        }
       }
     }
     ... on KindChange {

@@ -1,4 +1,4 @@
-import type { Dating } from '@histograph/domain';
+import type { Dating, HistoricalDate } from '@histograph/domain';
 
 /** Mirrors what the worker publishes in apps/worker/src/tiles. Years are astronomical. */
 export interface Epoch {
@@ -17,6 +17,7 @@ export interface Manifest {
   ethnonyms?: string;
   routes?: string;
   events?: string;
+  wars?: string;
   epochs: Epoch[];
   sources: { title: string; url: string; license: string; attribution: string }[];
 }
@@ -151,6 +152,8 @@ export interface HistoricalEvent extends Dating {
   slug: string;
   name: string;
   kind: EventKind;
+  /** How a battle was fought. */
+  forms: ('land' | 'naval' | 'air' | 'bombardment')[];
   point: [longitude: number, latitude: number];
   /** The years of its dates. */
   from: number;
@@ -158,6 +161,10 @@ export interface HistoricalEvent extends Dating {
   /** The city where it happened. */
   place: { slug: string; name: string } | null;
   result: string | null;
+  /** The address of its war. */
+  war: string | null;
+  /** The address of the siege that a battle was part of. */
+  siege: string | null;
   parties: EventParty[];
   source: string;
   reference: string | null;
@@ -171,6 +178,33 @@ export interface EventParty {
   state: string | null;
   leaders: string | null;
   won: boolean;
+}
+
+/** A conflict that lasts for a time, and can be part of a larger one. */
+export interface War extends Dating {
+  slug: string;
+  name: string;
+  kind: 'war' | 'civil_war' | 'revolt' | 'other';
+  /** The years of its dates. */
+  from: number;
+  to: number;
+  /** The address of the larger one. */
+  parent: string | null;
+  result: string | null;
+  sides: { name: string; won: boolean; members: WarMember[] }[];
+  source: string;
+  reference: string | null;
+}
+export interface WarMember {
+  name: string;
+  /** The address of its state or its region, or null if it is not on the map. */
+  state: string | null;
+  /** Null if it was there from the start, or until the end. */
+  joined: HistoricalDate | null;
+  withdrew: HistoricalDate | null;
+  /** The years that it was in. */
+  from: number;
+  to: number;
 }
 
 export interface Disputes {
@@ -263,6 +297,10 @@ export const fetchEvents = async (
   tilesUrl: string,
   { events }: Manifest,
 ): Promise<HistoricalEvent[]> => (events ? fetchJson(`${tilesUrl}/${events}`) : []);
+
+/** In the order in which they started. */
+export const fetchWars = async (tilesUrl: string, { wars }: Manifest): Promise<War[]> =>
+  wars ? fetchJson(`${tilesUrl}/${wars}`) : [];
 
 export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
   readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));

@@ -1,0 +1,13 @@
+query Wars {
+  wars {
+    slug
+    kind
+    name
+    first {
+      year
+    }
+    last {
+      year
+    }
+  }
+}

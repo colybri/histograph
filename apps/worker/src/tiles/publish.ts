@@ -10,6 +10,7 @@ import { buildRoutes } from './routes.ts';
 import type { Storage } from './storage.ts';
 import { buildEpoch, prepareTerritories, readPeriods } from './territories.ts';
 import { heaviestTile } from './tile-size.ts';
+import { buildWars } from './wars.ts';
 
 /** The only file with a fixed name. It says where the others are. */
 export interface Manifest {
@@ -20,6 +21,7 @@ export interface Manifest {
   ethnonyms: string;
   routes: string;
   events: string;
+  wars: string;
   /** In order, and without gaps. Without files, there is no data for those years. */
   epochs: { from: number; to: number; files: { tiles: string; index: string } | null }[];
   sources: { title: string; url: string; license: string; attribution: string }[];
@@ -76,6 +78,7 @@ async function publish(
   const ethnonyms = await upload.json('ethnonyms', await buildPlaceNames(database, 'ethnonym'));
   const routes = await upload.json('routes', await buildRoutes(database));
   const events = await upload.json('events', await buildEvents(database));
+  const wars = await upload.json('wars', await buildWars(database));
 
   // One connection, because the prepared territories live in a temporary table. Tippecanoe
   // already uses every processor, so building several epochs at once would not be faster.
@@ -118,7 +121,7 @@ async function publish(
     .orderBy('code')
     .execute();
   await upload.manifest({
-    ...{ base, cities, disputes, toponyms, ethnonyms, routes, events },
+    ...{ base, cities, disputes, toponyms, ethnonyms, routes, events, wars },
     ...{ epochs, sources },
   });
   return { epochs: built, bytes: upload.bytes, heaviestTile: upload.heaviestTile };

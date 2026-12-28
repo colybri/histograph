@@ -44,6 +44,10 @@ query Changes($first: Int!, $skip: Int, $batch: ID) {
       eventKind
       holds
     }
+    ... on WarChange {
+      warKind
+      holds
+    }
     ... on RelationChange {
       typeName
       holds
