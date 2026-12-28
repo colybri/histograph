@@ -12,7 +12,9 @@ export default defineConfig({
   // Without a graphics card, several maps at once slow each other down. In continuous integration
   // the site is already built, which leaves room for one more.
   workers: ci ? 3 : 2,
-  timeout: 60_000,
+  // Some machines of the continuous integration are half as fast as others, and a journey with two
+  // maps already takes 45 seconds in a fast one.
+  timeout: 120_000,
   expect: {
     timeout: 20_000,
     // The edges of letters and borders change a little between machines.

@@ -22,6 +22,7 @@ import {
   type ColourChange,
   canDelete,
   canEdit,
+  type DescriptionChange,
   type DisputeChange,
   deleteChange,
   type EventChange,
@@ -40,6 +41,7 @@ import {
   saveCampaignChange,
   saveCityChange,
   saveColourChange,
+  saveDescriptionChange,
   saveDisputeChange,
   saveEventChange,
   saveKindChange,
@@ -71,6 +73,7 @@ import {
   type Entity,
   extentOf,
   findEntity,
+  isPlace,
   type Relation,
   searchEntities,
   type Territory,
@@ -113,7 +116,7 @@ import {
   statesOfRoute,
   statesOfRouteChange,
 } from './routes.ts';
-import { type Stage, stagesOfChange } from './stages.ts';
+import { MAX_DESCRIPTION, type Stage, stagesOfChange } from './stages.ts';
 import { transferRegion } from './transfers.ts';
 import { findWar, listWars, sidesOf, type War, type WarMember, type WarSide } from './wars.ts';
 
@@ -180,11 +183,15 @@ const EntityKind = builder.enumType('EntityKind', {
       description: 'A part of a state, such as a county. It can go from one state to another.',
     },
     CITY: { value: 'city' },
+    SITE: {
+      value: 'site',
+      description: 'A place with remains that is not a city, such as a necropolis or a mine.',
+    },
   },
 } as const);
 
 const CitySince = builder.enumType('CitySince', {
-  description: 'What is known of the first year of a city.',
+  description: 'What is known of the first year of a city or of a site.',
   values: {
     FOUNDED: { value: 'founded' },
     RECORDED: { value: 'recorded', description: 'The oldest text that mentions it.' },
@@ -225,7 +232,7 @@ const TerritoryType = builder.objectRef<Territory>('Territory').implement({
 });
 
 const CityType = builder.objectRef<City & { id: string }>('City').implement({
-  description: `What only cities have. ${YEAR}`,
+  description: `What only cities and sites have. ${YEAR}`,
   fields: (t) => ({
     longitude: t.exposeFloat('longitude'),
     latitude: t.exposeFloat('latitude'),
@@ -257,6 +264,10 @@ const StageType = builder.objectRef<Stage>('Stage').implement({
     englishName: t.exposeString('englishName'),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
+    description: t.exposeString('description', {
+      nullable: true,
+      description: 'What happened in it, in Spanish.',
+    }),
     parent: t.exposeInt('parent', {
       nullable: true,
       description: 'The position in the list, from 0, of the one that it is inside of.',
@@ -341,13 +352,25 @@ const DatedNameType = builder.objectRef<DatedName>('DatedName').implement({
 });
 
 EntityType.implement({
-  description: 'A state, a region, a name that groups several states, or a city.',
+  description: 'A state, a region, a name that groups several states, a city or a site.',
   fields: (t) => ({
     kind: t.field({ type: EntityKind, resolve: ({ kind }) => kind }),
     slug: t.exposeString('slug', { description: 'Identifies it in addresses.' }),
     name: t.exposeString('name', { description: 'In Spanish, or in English if there is none.' }),
     englishName: t.exposeString('englishName', { nullable: true }),
     wikidataId: t.exposeString('wikidataId', { nullable: true }),
+    isCulture: t.exposeBoolean('isCulture', {
+      description:
+        'An archaeological culture: a state whose name and borders come from its remains.',
+    }),
+    description: t.exposeString('description', { nullable: true, description: 'In Spanish.' }),
+    descriptionCitation: t.field({
+      type: CitationType,
+      nullable: true,
+      description: 'Where the description comes from.',
+      resolve: ({ id, description }, _args, { loaders }) =>
+        description === null ? null : loaders.descriptionCitation.load(id),
+    }),
     colour: t.field({
       type: ColourType,
       nullable: true,
@@ -357,16 +380,16 @@ EntityType.implement({
     firstYear: t.int({
       nullable: true,
       description:
-        'When its known territory begins, or the first year that is known of a city. Nothing for a group of states.',
+        'When its known territory begins, or the first year that is known of a city or of a site. Nothing for a group of states.',
       resolve: async ({ id, kind }, _args, { loaders }) =>
-        kind === 'city'
+        isPlace({ kind })
           ? ((await loaders.city.load(id))?.from ?? null)
           : ((await loaders.territories.load(id)).at(0)?.from ?? null),
     }),
     lastYear: t.int({
       nullable: true,
       resolve: async ({ id, kind }, _args, { loaders }) =>
-        kind === 'city'
+        isPlace({ kind })
           ? ((await loaders.city.load(id))?.to ?? null)
           : ((await loaders.territories.load(id)).at(-1)?.to ?? null),
     }),
@@ -375,8 +398,23 @@ EntityType.implement({
       nullable: true,
       description: 'Nothing for a state.',
       resolve: async ({ id, kind }, _args, { loaders }) => {
-        const city = kind === 'city' ? await loaders.city.load(id) : null;
+        const city = isPlace({ kind }) ? await loaders.city.load(id) : null;
         return city && { ...city, id };
+      },
+    }),
+    sites: t.field({
+      type: StateCities,
+      nullable: true,
+      description: 'The same as `cities`, with its sites.',
+      args: {
+        year: t.arg.int({ required: true }),
+        first: t.arg.int({ defaultValue: 10 }),
+      },
+      complexity: ({ first }) => ({ field: 50, multiplier: first ?? 10 }),
+      resolve: (entity, { year, first }, { database }) => {
+        if (isPlace(entity)) return null;
+        const many = page(first ?? 10, MAX_PAGE);
+        return citiesOf(database, entity.id, checkYear(year), many, 'site');
       },
     }),
     cities: t.field({
@@ -390,7 +428,7 @@ EntityType.implement({
       // It is a query of its own for each state, so it weighs more than the fields that are not.
       complexity: ({ first }) => ({ field: 50, multiplier: first ?? 10 }),
       resolve: ({ id, kind }, { year, first }, { database }) => {
-        if (kind === 'city') return null;
+        if (isPlace({ kind })) return null;
         return citiesOf(database, id, checkYear(year), page(first ?? 10, MAX_PAGE));
       },
     }),
@@ -402,7 +440,7 @@ EntityType.implement({
       // Up to 150 KB, and one query for each state.
       complexity: 100,
       resolve: ({ id, kind }, { year }, { database }) =>
-        kind === 'city' ? null : bordersOf(database, id, checkYear(year)),
+        isPlace({ kind }) ? null : bordersOf(database, id, checkYear(year)),
     }),
     largest: t.field({
       type: TerritoryType,
@@ -528,6 +566,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       ...{ state: 'StateChange', city: 'CityChange', relation: 'RelationChange' },
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
       ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
+      description: 'DescriptionChange',
       ...{ placeName: 'PlaceNameChange', route: 'RouteChange', event: 'EventChange' },
       war: 'WarChange',
       campaign: 'CampaignChange',
@@ -625,6 +664,8 @@ const StateChangeType = builder.objectRef<StateChange>('StateChange').implement(
   interfaces: [ChangeType],
   fields: (t) => ({
     isRegion: t.boolean({ resolve: ({ entityKind }) => entityKind === 'region' }),
+    isCulture: t.exposeBoolean('isCulture'),
+    newDescription: t.exposeString('newDescription', { nullable: true, description: ONLY_NEW }),
     englishName: t.exposeString('englishName', { nullable: true, description: ONLY_NEW }),
     wikidataId: t.exposeString('wikidataId', { nullable: true, description: ONLY_NEW }),
     borderPrecision: t.field({
@@ -656,9 +697,11 @@ const StateChangeType = builder.objectRef<StateChange>('StateChange').implement(
   }),
 });
 builder.objectRef<CityChange>('CityChange').implement({
-  description: 'The city was there in those years.',
+  description: 'The city or the site was there in those years.',
   interfaces: [ChangeType],
   fields: (t) => ({
+    isSite: t.boolean({ resolve: ({ entityKind }) => entityKind === 'site' }),
+    newDescription: t.exposeString('newDescription', { nullable: true, description: ONLY_NEW }),
     englishName: t.exposeString('englishName', { nullable: true, description: ONLY_NEW }),
     wikidataId: t.exposeString('wikidataId', { nullable: true, description: ONLY_NEW }),
     longitude: t.exposeFloat('longitude'),
@@ -704,10 +747,22 @@ builder.objectRef<NameChange>('NameChange').implement({
   }),
 });
 builder.objectRef<KindChange>('KindChange').implement({
-  description: 'It is a region and not a state, or the other way round, in all its years.',
+  description:
+    'In all its years, it is a region and not a state, or the other way round. Or it is, or not, an archaeological culture.',
   interfaces: [ChangeType],
   fields: (t) => ({
     isRegion: t.boolean({ resolve: ({ newKind }) => newKind === 'region' }),
+    isCulture: t.exposeBoolean('newCulture'),
+  }),
+});
+builder.objectRef<DescriptionChange>('DescriptionChange').implement({
+  description: 'What the map says of a state, a region, a city or a site.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    description: t.exposeString('description', {
+      nullable: true,
+      description: 'In Spanish. Nothing to take it away.',
+    }),
   }),
 });
 builder.objectRef<MergeChange>('MergeChange').implement({
@@ -1268,6 +1323,9 @@ const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement
     regions: t.exposeBoolean('regions', {
       description: 'Whether it can also go from a region, instead of from `subject`.',
     }),
+    sites: t.exposeBoolean('sites', {
+      description: 'Whether it can also go from a site, instead of from `subject`.',
+    }),
     object: t.field({
       type: EntityKind,
       resolve: ({ object_kind }) => object_kind as Entity['kind'],
@@ -1275,9 +1333,12 @@ const RelationKinds = builder.objectRef<RelationKind>('RelationKinds').implement
   }),
 });
 
+const DESCRIPTION = `What its card says, in Spanish. Up to ${MAX_DESCRIPTION} characters.`;
 const NewState = builder.inputType('NewState', {
   fields: (t) => ({
     isRegion: t.boolean({ description: 'A region, and not a state.' }),
+    isCulture: t.boolean({ description: 'An archaeological culture. Only a state can be one.' }),
+    description: t.string({ description: DESCRIPTION }),
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string({ required: true }),
     wikidataId: t.string(),
@@ -1285,6 +1346,8 @@ const NewState = builder.inputType('NewState', {
 });
 const NewCity = builder.inputType('NewCity', {
   fields: (t) => ({
+    isSite: t.boolean({ description: 'A site, and not a city.' }),
+    description: t.string({ description: DESCRIPTION }),
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string({ required: true }),
     wikidataId: t.string(),
@@ -1311,7 +1374,7 @@ const StateChangeInput = builder.inputType('StateChangeInput', {
   }),
 });
 const CityChangeInput = builder.inputType('CityChangeInput', {
-  description: `It has either \`slug\` or \`newCity\`. ${YEAR}`,
+  description: `Of a city or of a site. It has either \`slug\` or \`newCity\`. ${YEAR}`,
   fields: (t) => ({
     slug: t.string(),
     newCity: t.field({ type: NewCity }),
@@ -1359,6 +1422,21 @@ const KindChangeInput = builder.inputType('KindChangeInput', {
   fields: (t) => ({
     slug: t.string({ required: true }),
     isRegion: t.boolean({ required: true, description: 'If not, it is a state.' }),
+    isCulture: t.boolean({
+      description:
+        'An archaeological culture. Only a state can be one, and without this it stays as it was.',
+    }),
+    note: t.string(),
+  }),
+});
+const DescriptionChangeInput = builder.inputType('DescriptionChangeInput', {
+  fields: (t) => ({
+    slug: t.string({
+      required: true,
+      description: 'Of a state, a region, a city or a site.',
+    }),
+    description: t.string({ description: `${DESCRIPTION} Nothing to take away the one it has.` }),
+    source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),
 });
@@ -1575,6 +1653,9 @@ const StageInput = builder.inputType('StageInput', {
   fields: (t) => ({
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string({ required: true }),
+    description: t.string({
+      description: `What happened in it, in Spanish. Up to ${MAX_DESCRIPTION} characters.`,
+    }),
     from: t.int({ required: true }),
     to: t.int({ required: true }),
     parent: t.int({
@@ -2074,6 +2155,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: KindChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         saveKindChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveDescriptionChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: DescriptionChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveDescriptionChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveColourChange: t.field({
       type: ChangeType,

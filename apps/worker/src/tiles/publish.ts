@@ -17,6 +17,7 @@ import { buildWars } from './wars.ts';
 export interface Manifest {
   base: string;
   cities: string;
+  sites: string;
   disputes: string;
   toponyms: string;
   ethnonyms: string;
@@ -75,6 +76,7 @@ async function publish(
   previous: { epochs: Manifest['epochs']; changed: readonly Period[] } | null,
 ): Promise<PublishSummary> {
   const cities = await upload.json('cities', await buildCities(database));
+  const sites = await upload.json('sites', await buildCities(database, 'site'));
   const disputes = await upload.json('disputes', await buildDisputes(database));
   const toponyms = await upload.json('toponyms', await buildPlaceNames(database, 'toponym'));
   const ethnonyms = await upload.json('ethnonyms', await buildPlaceNames(database, 'ethnonym'));
@@ -124,7 +126,7 @@ async function publish(
     .orderBy('code')
     .execute();
   await upload.manifest({
-    ...{ base, cities, disputes, toponyms, ethnonyms, routes, events, wars, campaigns },
+    ...{ base, cities, sites, disputes, toponyms, ethnonyms, routes, events, wars, campaigns },
     ...{ epochs, sources },
   });
   return { epochs: built, bytes: upload.bytes, heaviestTile: upload.heaviestTile };

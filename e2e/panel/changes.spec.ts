@@ -117,7 +117,9 @@ test('does not change the years under the hands of whoever writes them', async (
 });
 
 test('changes the borders and the relations of a state from its card', async ({ page }) => {
-  await page.getByLabel('Buscar un estado, una región o una ciudad').fill('reino de francia');
+  await page
+    .getByLabel('Buscar un estado, una región, una ciudad o un yacimiento')
+    .fill('reino de francia');
   await page.getByRole('button', { name: /^Reino de Francia 990/ }).click();
   await expect(page.getByRole('heading', { name: 'Reino de Francia' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Nombres' })).toContainText('Kingdom of France');
@@ -239,15 +241,15 @@ test('proposes a region and chooses the state that had it', async ({ page }) => 
 });
 
 test('turns a state into a region', async ({ page }) => {
-  await openForm(page, 'Convertir un estado en región, o al revés');
+  await openForm(page, 'Convertir en estado, región o cultura arqueológica');
   await page.getByLabel('Buscar un estado o una región').fill('condado de blois');
   await page.getByRole('button', { name: /^Condado de Blois/ }).click();
-  await expect(page.getByText('Pasará a ser una región.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Región' })).toBeChecked();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Pasará a ser una región.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Región' })).toBeChecked();
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();
   await expect(row(page, 'Condado de Blois').first()).toContainText('Pasa a ser región');
 });
@@ -260,7 +262,7 @@ test('passes a region to another state, with the borders of both', async ({ page
   // The transfer is also in the page, in the list of the ones that go together.
   const turned = row(page, COUNTY).filter({ hasText: 'Pasa a ser región' }).first();
   const published = page.getByText('Publicado', { exact: true });
-  await openForm(page, 'Convertir un estado en región, o al revés');
+  await openForm(page, 'Convertir en estado, región o cultura arqueológica');
   await page.getByLabel('Buscar un estado o una región').fill(COUNTY);
   await page.getByRole('button', { name: new RegExp(`^${COUNTY}`) }).click();
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
@@ -349,6 +351,75 @@ test('moves a city that is on the map, and places a new one', async ({ page }) =
   await expect(page.getByLabel('Latitud')).toHaveValue('36.53');
 });
 
+test('publishes a site with its description, sees it on its layer, and takes it off', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const name = `Mina de prueba ${info.project.name} ${Date.now().toString(36)}`;
+  await open(page, 'Cambiar un yacimiento');
+  await page.getByLabel('Uno nuevo').check();
+  await page.getByLabel('Nombre en español').fill(name);
+  await page.getByLabel('Nombre en inglés').fill(name);
+  await page.getByRole('textbox', { name: 'Descripción' }).fill('Una mina de cobre.');
+  await page.getByLabel('Primer año', { exact: true }).fill('100');
+  await page.getByLabel('Último año', { exact: true }).fill('200');
+  await page.getByLabel('Latitud').fill('37.5');
+  await page.getByLabel('Longitud').fill('-3.5');
+  await page.getByLabel('Título').fill('Un atlas');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  const change = page.url();
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(row(page, name).first()).toContainText('Yacimiento nuevo');
+  await page.goto(change);
+  await expect(comparison(page)).toContainText('Una mina de cobre.');
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(row(page, name).first()).toContainText('Publicado');
+  await expect(row(page, name).first()).not.toContainText('actualizando', { timeout: 100_000 });
+
+  await page.goto(`${process.env.MAP_URL ?? 'http://localhost:4321'}/?year=150`);
+  await page.getByLabel('Buscar').fill(name);
+  await page.getByRole('button', { name: new RegExp(`^${name} \\(yacimiento\\)`) }).click();
+  await expect(page.getByText('Una mina de cobre.')).toBeVisible();
+  await expect(page.getByText('Pertenecía a')).toBeVisible();
+
+  await page.goto(change);
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(row(page, name).first()).toContainText('Deshecho');
+});
+
+test('describes a state, and says that it is an archaeological culture', async ({ page }) => {
+  await openForm(page, 'Cambiar una descripción');
+  await page.getByLabel(/^Buscar un estado, una región, una ciudad/).fill('imperio inca');
+  await page
+    .getByRole('button', { name: /^Imperio inca/ })
+    .first()
+    .click();
+  await page.getByRole('textbox', { name: 'Descripción' }).fill('Tenía 40.000 km de caminos.');
+  await page.getByLabel('Título').fill('Un atlas');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Descripción' })).toHaveValue(
+    'Tenía 40.000 km de caminos.',
+  );
+
+  await page.getByRole('link', { name: 'Cambios', exact: true }).click();
+  await openForm(page, 'Convertir en estado, región o cultura arqueológica');
+  await page.getByLabel('Buscar un estado o una región').fill('imperio inca');
+  await page
+    .getByRole('button', { name: /^Imperio inca/ })
+    .first()
+    .click();
+  await page.getByRole('radio', { name: 'Cultura arqueológica' }).check();
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Cultura arqueológica' })).toBeChecked();
+});
+
 test('says that a relation did not exist', async ({ page }) => {
   await openForm(page, 'Cambiar una relación');
   await page.getByLabel('Tipo de relación').selectOption('Capital de');
@@ -374,7 +445,9 @@ test('says that a relation did not exist', async ({ page }) => {
 
 test('changes a name and a colour', async ({ page }) => {
   await openForm(page, 'Cambiar un nombre');
-  await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
+  await page
+    .getByLabel('Buscar un estado, una región, una ciudad o un yacimiento')
+    .fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await expect(page.getByText('Ahora se llama Imperio romano')).toBeVisible();
   await expect(page.getByLabel('Primer año', { exact: true })).toHaveValue('31');
@@ -392,7 +465,9 @@ test('changes a name and a colour', async ({ page }) => {
   await expect(row(page, `Imperio romano\\s*Cambiar un nombre: ${name}`)).toBeVisible();
 
   await openForm(page, 'Cambiar un nombre');
-  await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
+  await page
+    .getByLabel('Buscar un estado, una región, una ciudad o un yacimiento')
+    .fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await page.getByLabel('Título').fill('Un atlas');
   await page.getByLabel('Nombre en español').fill(name);

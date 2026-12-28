@@ -28,7 +28,7 @@
     },
     "EDITOR": {
       "name": "Editor",
-      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, sus relaciones, sus nombres, sus colores, los topónimos, los etnónimos, las rutas, los sucesos, las guerras, las campañas y las zonas en disputa, y los envía a revisión."
+      "can": "Prepara cambios en los estados, sus etapas, las regiones, las ciudades, los yacimientos, sus relaciones, sus descripciones, sus nombres, sus colores, los topónimos, los etnónimos, las rutas, los sucesos, las guerras, las campañas y las zonas en disputa, y los envía a revisión."
     },
     "ADMIN": {
       "name": "Administrador",
@@ -182,14 +182,12 @@
   "card": "Ficha",
   "cardOf": "Ficha de",
   "backToCard": "Volver a la ficha",
-  "findCard": "Buscar un estado, una región o una ciudad",
+  "findCard": "Buscar un estado, una región, una ciudad o un yacimiento",
   "findCardHint": "Su ficha reúne lo que hay en el mapa, y desde ella se cambia cada cosa.",
   "findAnother": "Buscar otra ficha",
   "cardNotFound": "No hay nada en el mapa con ese identificador.",
   "identifier": "Identificador",
   "wholeCard": "Cambios de toda la ficha",
-  "turnIntoRegion": "Convertir en región",
-  "turnIntoState": "Convertir en estado",
   "mergeWithOthers": "Unir otros estados a este",
   "passToAnother": "Pasar a otro estado",
   "names": "Nombres",
@@ -211,12 +209,14 @@
   "fromYear": "Desde",
   "newChangeGroups": [
     {
-      "name": "Estados, regiones y ciudades",
+      "name": "Estados, regiones y lugares",
       "pages": [
         "estado",
         "region",
         "ciudad",
+        "yacimiento",
         "nombre",
+        "descripcion",
         "etapas",
         "color",
         "relacion",
@@ -233,9 +233,11 @@
     "region": "Cambiar una región",
     "traspaso": "Pasar una región a otro estado",
     "union": "Unir varios estados en uno",
-    "clase": "Convertir un estado en región, o al revés",
+    "clase": "Convertir en estado, región o cultura arqueológica",
     "etapas": "Cambiar las etapas de un estado",
     "ciudad": "Cambiar una ciudad",
+    "yacimiento": "Cambiar un yacimiento",
+    "descripcion": "Cambiar una descripción",
     "relacion": "Cambiar una relación",
     "nombre": "Cambiar un nombre",
     "color": "Cambiar un color",
@@ -249,7 +251,9 @@
   "changeKinds": {
     "StateChange": ["Estado", "Estado nuevo"],
     "region": ["Región", "Región nueva"],
+    "culture": ["Estado", "Cultura arqueológica nueva"],
     "CityChange": ["Ciudad", "Ciudad nueva"],
+    "site": ["Yacimiento", "Yacimiento nuevo"],
     "DisputeChange": ["Zona en disputa", "Zona en disputa nueva"]
   },
   "kinds": {
@@ -277,6 +281,14 @@
       "find": "Buscar una ciudad",
       "orPress": "O púlsala en el mapa."
     },
+    "SITE": {
+      "name": "Yacimiento",
+      "which": "Qué yacimiento",
+      "existing": "Uno que ya está en el mapa",
+      "new": "Uno nuevo",
+      "find": "Buscar un yacimiento",
+      "orPress": "O púlsalo en el mapa."
+    },
     "GROUP": {
       "name": "Grupo",
       "find": "Buscar un grupo"
@@ -284,11 +296,23 @@
   },
   "ofRegion": "región",
   "findStateOrRegion": "Buscar un estado o una región",
+  "findCityOrSite": "Buscar una ciudad o un yacimiento",
+  "changeKind": "Cambiar qué es",
   "kindHint": "Conserva sus nombres, sus fronteras y sus vínculos. Una región toma el color del estado que la tuvo cada año, y sus ciudades pasan a ser de ese estado.",
-  "willBeRegion": "Pasará a ser una región.",
-  "willBeState": "Pasará a ser un estado.",
+  "culture": "Cultura arqueológica",
+  "isCulture": "Es una cultura arqueológica",
+  "cultureHint": "Sale en el mapa como cualquier estado, con esa etiqueta en su ficha. Es para lo que se conoce por sus restos, como El Argar.",
+  "willBe": "Pasa a ser",
+  "description": "Descripción (opcional)",
+  "descriptionHint": "Se lee en la ficha pública. Hasta 4000 caracteres.",
+  "descriptionTitle": "Descripción",
+  "noDescription": "Déjala vacía para quitar la que tiene.",
+  "ofSite": "yacimiento",
+  "ofCity": "ciudad",
+  "findDescribed": "Buscar un estado, una región, una ciudad o un yacimiento",
   "toRegion": "Pasa a ser región",
   "toState": "Pasa a ser estado",
+  "toCulture": "Pasa a ser cultura arqueológica",
   "transferHint": "Prepara a la vez el final de los vínculos que tenía, el nuevo, y las fronteras de los estados que la pierden y la ganan. Se guardan como borradores, para que los revises antes de enviarlos.",
   "prepareChanges": "Preparar los cambios",
   "newHolder": "Buscar el estado al que pasa",
@@ -543,6 +567,10 @@
     "choose": "Elegir una ciudad",
     "place": "Situar la ciudad"
   },
+  "siteTools": {
+    "choose": "Elegir un yacimiento",
+    "place": "Situar el yacimiento"
+  },
   "place": "Situación",
   "placeHint": "Pulsa en el mapa o escribe las coordenadas, en grados.",
   "latitude": "Latitud",
@@ -721,7 +749,7 @@
     "INVALID": "El valor no es válido."
   },
   "findSlug": "Encontrar un identificador",
-  "findAny": "Buscar un estado, una región o una ciudad",
+  "findAny": "Buscar un estado, una región, una ciudad o un yacimiento",
   "findSlugHint": "Elige uno para ver qué escribir en slug o en object.",
   "relationTypesHint": "Con ellos se dice qué unió a dos estados, regiones o ciudades. Los que añadas aparecen al preparar un cambio y, cuando se publique una relación de ese tipo, en las fichas del mapa.",
   "inverseName": "Al revés",

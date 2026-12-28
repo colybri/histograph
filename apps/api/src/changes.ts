@@ -23,7 +23,7 @@ import { isId } from './members.ts';
 import { type Period, toPeriod, years } from './period.ts';
 import type { PlaceName } from './place-names.ts';
 import { type RouteKind, readLine } from './routes.ts';
-import { readStages, type StageInput } from './stages.ts';
+import { MAX_DESCRIPTION, readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 import type { WarKind } from './wars.ts';
 
@@ -54,6 +54,7 @@ interface Common extends Period {
   /** Only for what is not on the map yet, like the next one. */
   englishName: string | null;
   wikidataId: string | null;
+  newDescription: string | null;
   sourceTitle: string;
   sourceUrl: string | null;
   locator: string;
@@ -63,12 +64,15 @@ interface Common extends Period {
 export interface StateChange extends Common {
   kind: 'state';
   entityKind: 'polity' | 'region';
+  /** It is, or it will be if it is new, an archaeological culture. */
+  isCulture: boolean;
   borderPrecision: 'approximate' | 'moderate' | 'legal';
   areaKm2: number;
 }
-/** The city was there in those years. */
+/** The city or the site was there in those years. */
 export interface CityChange extends Common, City {
   kind: 'city';
+  entityKind: 'city' | 'site';
 }
 /** In those years, the entity had, or did not have, this relation with another. */
 export interface RelationChange extends Common {
@@ -99,6 +103,13 @@ export interface ColourChange extends Common {
 export interface KindChange extends Common {
   kind: 'kind';
   newKind: 'polity' | 'region';
+  newCulture: boolean;
+}
+/** What its card says of it, or nothing to take it away. */
+export interface DescriptionChange extends Common {
+  kind: 'description';
+  entityKind: Entity['kind'];
+  description: string | null;
 }
 /** The land was in dispute in those years, or it never was. */
 export interface DisputeChange extends Common {
@@ -197,6 +208,7 @@ export type Change =
   | WarChange
   | CampaignChange
   | StagesChange
+  | DescriptionChange
   | MergeChange;
 
 /** Of what a program sends, or comes in a file. */
@@ -210,8 +222,11 @@ export interface CommonInput extends Period {
   source: { title: string; url?: Text; locator: string };
   note?: Text;
 }
-type NewEntity = { name: string; englishName: string; wikidataId?: Text } | null | undefined;
-type NewState = (NonNullable<NewEntity> & { isRegion?: boolean | null | undefined }) | null;
+type Flag = boolean | null | undefined;
+type NewEntity =
+  { name: string; englishName: string; wikidataId?: Text; description?: Text } | null | undefined;
+type NewState = (NonNullable<NewEntity> & { isRegion?: Flag; isCulture?: Flag }) | null;
+type NewCity = (NonNullable<NewEntity> & { isSite?: Flag }) | null;
 export interface StateChangeInput extends CommonInput {
   slug?: Text;
   newState?: NewState | undefined;
@@ -222,7 +237,7 @@ export interface StateChangeInput extends CommonInput {
 }
 export interface CityChangeInput extends CommonInput {
   slug?: Text;
-  newCity?: NewEntity;
+  newCity?: NewCity | undefined;
   longitude: number;
   latitude: number;
   since: City['since'];
@@ -386,6 +401,14 @@ export interface StagesChangeInput {
 export interface KindChangeInput {
   slug: string;
   isRegion: boolean;
+  /** Without it, a state stays as it was. */
+  isCulture?: Flag;
+  note?: Text;
+}
+export interface DescriptionChangeInput {
+  slug: string;
+  description?: Text;
+  source: CommonInput['source'];
   note?: Text;
 }
 export interface MergeChangeInput {
@@ -418,7 +441,8 @@ const select = sql`
     c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug, zv.slug, av.slug) AS slug,
     coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, av.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid, j.valid)`)},
+    c.new_description AS "newDescription",
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid, j.valid, b.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -432,13 +456,16 @@ const select = sql`
       WHEN z.change_id IS NOT NULL THEN 'war'
       WHEN a.change_id IS NOT NULL THEN 'campaign'
       WHEN j.change_id IS NOT NULL THEN 'merge'
+      WHEN b.change_id IS NOT NULL THEN 'description'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
-    coalesce(e.kind, CASE WHEN c.new_region THEN 'region' ELSE 'polity' END) AS "entityKind",
+    coalesce(e.kind, CASE WHEN c.new_region THEN 'region' WHEN c.new_site THEN 'site'
+      WHEN y.change_id IS NOT NULL THEN 'city' ELSE 'polity' END) AS "entityKind",
+    coalesce(e.is_culture, c.new_culture) AS "isCulture", b.description,
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(coalesce(y.location, p.location, v.location)) AS longitude,
     ST_Y(coalesce(y.location, p.location, v.location)) AS latitude, y.since,
     n.name_es AS "newName", n.name_en AS "newEnglishName", n.is_general AS "isGeneral", h.hue, h.shade,
-    x.kind AS "newKind", i.slug AS "intoSlug", coalesce(${nameOf(sql`i.id`)}, i.slug, '') AS "intoName",
+    x.kind AS "newKind", x.is_culture AS "newCulture", i.slug AS "intoSlug", coalesce(${nameOf(sql`i.id`)}, i.slug, '') AS "intoName",
     d.name_es AS "disputeName", d.name_en AS "disputeEnglishName", d.holds AS "disputeHolds",
     p.kind AS "placeKind", p.name_es AS "placeName", p.name_en AS "placeEnglishName",
     p.holds AS "placeHolds", u.slug AS "usedBySlug", coalesce(${nameOf(sql`u.id`)}, u.slug, '') AS "usedByName",
@@ -479,6 +506,7 @@ const select = sql`
   LEFT JOIN entity f ON f.id = p.refers_to_id
   LEFT JOIN change_stages g ON g.change_id = c.id
   LEFT JOIN change_merge j ON j.change_id = c.id
+  LEFT JOIN change_description b ON b.change_id = c.id
   LEFT JOIN entity i ON i.id = j.into_id
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
   LEFT JOIN place_name_version pv ON pv.place_name_id = c.entity_id AND pv.current
@@ -591,9 +619,13 @@ export async function saveStateChange(
   origin?: Origin,
 ): Promise<StateChange> {
   const borders = JSON.stringify(readMultiPolygon(input.borders));
+  if (input.newState?.isRegion && input.newState.isCulture) {
+    throw badInput('Only a state can be an archaeological culture');
+  }
   const entity = {
     ...(await readEntity(database, input.slug, input.newState, ['polity', 'region'])),
     new_region: input.newState?.isRegion ?? false,
+    new_culture: input.newState?.isCulture ?? false,
   };
   return save(
     database,
@@ -627,7 +659,10 @@ export async function saveCityChange(
   origin?: Origin,
 ): Promise<CityChange> {
   const location = toPoint(input);
-  const entity = await readEntity(database, input.slug, input.newCity, ['city']);
+  const entity = {
+    ...(await readEntity(database, input.slug, input.newCity, ['city', 'site'])),
+    new_site: input.newCity?.isSite ?? false,
+  };
   return save(
     database,
     viewer,
@@ -669,11 +704,11 @@ export async function saveRelationChange(
     .executeTakeFirst();
   if (!kinds)
     throw badInput(`There is no relation "${type}"`, { column: 'type', problem: 'not_an_option' });
-  const subject = await findId(
-    database,
-    input.subject,
-    kinds.regions ? [kinds.subject_kind, 'region'] : kinds.subject_kind,
-  );
+  const subject = await findId(database, input.subject, [
+    kinds.subject_kind,
+    ...(kinds.regions ? ['region'] : []),
+    ...(kinds.sites ? ['site'] : []),
+  ]);
   const object = await findId(database, input.object, kinds.object_kind, 'object');
   if (subject === object) throw badInput('A relation needs two different entities');
   const entity = { ...NOT_NEW, entity_id: subject };
@@ -1273,12 +1308,14 @@ const repaired = (borders: string) => sql`(
 const noLand = () => badInput('The borders do not surround any land', { problem: 'wrong_shape' });
 
 /** From the first borders of a state to the last ones. */
-async function lifeOf(database: Database, state: string, slug: string): Promise<Period> {
+async function lifeOf(database: Database, entity: string, slug: string): Promise<Period> {
   const { rows } = await sql<Period>`
-    SELECT ${years(sql`range_merge(range_agg(valid))`)} FROM map_territory
-    WHERE entity_id = ${state} HAVING count(*) > 0
+    SELECT ${years(sql`range_merge(range_agg(valid))`)} FROM (
+      SELECT valid FROM map_territory WHERE entity_id = ${entity}
+      UNION ALL SELECT valid FROM city WHERE entity_id = ${entity}
+    ) AS periods HAVING count(*) > 0
   `.execute(database);
-  if (!rows[0]) throw badInput(`"${slug}" has no borders on the map`);
+  if (!rows[0]) throw badInput(`"${slug}" has no years on the map`);
   return toPeriod(rows[0]);
 }
 
@@ -1317,8 +1354,9 @@ export async function saveStagesChange(
       await transaction
         .insertInto('change_stage')
         .values(
-          stages.map(({ name, englishName, parent, from, to }, position) => ({
+          stages.map(({ name, englishName, parent, from, to, description }, position) => ({
             ...{ change_id: changeId, position, parent, name_es: name, name_en: englishName },
+            description,
             valid: toPostgresRange(from, to),
           })),
         )
@@ -1365,19 +1403,23 @@ export async function saveKindChange(
   database: Database,
   viewer: Viewer,
   id: string | null,
-  { slug, isRegion, note }: KindChangeInput,
+  { slug, isRegion, isCulture, note }: KindChangeInput,
 ): Promise<KindChange> {
   const kind = isRegion ? 'region' : 'polity';
+  if (isRegion && isCulture) throw badInput('Only a state can be an archaeological culture');
   const entity = { ...NOT_NEW, entity_id: await findId(database, slug, ['polity', 'region']) };
-  const { rows } = await sql<{ same: boolean; whole: boolean }>`
-    SELECT kind = ${kind} AS same, EXISTS (
+  const { rows } = await sql<{ kind: string; culture: boolean; whole: boolean }>`
+    SELECT kind, is_culture AS culture, EXISTS (
       SELECT FROM map_relation WHERE object_id = e.id AND type = 'part_of'
     ) AS whole
     FROM entity e WHERE id = ${entity.entity_id}
   `.execute(database);
-  if (rows[0]?.same) throw fail('SAME_KIND', `"${slug}" is already a ${kind}`);
+  const now = rows[0];
+  const is_culture = isCulture ?? (now?.culture === true && !isRegion);
+  if (now?.kind === kind && now.culture === is_culture)
+    throw fail('SAME_KIND', `"${slug}" is already a ${kind}`);
   // The map draws an empire as the sum of its parts, and a region is a part itself.
-  if (isRegion && rows[0]?.whole) throw fail('HAS_PARTS', `"${slug}" is made of others`);
+  if (isRegion && now?.whole) throw fail('HAS_PARTS', `"${slug}" is made of others`);
   const life = await lifeOf(database, entity.entity_id, slug);
   return save(
     database,
@@ -1388,9 +1430,38 @@ export async function saveKindChange(
     entity,
     undefined,
     async (transaction, changeId, valid) => {
-      const row = { valid, kind } as const;
+      const row = { valid, kind, is_culture } as const;
       await transaction
         .insertInto('change_kind')
+        .values({ change_id: changeId, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
+        .execute();
+    },
+  );
+}
+
+export async function saveDescriptionChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  { slug, source, note, ...input }: DescriptionChangeInput,
+): Promise<DescriptionChange> {
+  const description = text('description', input.description ?? '', 0, MAX_DESCRIPTION) || null;
+  const kinds = ['polity', 'region', 'city', 'site'];
+  const entity = { ...NOT_NEW, entity_id: await findId(database, slug, kinds) };
+  const life = await lifeOf(database, entity.entity_id, slug);
+  return save(
+    database,
+    viewer,
+    id,
+    'description',
+    { ...life, source, note },
+    entity,
+    undefined,
+    async (transaction, changeId, valid) => {
+      const row = { valid, description };
+      await transaction
+        .insertInto('change_description')
         .values({ change_id: changeId, ...row })
         .onConflict((conflict) => conflict.column('change_id').doUpdateSet(row))
         .execute();
@@ -1439,7 +1510,10 @@ interface Subject {
   new_name_es: string | null;
   new_name_en: string | null;
   new_wikidata_id: string | null;
+  new_description?: string | null;
   new_region?: boolean;
+  new_culture?: boolean;
+  new_site?: boolean;
 }
 
 /** Creates a draft, or replaces the content of one. `write` saves what is particular of its kind. */
@@ -1515,7 +1589,9 @@ export async function deleteChange(
   return id;
 }
 
-const NOT_NEW = { new_name_es: null, new_name_en: null, new_wikidata_id: null };
+const NOT_NEW = {
+  ...{ new_name_es: null, new_name_en: null, new_wikidata_id: null, new_description: null },
+};
 
 async function readEntity(
   database: Database,
@@ -1536,6 +1612,7 @@ async function readEntity(
     new_name_es: text('name', newEntity.name, 1, 200),
     new_name_en: text('englishName', newEntity.englishName, 1, 200),
     new_wikidata_id: wikidataId,
+    new_description: text('description', newEntity.description ?? '', 0, MAX_DESCRIPTION) || null,
   };
 }
 

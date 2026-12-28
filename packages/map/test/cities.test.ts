@@ -28,7 +28,13 @@ describe('cities on the map', () => {
 
   it('wait for a closer zoom when they are many', () => {
     const many = Array.from({ length: 1000 }, (_, i) => ({
-      ...{ id: i, slug: `c${i}`, name: `C${i}`, point: [0, 0] as [number, number] },
+      ...{
+        kind: 'cities' as const,
+        id: i,
+        slug: `c${i}`,
+        name: `C${i}`,
+        point: [0, 0] as [number, number],
+      },
       ...{ from: 1, to: 2, prominence: i, capital: [] },
     }));
     const features = toCityFeatures(many, 1);

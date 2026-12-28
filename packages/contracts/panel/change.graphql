@@ -14,6 +14,8 @@ query Change($id: ID!) {
     note
     ... on StateChange {
       isRegion
+      isCulture
+      newDescription
       englishName
       wikidataId
       borderPrecision
@@ -21,6 +23,8 @@ query Change($id: ID!) {
       borders
     }
     ... on CityChange {
+      isSite
+      newDescription
       englishName
       wikidataId
       longitude
@@ -43,6 +47,7 @@ query Change($id: ID!) {
         from
         to
         parent
+        description
       }
     }
     ... on DisputeChange {
@@ -211,8 +216,12 @@ query Change($id: ID!) {
         }
       }
     }
+    ... on DescriptionChange {
+      description
+    }
     ... on KindChange {
       isRegion
+      isCulture
     }
     ... on ColourChange {
       colour {

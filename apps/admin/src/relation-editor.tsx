@@ -3,12 +3,19 @@ import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import type { ChangeOf } from './change.ts';
 import { ChangeForm, useYears, YearsFields } from './change-form.tsx';
-import { type Entity, EntityPicker } from './entity-picker.tsx';
+import { type Entity, type EntityKind, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { type Start, useStart } from './start.ts';
 
 type Kinds = RelationTypesQuery['relationTypes'][number];
+
+/** What it can go from. */
+const subjectsOf = ({ subject, regions, sites }: Kinds): EntityKind[] => [
+  subject,
+  ...(regions ? (['REGION'] as const) : []),
+  ...(sites ? (['SITE'] as const) : []),
+];
 
 interface Props {
   change: ChangeOf<'RelationChange'> | null;
@@ -50,7 +57,7 @@ export function RelationEditor({ change, start }: Props) {
   const changeType = (next: string) => {
     const after = types.find((one) => one.code === next);
     // A city cannot stay where a state goes.
-    if (after?.subject !== kinds?.subject || after?.regions !== kinds?.regions) setSubject(null);
+    if (!after || !kinds || subjectsOf(after).join() !== subjectsOf(kinds).join()) setSubject(null);
     if (after?.object !== kinds?.object) setObject(null);
     setType(next);
   };
@@ -78,9 +85,15 @@ export function RelationEditor({ change, start }: Props) {
         <fieldset>
           <legend>{t.relation}</legend>
           <EntityPicker
-            key={`subject ${kinds.subject} ${kinds.regions}`}
-            kinds={kinds.regions ? [kinds.subject, 'REGION'] : [kinds.subject]}
-            label={kinds.regions ? t.findStateOrRegion : t.kinds[kinds.subject].find}
+            key={`subject ${subjectsOf(kinds)}`}
+            kinds={subjectsOf(kinds)}
+            label={
+              kinds.regions
+                ? t.findStateOrRegion
+                : kinds.sites
+                  ? t.findCityOrSite
+                  : t.kinds[kinds.subject].find
+            }
             entity={subject}
             onChoose={(chosen) => {
               setSubject(chosen);

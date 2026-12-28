@@ -3,6 +3,8 @@ query Entity($slug: String!) {
     kind
     slug
     name
+    isCulture
+    description
     firstYear
     lastYear
   }

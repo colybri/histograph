@@ -3,6 +3,7 @@ query FindEntities($text: String!) {
     kind
     slug
     name
+    isCulture
     firstYear
     lastYear
   }

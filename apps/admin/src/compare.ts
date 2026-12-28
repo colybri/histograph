@@ -2,6 +2,7 @@ import type {
   CampaignQuery,
   DisputeQuery,
   EntityCardQuery,
+  EntityKind,
   EventQuery,
   PlaceNameQuery,
   RouteQuery,
@@ -127,15 +128,24 @@ function rowsOfChange(change: Change, found: Found): Row[] {
       return compareStages(change, found.entity);
     case 'KindChange': {
       const kind = found.entity?.kind;
-      const after = change.isRegion ? 'REGION' : 'POLITY';
+      const name = (one: EntityKind, isCulture = false) =>
+        isCulture ? t.culture : t.kinds[one].name;
       return [
         {
           label: t.whatItIs,
-          before: kind ? t.kinds[kind].name : null,
-          after: t.kinds[after].name,
+          before: kind ? name(kind, found.entity?.isCulture) : null,
+          after: name(change.isRegion ? 'REGION' : 'POLITY', change.isCulture),
         },
       ];
     }
+    case 'DescriptionChange':
+      return [
+        {
+          label: t.descriptionTitle,
+          before: found.entity?.description ?? null,
+          after: change.description,
+        },
+      ];
     case 'ColourChange':
       return [{ label: t.colour, before: found.entity?.colour ?? null, after: change.colour }];
     case 'MergeChange':
@@ -162,6 +172,10 @@ const newNames = (change: ChangeOf<'StateChange' | 'CityChange'>): Row[] =>
         { label: t.spanishName, before: null, after: change.name },
         { label: t.englishName, before: null, after: change.englishName },
         { label: 'Wikidata', before: null, after: change.wikidataId },
+        ...(change.__typename === 'StateChange' && change.isCulture
+          ? [{ label: t.whatItIs, before: null, after: t.culture }]
+          : []),
+        { label: t.descriptionTitle, before: null, after: change.newDescription },
       ];
 
 type Borders = Pick<Entity['territories'][number], 'areaKm2' | 'borderPrecision'>;
@@ -254,11 +268,15 @@ function compareStages(change: ChangeOf<'StagesChange'>, entity?: Entity | null)
   // The same name can come back, as the Republic in France.
   const read = (stages: Stages): [string, string][] => {
     const times = new Map<string, number>();
-    return stages.map(({ name, englishName, parent, ...years }) => {
+    return stages.map(({ name, englishName, parent, description, ...years }) => {
       const time = (times.get(name) ?? 0) + 1;
       times.set(name, time);
       const outer = parent === null ? '' : `\n${t.inside} ${stages[parent]?.name}`;
-      return [time > 1 ? `${name} (${time})` : name, `${period(years)}\n${englishName}${outer}`];
+      const text = description ? `\n${description}` : '';
+      return [
+        time > 1 ? `${name} (${time})` : name,
+        `${period(years)}\n${englishName}${outer}${text}`,
+      ];
     });
   };
   return rowsOf<Stages>(entity?.stages, change.stages, read);

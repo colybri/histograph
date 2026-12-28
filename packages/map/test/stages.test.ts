@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { type Stage, stagesIn } from '../src/stages.tsx';
 
 const stage = (name: string, from: number, to: number, parent: number | null = null): Stage => ({
-  ...{ name, from, to, parent, citation: null },
+  ...{ name, from, to, parent, description: null, citation: null },
 });
 
 it('names the stages of a year, from the widest one', () => {

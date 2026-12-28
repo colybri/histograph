@@ -8,7 +8,14 @@ import { ErrorMessage } from './form.tsx';
 import t from './i18n/es.json';
 import { type Start, useStart } from './start.ts';
 
-/** Turns a state into a region, or the other way round: whatever the chosen one is not. */
+const NEXT = {
+  state: { isRegion: false, isCulture: false, text: t.kinds.POLITY.name },
+  culture: { isRegion: false, isCulture: true, text: t.culture },
+  region: { isRegion: true, isCulture: false, text: t.kinds.REGION.name },
+};
+type Next = keyof typeof NEXT;
+
+/** Whether something is a state, an archaeological culture or a region. */
 interface Props {
   change: ChangeOf<'KindChange'> | null;
   start?: Start;
@@ -17,10 +24,12 @@ export function KindEditor({ change, start }: Props) {
   const [entity, setEntity] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
   );
-  const [isRegion, setIsRegion] = useState(change?.isRegion ?? true);
+  const [next, setNext] = useState<Next>(
+    change?.isCulture ? 'culture' : change && !change.isRegion ? 'state' : 'region',
+  );
   const choose = (chosen: Entity & { kind: EntityKind }) => {
     setEntity(chosen);
-    setIsRegion(chosen.kind === 'POLITY');
+    setNext(chosen.kind === 'POLITY' ? 'region' : 'state');
   };
   const error = useStart(start?.entity, choose);
 
@@ -31,10 +40,11 @@ export function KindEditor({ change, start }: Props) {
       from={0}
       to={0}
       sourced={false}
-      drawn={entity?.slug}
+      drawn={`${entity?.slug} ${next}`}
       onSave={async (id, { note }) => {
         if (!entity) throw new ApiError('NOT_CHOSEN', 'Nothing chosen');
-        const input = { slug: entity.slug, isRegion, note };
+        const { isRegion, isCulture } = NEXT[next];
+        const input = { slug: entity.slug, isRegion, isCulture, note };
         return (await ask(operations.SaveKindChange, { id, change: input })).saveKindChange.id;
       }}
     >
@@ -46,7 +56,21 @@ export function KindEditor({ change, start }: Props) {
         entity={entity}
         onChoose={choose}
       />
-      {entity && <p role="status">{isRegion ? t.willBeRegion : t.willBeState}</p>}
+      <fieldset>
+        <legend>{t.willBe}</legend>
+        {(Object.keys(NEXT) as Next[]).map((value) => (
+          <label key={value} className="choice">
+            <input
+              type="radio"
+              name="kind"
+              checked={next === value}
+              onChange={() => setNext(value)}
+            />
+            {NEXT[value].text}
+          </label>
+        ))}
+        <small>{t.cultureHint}</small>
+      </fieldset>
     </ChangeForm>
   );
 }

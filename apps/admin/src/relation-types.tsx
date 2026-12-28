@@ -4,7 +4,7 @@ import { ApiError, ask } from './api.ts';
 import { ErrorMessage, Field, Form, useAction } from './form.tsx';
 import t from './i18n/es.json';
 
-const KINDS: EntityKind[] = ['POLITY', 'REGION', 'CITY', 'GROUP'];
+const KINDS: EntityKind[] = ['POLITY', 'REGION', 'CITY', 'SITE', 'GROUP'];
 const kindOptions = KINDS.map((kind) => (
   <option key={kind} value={kind}>
     {t.kinds[kind].name}
@@ -37,13 +37,14 @@ export function RelationTypes() {
             </tr>
           </thead>
           <tbody>
-            {types.map(({ code, name, inverse, subject, object, regions, custom }) => (
+            {types.map(({ code, name, inverse, subject, object, regions, sites, custom }) => (
               <tr key={code}>
                 <th scope="row">{name}</th>
                 <td>{inverse}</td>
                 <td>
                   {t.kinds[subject].name}
-                  {regions && ` / ${t.kinds.REGION.name}`} → {t.kinds[object].name}
+                  {regions && ` / ${t.kinds.REGION.name}`}
+                  {sites && ` / ${t.kinds.SITE.name}`} → {t.kinds[object].name}
                 </td>
                 <td>
                   <code>{code}</code>

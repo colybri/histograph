@@ -465,3 +465,8 @@
     padding-inline: 0.75rem;
   }
 }
+
+/* It keeps the paragraphs of whoever wrote it. */
+.atlas-description {
+  white-space: pre-line;
+}

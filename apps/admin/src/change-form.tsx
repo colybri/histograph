@@ -1,5 +1,12 @@
 import type { SourceInput } from '@histograph/contracts/panel';
-import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  type TextareaHTMLAttributes,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ApiError } from './api.ts';
 import type { Change, ChangeOf } from './change.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
@@ -144,7 +151,7 @@ export const NoteField = ({ change }: Saved) => (
 );
 
 interface EntityFieldsProps {
-  kind: 'POLITY' | 'REGION' | 'CITY';
+  kind: 'POLITY' | 'REGION' | 'CITY' | 'SITE';
   change: ChangeOf<'StateChange' | 'CityChange'> | null;
   isNew: boolean;
   onNew: (isNew: boolean) => void;
@@ -191,6 +198,20 @@ export function EntityFields(props: EntityFieldsProps) {
             required={false}
             defaultValue={change?.wikidataId ?? ''}
           />
+          {kind === 'POLITY' && (
+            <>
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  name="isCulture"
+                  defaultChecked={change?.__typename === 'StateChange' && change.isCulture}
+                />
+                {t.isCulture}
+              </label>
+              <small>{t.cultureHint}</small>
+            </>
+          )}
+          <DescriptionField name="description" defaultValue={change?.newDescription ?? ''} />
         </>
       ) : (
         <EntityPicker
@@ -205,13 +226,22 @@ export function EntityFields(props: EntityFieldsProps) {
   );
 }
 
+type DescriptionProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'rows' | 'maxLength'>;
+export const DescriptionField = (props: DescriptionProps) => (
+  <label className="field">
+    {t.description}
+    <textarea rows={4} maxLength={4000} {...props} />
+    <small>{t.descriptionHint}</small>
+  </label>
+);
+
 /** Which one changes: its slug or, if it is a new one, its names. */
 export function readEntity(
   isNew: boolean,
   entity: Entity | null,
-  { name = '', englishName = '', wikidataId = '' }: Record<string, string>,
+  { name = '', englishName = '', wikidataId = '', description = '' }: Record<string, string>,
 ) {
-  if (isNew) return { slug: null, fresh: { name, englishName, wikidataId } };
+  if (isNew) return { slug: null, fresh: { name, englishName, wikidataId, description } };
   if (!entity) throw new ApiError('NOT_CHOSEN', 'Nothing chosen');
   return { slug: entity.slug, fresh: null };
 }

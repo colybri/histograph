@@ -1,5 +1,7 @@
 import { queries, type StateCardQuery } from '@histograph/contracts';
 import { Citations } from './citations.tsx';
+import type { PlaceKind } from './data.ts';
+import { Description } from './description.tsx';
 import type { Period } from './evolution.ts';
 import { Relations } from './relations.tsx';
 import { Stages, stagesIn } from './stages.tsx';
@@ -25,7 +27,7 @@ export default function StateCard({
   year: number;
   /** Goes to another state in this year, or to this one in another year. */
   onGo: (slug: string, year: number) => void;
-  onGoToCity: (slug: string) => void;
+  onGoToCity: (slug: string, kind?: PlaceKind) => void;
   /** Whether its evolution is being seen. */
   evolving: boolean;
   /** Starts it with the years of each of its borders, or ends it. */
@@ -41,6 +43,8 @@ export default function StateCard({
   const current = stagesIn(stages, year);
   return (
     <>
+      {entity.isCulture && <p>{t.culture}</p>}
+      <Description entity={entity} />
       {entity.territories.length > 0 && (
         <button
           type="button"
@@ -81,7 +85,7 @@ export default function StateCard({
           </div>
         )}
         <Relations entity={entity} year={year} onGo={onGo} onGoToCity={onGoToCity} />
-        <Cities apiUrl={apiUrl} slug={slug} year={year} onGoToCity={onGoToCity} />
+        <Places apiUrl={apiUrl} slug={slug} year={year} onGoToCity={onGoToCity} />
       </dl>
       <Holders entity={entity} />
       {stages.length > 0 && (
@@ -121,8 +125,8 @@ function Holders({ entity }: { entity: Pick<Card, 'kind' | 'relations'> }) {
   );
 }
 
-/** Without a message when it fails: the rest of the card is still true. */
-function Cities({
+/** Its cities and its sites. Without a message when it fails: the rest of the card is still true. */
+function Places({
   apiUrl,
   slug,
   year,
@@ -131,27 +135,58 @@ function Cities({
   apiUrl: string;
   slug: string;
   year: number;
-  onGoToCity: (slug: string) => void;
+  onGoToCity: (slug: string, kind?: PlaceKind) => void;
 }) {
   const answer = useCard(apiUrl, queries.StateCities, { slug, year });
-  if (typeof answer === 'string' || !answer.entity?.cities?.total) return null;
-  const { total, cities } = answer.entity.cities;
+  if (typeof answer === 'string' || !answer.entity) return null;
+  const { cities, sites } = answer.entity;
+  return (
+    <>
+      <Row
+        title={t.cities}
+        total={cities?.total}
+        places={cities?.cities}
+        onGo={(place) => onGoToCity(place)}
+      />
+      <Row
+        title={t.sites}
+        total={sites?.total}
+        places={sites?.cities}
+        onGo={(place) => onGoToCity(place, 'sites')}
+      />
+    </>
+  );
+}
+
+function Row({
+  title,
+  total = 0,
+  places = [],
+  onGo,
+}: {
+  title: string;
+  total: number | undefined;
+  /** The best known ones. */
+  places: { capital?: boolean; entity: { slug: string; name: string } }[] | undefined;
+  onGo: (slug: string) => void;
+}) {
+  if (!total) return null;
   return (
     <div>
       <dt>
-        {t.cities} ({total})
+        {title} ({total})
       </dt>
       <dd>
-        {cities.map(({ capital, entity }, i) => (
+        {places.map(({ capital, entity }, i) => (
           <span key={entity.slug}>
             {i > 0 && ', '}
-            <button type="button" className="atlas-link" onClick={() => onGoToCity(entity.slug)}>
+            <button type="button" className="atlas-link" onClick={() => onGo(entity.slug)}>
               {entity.name}
             </button>
             {capital && ` (${t.capital})`}
           </span>
         ))}
-        {total > cities.length && '…'}
+        {total > places.length && '…'}
       </dd>
     </div>
   );

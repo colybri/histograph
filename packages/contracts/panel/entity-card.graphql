@@ -5,6 +5,8 @@ query EntityCard($slug: String!) {
     name
     englishName
     wikidataId
+    isCulture
+    description
     firstYear
     lastYear
     colour {
@@ -28,6 +30,7 @@ query EntityCard($slug: String!) {
       from
       to
       parent
+      description
     }
     territories {
       from

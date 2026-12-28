@@ -150,6 +150,56 @@ it('turns a state into a region, unless it is made of others', async () => {
   await panel.database.deleteFrom('entity_relation').where('id', '=', id).execute();
 });
 
+it('says that a state is an archaeological culture, and only a state', async () => {
+  const turn = (change: object) =>
+    panel.ask(
+      `mutation ($change: KindChangeInput!) {
+        saveKindChange(change: $change) { ... on KindChange { isRegion isCulture } }
+      }`,
+      people.emma.cookie,
+      {},
+      { change },
+    );
+  const { data } = await turn({ slug: 'rome', isRegion: false, isCulture: true });
+  expect(data.saveKindChange).toEqual({ isRegion: false, isCulture: true });
+  expect(code(await turn({ slug: 'rome', isRegion: true, isCulture: true }))).toBe('BAD_INPUT');
+  const newState = { name: 'El Argar', englishName: 'El Argar', isCulture: true };
+  expect(code(await save('emma', { ...draft, slug: null, newState }))).toBeUndefined();
+  const both = { ...newState, isRegion: true };
+  expect(code(await save('emma', { ...draft, slug: null, newState: both }))).toBe('BAD_INPUT');
+});
+
+it('describes what is on the map, or takes its description away', async () => {
+  const describe = (slug: string, description: string | null, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: DescriptionChangeInput!) {
+        saveDescriptionChange(id: $id, change: $change) {
+          __typename id slug from to ... on DescriptionChange { description }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change: { slug, description, source: draft.source } },
+    );
+  await panel.database
+    .insertInto('city_version')
+    .values({
+      ...{ entity_id: ROME.replace(/1$/, '2'), location: 'SRID=4326;POINT(12.5 41.9)' },
+      ...{ valid: '[0753-01-01 BC,2001-01-01)', since: 'founded', prominence: 1 },
+      import_batch_id: null,
+    })
+    .execute();
+  const { id, ...saved } = (await describe('rome-city', ' Seven hills. ')).data
+    .saveDescriptionChange;
+  expect(saved).toMatchObject({
+    ...{ __typename: 'DescriptionChange', slug: 'rome-city', from: -752 },
+    description: 'Seven hills.',
+  });
+  const { data } = await describe('rome', '', id);
+  expect(data.saveDescriptionChange).toMatchObject({ slug: 'rome', from: -26, description: null });
+  expect(code(await describe('rome', 'a'.repeat(4001)))).toBe('BAD_INPUT');
+});
+
 it('leaves each draft to its author and to administrators', async () => {
   const { id } = (await save('emma', draft)).data.saveStateChange;
   expect(code(await save('reader', draft))).toBe('FORBIDDEN');
@@ -245,7 +295,7 @@ const read = async (id: string) =>
     await panel.ask(
       `{ proposedChange(id: "${id}") {
         __typename slug name from to editable
-        ... on CityChange { englishName longitude latitude since }
+        ... on CityChange { englishName longitude latitude since isSite newDescription }
         ... on RelationChange { type holds objectSlug objectName }
       } }`,
       people.emma.cookie,
@@ -261,6 +311,9 @@ it('keeps the place and the years of a city', async () => {
   const newCity = { name: 'Gadir', englishName: 'Gades' };
   await saveAs('City', { ...city, slug: null, newCity, latitude: 36.5 }, id);
   expect(await read(id)).toMatchObject({ slug: null, name: 'Gadir', latitude: 36.5 });
+  const mine = { ...newCity, isSite: true, description: 'Of silver.' };
+  await saveAs('City', { ...city, slug: null, newCity: mine }, id);
+  expect(await read(id)).toMatchObject({ isSite: true, newDescription: 'Of silver.' });
 });
 
 it('keeps a relation, and that one did not exist', async () => {
@@ -1071,7 +1124,7 @@ it('keeps the stages of a state', async () => {
     panel.ask(
       `mutation ($id: ID, $change: StagesChangeInput!) {
         saveStagesChange(id: $id, change: $change) {
-          id slug from to ... on StagesChange { stages { name from to parent } }
+          id slug from to ... on StagesChange { stages { name from to parent description } }
         }
       }`,
       people.emma.cookie,
@@ -1079,13 +1132,21 @@ it('keeps the stages of a state', async () => {
       { id, change: { slug: 'rome', source: draft.source, stages } },
     );
   const empire = { name: 'Imperio', englishName: 'Empire', from: -26, to: 100 };
-  const early = { name: 'Principado', englishName: 'Principate', from: -26, to: 50, parent: 0 };
+  const description = 'Augustus says that he gives the Republic back.';
+  const early = {
+    name: 'Principado',
+    englishName: 'Principate',
+    from: -26,
+    to: 50,
+    parent: 0,
+    description,
+  };
   const { id, ...saved } = (await send([empire, early])).data.saveStagesChange;
   expect(saved).toEqual({
     ...{ slug: 'rome', from: -26, to: 100 },
     stages: [
-      { name: 'Imperio', from: -26, to: 100, parent: null },
-      { name: 'Principado', from: -26, to: 50, parent: 0 },
+      { name: 'Imperio', from: -26, to: 100, parent: null, description: null },
+      { name: 'Principado', from: -26, to: 50, parent: 0, description },
     ],
   });
   expect(code(await send([empire, { ...early, parent: null }]))).toBe('BAD_INPUT');

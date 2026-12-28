@@ -152,8 +152,8 @@ export function mergeStages(
   if (joined.length < 2 && !own.length) return [];
   if (joined.every((piece) => piece.state === state)) return [];
 
-  const next: StageInput[] = own.map(({ name, englishName, parent, from, to }) => ({
-    ...{ name, englishName, parent, from, to },
+  const next: StageInput[] = own.map(({ name, englishName, parent, from, to, description }) => ({
+    ...{ name, englishName, parent, from, to, description },
   }));
   for (const { state: which, from, to } of joined) {
     if (which === state && own.length) continue;
@@ -168,8 +168,11 @@ export function mergeStages(
     )) {
       const parent = stage.parent === null ? outer : position.get(stage.parent);
       if (parent === undefined || stage.from < from || stage.to > to) continue;
-      const { name, englishName } = stage;
-      position.set(i, next.push({ name, englishName, parent, from: stage.from, to: stage.to }) - 1);
+      const { name, englishName, description } = stage;
+      position.set(
+        i,
+        next.push({ name, englishName, parent, description, from: stage.from, to: stage.to }) - 1,
+      );
     }
   }
   return next;

@@ -5,6 +5,7 @@ import { colour } from '../import/contributions.ts';
 import { affect, findAffected, HOLDING, locateCities, trackCities } from './city-states.ts';
 import {
   stackColours,
+  stackDescriptions,
   stackGeneralNames,
   stackKinds,
   stackNames,
@@ -40,12 +41,16 @@ interface Published {
     | 'campaign'
     | 'stages'
     | 'kind'
+    | 'description'
     | 'merge';
   entityId: string | null;
   nameEs: string | null;
   nameEn: string | null;
   wikidataId: string | null;
   newRegion: boolean;
+  newSite: boolean;
+  newCulture: boolean;
+  newDescription: string | null;
   sourceTitle: string;
   sourceUrl: string | null;
   locator: string;
@@ -55,7 +60,7 @@ interface Published {
   holds: boolean | null;
   /** Only a merge has it: the one that stays. */
   intoId: string | null;
-  /** Without the years after the end of the map. A colour, a kind and a merge have none, and here it is ''. */
+  /** Without the years after the end of the map. '' for what has none, such as a colour or a merge. */
   valid: string;
 }
 
@@ -116,6 +121,7 @@ const CHANGE_TABLES: { kind: Published['kind']; table: string; dated?: boolean }
   { kind: 'name', table: 'change_name', dated: true },
   { kind: 'colour', table: 'change_colour' },
   { kind: 'kind', table: 'change_kind' },
+  { kind: 'description', table: 'change_description' },
   { kind: 'merge', table: 'change_merge' },
   { kind: 'dispute', table: 'change_dispute', dated: true },
   { kind: 'placeName', table: 'change_place_name', dated: true },
@@ -138,7 +144,8 @@ async function read(tx: Transaction<Schema>, which: RawBuilder<unknown>): Promis
   );
   const { rows } = await sql<Published>`
     SELECT c.id, entity_id AS "entityId", new_name_es AS "nameEs", new_name_en AS "nameEn",
-      new_wikidata_id AS "wikidataId", new_region AS "newRegion", source_title AS "sourceTitle",
+      new_wikidata_id AS "wikidataId", new_region AS "newRegion",
+      new_site AS "newSite", new_culture AS "newCulture", new_description AS "newDescription", source_title AS "sourceTitle",
       source_url AS "sourceUrl", locator, r.type, r.object_id AS "objectId", r.holds,
       m.into_id AS "intoId", coalesce(k.kind, 'relation') AS kind,
       coalesce((k.valid * daterange(NULL, (
@@ -182,9 +189,13 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
     ...{ state: applyBorders, city: applyCity, relation: applyRelation },
     ...{ name: applyName, colour: applyColour, dispute: applyDispute },
     ...{ stages: applyStages, kind: applyKind, merge: applyMerge },
+    description: applyDescription,
     ...{ placeName: applyPlaceName, route: applyRoute, event: applyEvent },
     ...{ war: applyWar, campaign: applyCampaign },
   };
+  if (change.newDescription !== null) {
+    await describe(tx, change, entity, layer, sql`${change.newDescription}`);
+  }
   // While it is still on the map, to know its years.
   if (kind === 'merge') await redraw(tx, change, entity);
   await how[change.kind](tx, change, entity, layer);
@@ -208,6 +219,7 @@ const TABLES = [
     'general_name_version',
     'colour_version',
     'kind_version',
+    'description_version',
     'entity',
   ] as const),
 ] as const;
@@ -233,6 +245,8 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackColours(tx, entity);
   } else if (kind === 'kind') {
     await settleKind(tx, entity);
+  } else if (kind === 'description') {
+    await stackDescriptions(tx, entity);
   } else if (kind === 'merge') {
     await separate(tx, change, entity);
   } else if (kind === 'stages') {
@@ -316,17 +330,19 @@ async function requireEntity(tx: Transaction<Schema>, id: string): Promise<void>
   if (!rows.length) throw new CannotApply('no_entity');
 }
 
-/** A state, a region or a city that is not on the map. Its id is the one of the change that adds it. */
+/** A state, a region, a city or a site that is not on the map. Its id is the one of the change that adds it. */
 async function addEntity(tx: Transaction<Schema>, change: Published): Promise<string> {
-  const { id, kind, nameEs, nameEn, wikidataId, newRegion } = change;
+  const { id, kind, nameEs, nameEn, wikidataId, newRegion, newSite, newCulture } = change;
   if (nameEs === null || nameEn === null) throw new CannotApply('no_entity');
-  const base = [toSlug(nameEn) || id.slice(0, 8), ...(kind === 'city' ? ['city'] : [])].join('-');
+  const place = kind === 'city' ? (newSite ? 'site' : 'city') : null;
+  const base = [toSlug(nameEn) || id.slice(0, 8), ...(place ? [place] : [])].join('-');
   const taken = await tx.selectFrom('entity').select('id').where('slug', '=', base).execute();
   await tx
     .insertInto('entity')
     .values({
       ...{ id, change_id: id, wikidata_id: wikidataId, status: 'published' },
-      kind: kind === 'city' ? 'city' : newRegion ? 'region' : 'polity',
+      kind: place ?? (newRegion ? 'region' : 'polity'),
+      is_culture: newCulture,
       slug: taken.length ? `${base}-${id.slice(0, 8)}` : base,
     })
     .execute();
@@ -732,14 +748,16 @@ async function applyStages(
     .values({ id, entity_id: state, layer, current: false, change_id: id })
     .execute();
   await sql`
-    INSERT INTO stage (version_id, position, parent, name_es, name_en, valid, source_id, locator)
-    SELECT ${id}, s.position, s.parent, s.name_es, s.name_en, s.valid,
+    INSERT INTO stage
+      (version_id, position, parent, name_es, name_en, valid, description, source_id, locator)
+    SELECT ${id}, s.position, s.parent, s.name_es, s.name_en, s.valid, s.description,
       coalesce(before.source_id, ${id}), coalesce(before.locator, ${locator})
     FROM change_stage s
     LEFT JOIN LATERAL (
       SELECT source_id, locator FROM stage JOIN stage_version v ON v.id = version_id
       WHERE v.entity_id = ${state} AND v.current
         AND (name_es, name_en, valid) = (s.name_es, s.name_en, s.valid)
+        AND description IS NOT DISTINCT FROM s.description
       LIMIT 1
     ) AS before ON true
     WHERE s.change_id = ${id}
@@ -766,6 +784,31 @@ async function applyColour(
   await stackColours(tx, entity);
 }
 
+/** What the card says of an entity. Its source is the one of the change. */
+async function applyDescription(
+  tx: Transaction<Schema>,
+  change: Published,
+  entity: string,
+  layer: string,
+): Promise<void> {
+  const own = sql`(SELECT description FROM change_description WHERE change_id = ${change.id})`;
+  await describe(tx, change, entity, layer, own);
+}
+
+async function describe(
+  tx: Transaction<Schema>,
+  { id }: Published,
+  entity: string,
+  layer: string,
+  description: RawBuilder<unknown>,
+): Promise<void> {
+  await sql`
+    INSERT INTO description_version (entity_id, layer, description, change_id)
+    VALUES (${entity}, ${layer}, ${description}, ${id})
+  `.execute(tx);
+  await stackDescriptions(tx, entity);
+}
+
 /** Its borders and its links stay as they are. Only what they mean changes. */
 async function applyKind(
   tx: Transaction<Schema>,
@@ -775,13 +818,13 @@ async function applyKind(
 ): Promise<void> {
   // The one that it had before the first change, to give it back.
   await sql`
-    INSERT INTO kind_version (entity_id, layer, kind)
-    SELECT id, 0, kind FROM entity WHERE id = ${entity}
+    INSERT INTO kind_version (entity_id, layer, kind, is_culture)
+    SELECT id, 0, kind, is_culture FROM entity WHERE id = ${entity}
     ON CONFLICT DO NOTHING
   `.execute(tx);
   await sql`
-    INSERT INTO kind_version (entity_id, layer, kind, change_id)
-    SELECT ${entity}, ${layer}, kind, ${id} FROM change_kind WHERE change_id = ${id}
+    INSERT INTO kind_version (entity_id, layer, kind, is_culture, change_id)
+    SELECT ${entity}, ${layer}, kind, is_culture, ${id} FROM change_kind WHERE change_id = ${id}
   `.execute(tx);
   await settleKind(tx, entity);
 }

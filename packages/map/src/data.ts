@@ -13,6 +13,7 @@ export interface Manifest {
   cities: string;
   disputes: string;
   /** Missing in a map published before there were any, like the next one. */
+  sites?: string;
   toponyms?: string;
   ethnonyms?: string;
   routes?: string;
@@ -96,8 +97,12 @@ type CityIndex = [
   capital: number[],
 ][];
 
-/** A city while it has one name. */
+/** Each one has its own layer. */
+export type PlaceKind = 'cities' | 'sites';
+
+/** A city, or a site with remains, while it has one name. */
 export interface City {
+  kind: PlaceKind;
   id: number;
   slug: string;
   name: string;
@@ -266,9 +271,9 @@ export interface Disputes {
   }[];
 }
 
-export const readCities = (index: CityIndex): City[] =>
+export const readCities = (index: CityIndex, kind: PlaceKind = 'cities'): City[] =>
   index.map(([slug, name, longitude, latitude, from, to, prominence, years], id) => ({
-    ...{ id, slug, name, point: [longitude, latitude], from, to, prominence },
+    ...{ kind, id, slug, name, point: [longitude, latitude], from, to, prominence },
     capital: years.flatMap((year, i) => (i % 2 ? [] : [[year, years[i + 1] ?? year]])),
   }));
 
@@ -359,5 +364,11 @@ export const fetchCampaigns = async (
   { campaigns }: Manifest,
 ): Promise<Campaign[]> => (campaigns ? fetchJson(`${tilesUrl}/${campaigns}`) : []);
 
-export const fetchCities = async (tilesUrl: string, { cities }: Manifest): Promise<City[]> =>
-  readCities(await fetchJson<CityIndex>(`${tilesUrl}/${cities}`));
+export const fetchCities = async (
+  tilesUrl: string,
+  manifest: Manifest,
+  kind: PlaceKind,
+): Promise<City[]> =>
+  manifest[kind]
+    ? readCities(await fetchJson<CityIndex>(`${tilesUrl}/${manifest[kind]}`), kind)
+    : [];

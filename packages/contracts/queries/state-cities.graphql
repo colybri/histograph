@@ -10,5 +10,14 @@ query StateCities($slug: String!, $year: Int!) {
         }
       }
     }
+    sites(year: $year, first: 12) {
+      total
+      cities {
+        entity {
+          slug
+          name
+        }
+      }
+    }
   }
 }

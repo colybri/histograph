@@ -7,7 +7,7 @@ export type Incremental<T> =
 /** How exact the borders are, according to their source. */
 export type BorderPrecision = 'APPROXIMATE' | 'LEGAL' | 'MODERATE';
 
-/** What is known of the first year of a city. */
+/** What is known of the first year of a city or of a site. */
 export type CitySince =
   /** It was already the capital of a state. */
   | 'CAPITAL'
@@ -26,7 +26,9 @@ export type EntityKind =
   /** A state, or an empire made of several. */
   | 'POLITY'
   /** A part of a state, such as a county. It can go from one state to another. */
-  | 'REGION';
+  | 'REGION'
+  /** A place with remains that is not a city, such as a necropolis or a mine. */
+  | 'SITE';
 
 export type CityCardQueryVariables = Exact<{
   slug: string;
@@ -36,8 +38,10 @@ export type CityCardQuery = {
   entity: {
     name: string;
     wikidataId: string | null;
+    description: string | null;
     firstYear: number | null;
     lastYear: number | null;
+    descriptionCitation: { locator: string; title: string; url: string; license: string } | null;
     city: {
       since: CitySince;
       citations: Array<{ locator: string; title: string; url: string; license: string }>;
@@ -77,8 +81,11 @@ export type StateCardQuery = {
     name: string;
     englishName: string | null;
     wikidataId: string | null;
+    isCulture: boolean;
+    description: string | null;
     firstYear: number | null;
     lastYear: number | null;
+    descriptionCitation: { locator: string; title: string; url: string; license: string } | null;
     largest: { from: number; areaKm2: number } | null;
     territories: Array<{
       from: number;
@@ -92,6 +99,7 @@ export type StateCardQuery = {
       from: number;
       to: number;
       parent: number | null;
+      description: string | null;
       citation: { locator: string; title: string; url: string; license: string } | null;
     }>;
     relations: Array<{
@@ -115,6 +123,7 @@ export type StateCitiesQuery = {
       total: number;
       cities: Array<{ capital: boolean; entity: { slug: string; name: string } }>;
     } | null;
+    sites: { total: number; cities: Array<{ entity: { slug: string; name: string } }> } | null;
   } | null;
 };
 
@@ -132,7 +141,7 @@ export type VersionQuery = { version: string };
 export type QueryHash<Result, Variables> = string & { __types?: [Result, Variables] };
 
 export const queries = {
-  CityCard: '7d94442076a0e51a8555171feac818d32996f3a986ca279853d5f59d08f0762e' as QueryHash<
+  CityCard: '38a148a2b32d7b8973b37ae2d44a573944a709e152f79df727afe164db34f090' as QueryHash<
     CityCardQuery,
     CityCardQueryVariables
   >,
@@ -140,11 +149,11 @@ export const queries = {
     SearchQuery,
     SearchQueryVariables
   >,
-  StateCard: '27e8b12ecd773b8ccad7cb4b4633c16bb3cf38a5a0b2c9c2b5d932b992d82934' as QueryHash<
+  StateCard: '8afd07dc4de5c8c61041363b98387b7ca56aef64d2a9ff56da008dc40d1dea76' as QueryHash<
     StateCardQuery,
     StateCardQueryVariables
   >,
-  StateCities: 'c27e5a6ba61b447cb7057e78db6246949a74c948bf299bda00df7c679461c39d' as QueryHash<
+  StateCities: '4849b0ee14d2b0eec118887e21cb7833534a07a4562fc4e508b08a38fe29da17' as QueryHash<
     StateCitiesQuery,
     StateCitiesQueryVariables
   >,

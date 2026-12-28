@@ -44,6 +44,7 @@
   "layers": "Capas",
   "layer": {
     "cities": "Ciudades",
+    "sites": "Yacimientos",
     "disputes": "Zonas en disputa",
     "toponyms": "Topónimos",
     "ethnonyms": "Etnónimos",
@@ -146,6 +147,10 @@
   "editedSource": "Fuente:",
   "disputeSource": "La forma es de Natural Earth. Las fechas y las partes, de",
   "city": "Ciudad",
+  "site": "Yacimiento",
+  "sites": "Yacimientos",
+  "culture": "Cultura arqueológica",
+  "descriptionSource": "De dónde sale esta descripción",
   "region": "Región",
   "cities": "Ciudades",
   "capital": "capital",

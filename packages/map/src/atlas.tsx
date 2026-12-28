@@ -30,6 +30,7 @@ import {
   type HistoricalEvent,
   inYear,
   type Manifest,
+  type PlaceKind,
   type PlaceName,
   type PlaceNameKind,
   type Relief,
@@ -394,24 +395,25 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
 
   // The panel also follows a city, whose name can change.
   const citySlug = city?.slug;
+  const cityKind = city?.kind;
   useEffect(() => {
-    if (!citySlug) return;
+    if (!citySlug || !cityKind) return;
     let cancelled = false;
-    map.current?.findCity(citySlug, year).then(
+    map.current?.findCity(citySlug, year, cityKind).then(
       (found) => !cancelled && setCity(found),
       (error) => console.error(error),
     );
     return () => {
       cancelled = true;
     };
-  }, [citySlug, year]);
+  }, [citySlug, cityKind, year]);
 
-  const goToCity = (slug: string, next: number) => {
+  const goToCity = (slug: string, next: number, kind: PlaceKind = 'cities') => {
     setPlaying(false);
-    if (hidden.includes('cities')) toggle('cities', true);
+    if (hidden.includes(kind)) toggle(kind, true);
     target.current = null;
     setYear(next);
-    map.current?.findCity(slug, next).then(
+    map.current?.findCity(slug, next, kind).then(
       (found) => {
         if (!found) return;
         selectCity(found);
@@ -536,9 +538,10 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             <StateSearch
               apiUrl={apiUrl}
               onChoose={({ kind, slug, firstYear, lastYear, largest }) => {
-                if (kind === 'CITY') {
+                if (kind === 'CITY' || kind === 'SITE') {
                   const [first, last] = [firstYear ?? year, lastYear ?? year];
-                  return goToCity(slug, Math.min(Math.max(year, first), last));
+                  const then = Math.min(Math.max(year, first), last);
+                  return goToCity(slug, then, kind === 'SITE' ? 'sites' : 'cities');
                 }
                 const peak = largest?.from ?? year;
                 // Stays in this year if the state existed, or goes to its best moment.
@@ -566,14 +569,14 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             <section className="atlas-panel atlas-selection">
               <CloseButton onClose={() => setCity(undefined)} />
               <h2>{city.name}</h2>
-              <p>{t.city}</p>
+              <p>{city.kind === 'sites' ? t.site : t.city}</p>
               <Suspense fallback={<p>{t.cardLoading}</p>}>
                 <CityCard
                   apiUrl={apiUrl}
                   slug={city.slug}
                   year={year}
                   onGo={go}
-                  onGoToCity={(slug) => goToCity(slug, year)}
+                  onGoToCity={(slug, kind) => goToCity(slug, year, kind)}
                 />
               </Suspense>
             </section>
@@ -686,7 +689,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
                     slug={selected.cardSlug}
                     year={year}
                     onGo={go}
-                    onGoToCity={(slug) => goToCity(slug, year)}
+                    onGoToCity={(slug, kind) => goToCity(slug, year, kind)}
                     evolving={evolving === selected.cardSlug}
                     onEvolve={(periods) => evolve(selected.cardSlug, periods)}
                   />

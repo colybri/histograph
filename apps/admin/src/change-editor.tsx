@@ -4,8 +4,9 @@ import { ask } from './api.ts';
 import { type Before, BeforeContext } from './before.ts';
 import { CampaignEditor } from './campaign-editor.tsx';
 import type { Change } from './change.ts';
-import { CityEditor } from './city-editor.tsx';
+import { CityEditor, SiteEditor } from './city-editor.tsx';
 import { ColourEditor } from './colour-editor.tsx';
+import { DescriptionEditor } from './description-editor.tsx';
 import { DisputeEditor } from './dispute-editor.tsx';
 import { EventEditor } from './event-editor.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
@@ -27,6 +28,8 @@ const NEW = {
   clase: { title: t.newChanges.clase, Editor: KindEditor },
   etapas: { title: t.newChanges.etapas, Editor: StagesEditor },
   ciudad: { title: t.newChanges.ciudad, Editor: CityEditor },
+  yacimiento: { title: t.newChanges.yacimiento, Editor: SiteEditor },
+  descripcion: { title: t.newChanges.descripcion, Editor: DescriptionEditor },
   relacion: { title: t.newChanges.relacion, Editor: RelationEditor },
   nombre: { title: t.newChanges.nombre, Editor: NameEditor },
   color: { title: t.newChanges.color, Editor: ColourEditor },
@@ -41,6 +44,7 @@ const NEW = {
 const ABOUT_ENTITIES = new Set<Change['__typename']>([
   ...(['StateChange', 'CityChange', 'NameChange', 'ColourChange'] as const),
   ...(['KindChange', 'StagesChange', 'RelationChange', 'MergeChange'] as const),
+  'DescriptionChange',
 ]);
 
 interface Props {
@@ -93,6 +97,7 @@ export default function ChangeEditor({ page, start }: Props) {
       {change?.__typename === 'StateChange' && <StateEditor change={change} />}
       {change?.__typename === 'StagesChange' && <StagesEditor change={change} />}
       {change?.__typename === 'CityChange' && <CityEditor change={change} />}
+      {change?.__typename === 'DescriptionChange' && <DescriptionEditor change={change} />}
       {change?.__typename === 'RelationChange' && <RelationEditor change={change} />}
       {change?.__typename === 'NameChange' && <NameEditor change={change} />}
       {change?.__typename === 'DisputeChange' && <DisputeEditor change={change} />}

@@ -11,6 +11,8 @@ export interface Stage extends Period {
   englishName: string;
   /** The position in the list of the one that it is inside of. */
   parent: number | null;
+  /** What happened in it, in Spanish. */
+  description: string | null;
   /** Nothing while it is only in a change. */
   citation: Citation | null;
 }
@@ -18,21 +20,28 @@ export interface StageInput extends Period {
   name: string;
   englishName: string;
   parent?: number | null | undefined;
+  description?: string | null | undefined;
 }
 
 const MAX_STAGES = 100;
+/** Of the description of an entity or of a stage, in characters. */
+export const MAX_DESCRIPTION = 4000;
 
 /** Checks that they fit: each one inside its own, and without sharing years at the same level. */
 export function readStages(input: readonly StageInput[]) {
   if (input.length > MAX_STAGES) throw badInput(`A state has at most ${MAX_STAGES} stages`);
-  const stages = input.map(({ name, englishName, parent, from, to }) => ({
+  const stages = input.map(({ name, englishName, parent, from, to, description }) => ({
     ...{ name: name.trim(), englishName: englishName.trim(), parent: parent ?? null, from, to },
+    description: description?.trim() || null,
   }));
   const wrong = (name: string, why: string) => badInput(`The stage "${name}" ${why}`);
   stages.forEach((stage, i) => {
-    const { name, englishName, parent, from, to } = stage;
+    const { name, englishName, parent, from, to, description } = stage;
     if (!name || !englishName || name.length > 200 || englishName.length > 200) {
       throw wrong(name, 'needs both names, of at most 200 characters');
+    }
+    if ((description?.length ?? 0) > MAX_DESCRIPTION) {
+      throw wrong(name, `has a description of more than ${MAX_DESCRIPTION} characters`);
     }
     if (to < from) throw wrong(name, 'ends before it starts');
     if (parent !== null) {
@@ -74,7 +83,7 @@ async function read(
   from: RawBuilder<unknown>,
 ): Promise<(Stage & { key: string })[]> {
   const { rows } = await sql<Row>`
-    SELECT ${more}, name_es AS name, name_en AS "englishName", parent, ${years(sql`s.valid`)}
+    SELECT ${more}, name_es AS name, name_en AS "englishName", parent, s.description, ${years(sql`s.valid`)}
     FROM ${from} ORDER BY position
   `.execute(database);
   return rows.map(({ title, url, license, attribution, locator, ...stage }) => ({
