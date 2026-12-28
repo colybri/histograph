@@ -27,6 +27,16 @@ const below = (entity: string) => sql`
 `;
 
 /**
+ * Starts a list of cities to locate. Several changes add theirs, and `locateCities` works out all
+ * of them at once at the end, because where each city is depends only on the borders that are left.
+ */
+export async function trackCities(tx: Transaction<Schema>): Promise<void> {
+  await sql`
+    CREATE TEMP TABLE touched (city_id uuid, years datemultirange) ON COMMIT DROP
+  `.execute(tx);
+}
+
+/**
  * The cities whose state can depend on the borders that a change gives to a state, in its years.
  * It has to be asked while the change is on the map: after applying it, and before undoing it.
  */
@@ -36,7 +46,7 @@ export async function findAffected(
   years: string,
 ): Promise<void> {
   await sql`
-    CREATE TEMP TABLE affected ON COMMIT DROP AS
+    INSERT INTO touched
     WITH region AS MATERIALIZED (
       SELECT geom FROM territory_version JOIN entity e ON e.id = entity_id AND e.kind = 'region'
     ), near AS MATERIALIZED (
@@ -46,7 +56,7 @@ export async function findAffected(
         AND t.valid && ${years}::daterange AND city.valid && ${years}::daterange
     )
     -- One that a region has had goes whole, to know again which borders its state comes from.
-    SELECT city_id, location, datemultirange(CASE
+    SELECT city_id, datemultirange(CASE
       WHEN EXISTS (SELECT FROM region WHERE ST_Intersects(geom, location)) THEN valid
       ELSE valid * ${years}::daterange
     END) AS years
@@ -57,8 +67,7 @@ export async function findAffected(
 /** One city, or all of them, with all their years. */
 export async function affect(tx: Transaction<Schema>, city?: string): Promise<void> {
   await sql`
-    CREATE TEMP TABLE affected ON COMMIT DROP AS
-    SELECT entity_id AS city_id, location, datemultirange(valid) AS years FROM city
+    INSERT INTO touched SELECT entity_id, datemultirange(valid) FROM city
     WHERE ${city ?? null}::uuid IS NULL OR entity_id = ${city ?? null}
   `.execute(tx);
 }
@@ -73,6 +82,12 @@ export async function affect(tx: Transaction<Schema>, city?: string): Promise<vo
  * cities as they were.
  */
 export async function locateCities(tx: Transaction<Schema>): Promise<void> {
+  await sql`
+    CREATE TEMP TABLE affected ON COMMIT DROP AS
+    SELECT city_id, location, range_agg(period * city.valid) AS years
+    FROM touched JOIN city ON entity_id = city_id, LATERAL unnest(years) AS period
+    WHERE period && city.valid GROUP BY city_id, location
+  `.execute(tx);
   // Whole empires have too many vertices to look for one point in them.
   await sql`
     CREATE TEMP TABLE piece ON COMMIT DROP AS
@@ -152,7 +167,7 @@ export async function locateCities(tx: Transaction<Schema>): Promise<void> {
   `.execute(tx);
   await save(tx);
   await stackRelations(tx, sql`r.subject_id IN (SELECT city_id FROM affected)`);
-  await sql`DROP TABLE affected, piece, surrounded, located, alone, regional`.execute(tx);
+  await sql`DROP TABLE touched, affected, piece, surrounded, located, alone, regional`.execute(tx);
 }
 
 /**

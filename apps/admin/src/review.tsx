@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
-import { formatDate } from './years.ts';
+import { formatDate, formatYear } from './years.ts';
 
 type Review = NonNullable<ReviewQuery['proposedChange']>;
 
@@ -22,8 +22,9 @@ export function ReviewSection({ id, unsaved }: Props) {
   const [note, setNote] = useState('');
   const { busy, error, run } = useAction();
   useEffect(() => {
-    run(async () => setReview((await ask(operations.Review, { id })).proposedChange));
-  }, [id]);
+    // What has just been saved can match now.
+    if (!unsaved) run(async () => setReview((await ask(operations.Review, { id })).proposedChange));
+  }, [id, unsaved]);
 
   const move = (step: Review['steps'][number]) =>
     run(async () => {
@@ -34,12 +35,29 @@ export function ReviewSection({ id, unsaved }: Props) {
 
   if (!review) return <ErrorMessage>{error}</ErrorMessage>;
   const { status, steps, history, laterChanges } = review;
+  const mismatches = review.__typename === 'StateChange' ? review.mismatches : [];
+  const isRegion = review.__typename === 'StateChange' && review.isRegion;
   return (
     <section className="form" aria-label={t.review}>
       <h2>{t.review}</h2>
       <p>
         <strong>{t.statuses[status]}</strong> {statusNote(review)}
       </p>
+      {mismatches.length > 0 && (
+        <>
+          <p>{t.mismatches}</p>
+          <ul aria-label={t.mismatches}>
+            {mismatches.map(({ name, problem, from, to }) => (
+              <li key={`${name} ${problem} ${from}`}>
+                {(isRegion ? t.regionOut : t.mismatchProblems[problem]).replace('{name}', name)}{' '}
+                <small>
+                  {formatYear(from)} – {formatYear(to)}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {history.length > 0 && (
         <ol aria-label={t.history}>
           {history.map(({ step, author, note, at }) => (

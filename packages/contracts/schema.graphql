@@ -30,7 +30,7 @@ enum BatchStatus {
   WAITING
 }
 
-"""What can be done at once with all the changes of a file."""
+"""What can be done at once with all the changes of a file or a transfer."""
 enum BatchStep {
   """The ones in review."""
   PUBLISH
@@ -38,8 +38,20 @@ enum BatchStep {
   """The ones in review. It needs a note."""
   REJECT
 
+  """Sends the drafts to review."""
+  SUBMIT
+
   """Takes the published ones off the map."""
   UNDO
+}
+
+type BorderMismatch {
+  from: Int!
+
+  """Of the region or, if it is the one that changes, of its state."""
+  name: String!
+  problem: MismatchProblem!
+  to: Int!
 }
 
 """How exact the borders are, according to their source."""
@@ -57,7 +69,7 @@ interface Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   deletable: Boolean!
@@ -94,16 +106,22 @@ interface Change {
   updating: Boolean!
 }
 
-"""A file with many changes. Either all of them are saved or none is."""
+"""
+Many changes that go together. Either all of them are saved or none is.
+"""
 type ChangeBatch {
   apiKey: String
   author: String!
   createdAt: String!
+  drafts: Int!
 
   """The first 100."""
   errors: [RowError!]!
   id: ID!
   inReview: Int!
+
+  """What changes when a region goes to another state, and not a file."""
+  isTransfer: Boolean!
   name: String!
   published: Int!
   status: BatchStatus!
@@ -190,7 +208,7 @@ type CityChange implements Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   deletable: Boolean!
@@ -286,7 +304,7 @@ type ColourChange implements Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   colour: Colour!
@@ -357,7 +375,7 @@ type DisputeChange implements Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   borders: MultiPolygon!
@@ -527,7 +545,7 @@ type KindChange implements Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   deletable: Boolean!
@@ -592,6 +610,14 @@ enum MemberRole {
 
   """Sees the panel."""
   READER
+}
+
+enum MismatchProblem {
+  """The state has the region, but not all its land."""
+  LEFT_OUT
+
+  """The region belongs to another state."""
+  OF_ANOTHER
 }
 
 """
@@ -712,7 +738,7 @@ type Mutation {
   setMemberRole(memberId: ID!, role: MemberRole!): Member!
 
   """
-  The same with all the changes of a file. If one cannot move, none moves.
+  The same with all the changes of a file or a transfer. If one cannot move, none moves.
   """
   stepBatch(
     id: ID!
@@ -732,6 +758,11 @@ type Mutation {
     note: String
     step: ChangeStep!
   ): Change!
+
+  """
+  Prepares as drafts all that changes when a region goes to another state: its links, and the borders of the states that lose and gain it.
+  """
+  transferRegion(transfer: RegionTransferInput!): ChangeBatch!
 }
 
 """In those years, it had these names."""
@@ -740,7 +771,7 @@ type NameChange implements Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   deletable: Boolean!
@@ -870,6 +901,22 @@ type Query {
   viewer: Member
 }
 
+input RegionTransferInput {
+  from: Int!
+  note: String
+
+  """Its slug."""
+  region: String!
+  source: SourceInput!
+
+  """The slug of the one that gets it."""
+  state: String!
+  to: Int!
+
+  """part_of, vassal_of, nominal_vassal_of or region_held_by."""
+  typeCode: String!
+}
+
 """
 A relation with another entity. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
@@ -901,7 +948,7 @@ type RelationChange implements Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   deletable: Boolean!
@@ -1098,7 +1145,7 @@ type StagesChange implements Change {
   apiKey: String
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   deletable: Boolean!
@@ -1155,7 +1202,7 @@ type StateChange implements Change {
   areaKm2: Float!
   author: String!
 
-  """The file that it came in."""
+  """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
   borderPrecision: BorderPrecision!
@@ -1179,6 +1226,11 @@ type StateChange implements Change {
 
   """The place inside the source."""
   locator: String!
+
+  """
+  Where these borders and the regions of the states do not match. The first 20.
+  """
+  mismatches: [BorderMismatch!]!
   name: String!
   note: String!
   problem: ChangeProblem

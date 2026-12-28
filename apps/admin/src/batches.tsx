@@ -17,10 +17,11 @@ const MAX_PAGE = 200;
 const EXAMPLES = ['estados.geojson', 'ciudades.csv', 'relaciones.csv'];
 
 const count = (total: number, [one, many]: string[]) => `${total} ${total === 1 ? one : many}`;
-function describe({ status, total, inReview, published }: Omit<Listed, 'id'>): string {
+function describe({ status, total, drafts, inReview, published }: Omit<Listed, 'id'>): string {
   if (status !== 'DONE') return t.batchStatuses[status];
   return [
     count(total, t.changeCount),
+    ...(drafts ? [count(drafts, t.countDrafts)] : []),
     ...(inReview ? [`${inReview} ${t.countInReview}`] : []),
     ...(published ? [count(published, t.countPublished)] : []),
   ].join(', ');
@@ -28,7 +29,7 @@ function describe({ status, total, inReview, published }: Omit<Listed, 'id'>): s
 const author = ({ author, apiKey }: Pick<Listed, 'author' | 'apiKey'>) =>
   apiKey ? `${author} · ${t.withKey.toLowerCase()} ${apiKey}` : author;
 
-/** The files that someone has sent. Nothing until the first one. */
+/** The files that someone has sent, and the transfers. Nothing until the first one. */
 export function Batches() {
   const [batches, setBatches] = useState<Listed[]>([]);
   const { error, run } = useAction();
@@ -54,6 +55,7 @@ export function Batches() {
             <tr key={batch.id}>
               <th scope="row">
                 <a href={`#/cambios/lote/${batch.id}`}>{batch.name}</a>
+                {batch.isTransfer && <small>{t.newChanges.traspaso}</small>}
               </th>
               <td>
                 {author(batch)}
@@ -123,7 +125,7 @@ export function UploadPage() {
   );
 }
 
-/** What has happened with a file, and its changes. */
+/** What has happened with a file or a transfer, and its changes. */
 export function BatchPage({ id }: { id: string }) {
   const [batch, setBatch] = useState<Batch | null>();
   const [changes, setChanges] = useState<Change[]>([]);
@@ -166,6 +168,7 @@ export function BatchPage({ id }: { id: string }) {
         <a href="#/cambios">{t.back}</a>
       </p>
       <h1>{batch?.name ?? t.file}</h1>
+      {batch?.isTransfer && batch.drafts > 0 && <p>{t.transferReady}</p>}
       <ErrorMessage>{error || (batch === null ? t.fileNotFound : '')}</ErrorMessage>
       {batch === undefined && !error && <p>{t.loading}</p>}
       {batch && (
@@ -207,7 +210,10 @@ export function BatchPage({ id }: { id: string }) {
         </>
       )}
       {batch && batch.steps.length > 0 && (
-        <section className="form" aria-label={t.wholeFileSteps}>
+        <section
+          className="form"
+          aria-label={batch.isTransfer ? t.wholeTransferSteps : t.wholeFileSteps}
+        >
           <label className="field">
             {batch.steps.includes('REJECT') ? t.reviewNote : t.stepNote}
             <textarea
@@ -222,7 +228,7 @@ export function BatchPage({ id }: { id: string }) {
               <button
                 key={step}
                 type="button"
-                className={step === 'PUBLISH' ? undefined : 'secondary'}
+                className={step === 'SUBMIT' || step === 'PUBLISH' ? undefined : 'secondary'}
                 disabled={busy}
                 onClick={() => move(step)}
               >
@@ -235,6 +241,7 @@ export function BatchPage({ id }: { id: string }) {
       {changes.length > 0 && (
         <ChangeTable
           changes={changes}
+          numbered={batch?.isTransfer === false}
           onChange={async () => {
             await load();
             await refresh();

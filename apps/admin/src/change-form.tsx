@@ -70,43 +70,49 @@ export function ChangeForm(props: Props) {
       >
         {readOnly && <p className="message">{t.notEditable}</p>}
         {children}
-        {sourced && (
-          <fieldset>
-            <legend>{t.source}</legend>
-            <Field
-              label={t.sourceTitle}
-              name="sourceTitle"
-              hint={t.sourceTitleHint}
-              maxLength={300}
-              defaultValue={change?.sourceTitle}
-            />
-            <Field
-              label={t.sourceUrl}
-              name="sourceUrl"
-              type="url"
-              maxLength={2000}
-              required={false}
-              defaultValue={change?.sourceUrl ?? ''}
-            />
-            <Field
-              label={t.locator}
-              name="locator"
-              maxLength={300}
-              required={false}
-              defaultValue={change?.locator}
-            />
-          </fieldset>
-        )}
-        <label className="field">
-          {t.note}
-          <textarea name="note" rows={3} maxLength={2000} defaultValue={change?.note} />
-        </label>
+        {sourced && <SourceFields change={change} />}
+        <NoteField change={change} />
         <p role="status">{saved && t.draftSaved}</p>
       </Form>
       {id && <ReviewSection id={id} unsaved={typed || drawn !== savedDrawing} />}
     </div>
   );
 }
+
+type Saved = { change?: Change | null };
+export const SourceFields = ({ change }: Saved) => (
+  <fieldset>
+    <legend>{t.source}</legend>
+    <Field
+      label={t.sourceTitle}
+      name="sourceTitle"
+      hint={t.sourceTitleHint}
+      maxLength={300}
+      defaultValue={change?.sourceTitle}
+    />
+    <Field
+      label={t.sourceUrl}
+      name="sourceUrl"
+      type="url"
+      maxLength={2000}
+      required={false}
+      defaultValue={change?.sourceUrl ?? ''}
+    />
+    <Field
+      label={t.locator}
+      name="locator"
+      maxLength={300}
+      required={false}
+      defaultValue={change?.locator}
+    />
+  </fieldset>
+);
+export const NoteField = ({ change }: Saved) => (
+  <label className="field">
+    {t.note}
+    <textarea name="note" rows={3} maxLength={2000} defaultValue={change?.note} />
+  </label>
+);
 
 interface EntityFieldsProps {
   kind: 'POLITY' | 'REGION' | 'CITY';

@@ -33,10 +33,12 @@ const REFRESH_MS = 5000;
 
 interface Props {
   changes: Change[];
+  /** They are the rows of a file, and each one says which. */
+  numbered?: boolean;
   /** After one is deleted, and while the map catches up with them. */
   onChange: () => Promise<void>;
 }
-export function ChangeTable({ changes, onChange }: Props) {
+export function ChangeTable({ changes, numbered = false, onChange }: Props) {
   /** The one that waits for a second press before it is deleted. */
   const [doomed, setDoomed] = useState('');
   const { busy, error, run } = useAction();
@@ -80,7 +82,7 @@ export function ChangeTable({ changes, onChange }: Props) {
                 <th scope="row">
                   {name}
                   <small>
-                    {batchRow !== null && `${t.row} ${batchRow}. `}
+                    {numbered && `${t.row} ${batchRow}. `}
                     {describe(change)}
                   </small>
                 </th>

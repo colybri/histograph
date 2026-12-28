@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Database, Schema } from '@histograph/db';
 import { toPostgresRange } from '@histograph/domain';
 import { sql, type Transaction } from 'kysely';
-import { affect, locateCities } from '../changes/city-states.ts';
+import { affect, locateCities, trackCities } from '../changes/city-states.ts';
 import { stackRelations } from '../changes/layers.ts';
 import { toSlug } from './cliopatria.ts';
 import { type Source, saveSource, stableId } from './source.ts';
@@ -102,6 +102,7 @@ export async function importCities(
       ) AS c (id, since, evidence)
     `.execute(tx);
     await saveNames(tx, cities, id);
+    await trackCities(tx);
     await affect(tx);
     await locateCities(tx);
     await correct(tx, batch, corrections, id);

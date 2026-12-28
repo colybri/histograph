@@ -1,0 +1,5 @@
+mutation TransferRegion($transfer: RegionTransferInput!) {
+  transferRegion(transfer: $transfer) {
+    id
+  }
+}
