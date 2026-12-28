@@ -1,7 +1,7 @@
 import { operations, type RelationTypesQuery } from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
 import { ApiError, ask } from './api.ts';
-import { ChangeForm, type ChangeOf, YearsFields } from './change-form.tsx';
+import { ChangeForm, type ChangeOf, useYears, YearsFields } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -18,14 +18,23 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
   const [object, setObject] = useState<Entity | null>(
     change?.objectSlug ? { slug: change.objectSlug, name: change.objectName } : null,
   );
-  const [from, setFrom] = useState(change?.from ?? 1);
-  const [to, setTo] = useState(change?.to ?? 100);
+  const years = useYears(change);
+  const { from, to } = years;
   const { error, run } = useAction();
   // Only when the page opens.
   useEffect(() => {
     run(async () => setTypes((await ask(operations.RelationTypes, {})).relationTypes));
   }, []);
   const kinds = types.find((one) => one.code === type);
+
+  /** The ones in which both were on the map. */
+  const proposeYears = (...ends: (Entity | null)[]) => {
+    const known = ends.filter((end) => end !== null);
+    years.propose(
+      Math.max(...known.map(({ firstYear }) => firstYear ?? from)),
+      Math.min(...known.map(({ lastYear }) => lastYear ?? to)),
+    );
+  };
 
   const changeType = (next: string) => {
     const after = types.find((one) => one.code === next);
@@ -62,7 +71,10 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
             kinds={kinds.regions ? [kinds.subject, 'REGION'] : [kinds.subject]}
             label={kinds.regions ? t.findStateOrRegion : t.kinds[kinds.subject].find}
             entity={subject}
-            onChoose={setSubject}
+            onChoose={(chosen) => {
+              setSubject(chosen);
+              proposeYears(chosen, object);
+            }}
           />
           <label className="field">
             {t.relationType}
@@ -80,7 +92,10 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
             kinds={[kinds.object]}
             label={`${kinds.name} (${t.kinds[kinds.object].name.toLowerCase()})`}
             entity={object}
-            onChoose={setObject}
+            onChoose={(chosen) => {
+              setObject(chosen);
+              proposeYears(subject, chosen);
+            }}
           />
           {[true, false].map((value) => (
             <label key={String(value)} className="choice">
@@ -95,7 +110,7 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
           ))}
         </fieldset>
       )}
-      <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
+      <YearsFields from={from} to={to} onFrom={years.setFrom} onTo={years.setTo} />
     </ChangeForm>
   );
 }

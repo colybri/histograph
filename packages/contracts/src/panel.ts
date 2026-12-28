@@ -1406,6 +1406,12 @@ export type FindEntitiesQuery = {
   }>;
 };
 
+export type LargestQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type LargestQuery = { entity: { largest: { from: number; to: number } | null } | null };
+
 export type MembersQueryVariables = Exact<{ [key: string]: never }>;
 
 export type MembersQuery = {
@@ -1943,6 +1949,10 @@ export const operations = {
       FindEntitiesQuery,
       FindEntitiesQueryVariables
     >,
+  Largest: 'query Largest($slug:String!){entity(slug:$slug){largest{from to}}}' as Operation<
+    LargestQuery,
+    LargestQueryVariables
+  >,
   Members: 'query Members{members{id name email role active}}' as Operation<
     MembersQuery,
     MembersQueryVariables

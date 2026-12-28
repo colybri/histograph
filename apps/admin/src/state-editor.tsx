@@ -9,6 +9,7 @@ import {
   readEntity,
   TILES_URL,
   Tools,
+  useYears,
   YearsFields,
 } from './change-form.tsx';
 import type { Entity } from './entity-picker.tsx';
@@ -36,12 +37,15 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
   );
   /** The one pressed last, whose borders can be copied: not always the one that changes. */
   const [pressed, setPressed] = useState<Entity | null>(state);
-  const [from, setFrom] = useState(change?.from ?? 1);
-  const [to, setTo] = useState(change?.to ?? 100);
+  const years = useYears(change);
+  const { from, to } = years;
+  /** What the map has to show, once someone has looked for a state. */
+  const [sight, setSight] = useState<Shape | null>(null);
   const [shapes, setShapes] = useState<(Shape | null)[]>([change?.borders ?? null]);
   const [tool, setTool] = useState<Tool>('choose');
   const [mapError, setMapError] = useState('');
   const copying = useAction();
+  const finding = useAction();
   const shape = shapes.at(-1) ?? null;
 
   const draw = (next: Shape | null) => {
@@ -53,6 +57,23 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
     setPressed(chosen);
     // Once there is one, pressing another serves to copy its borders.
     if (chosen.region === isRegion) setState((current) => current ?? chosen);
+  };
+
+  /** Takes the map to one that someone has looked for, in a year when it was there. */
+  const find = (chosen: Entity) => {
+    setState(chosen);
+    setPressed(chosen);
+    finding.run(async () => {
+      const { slug } = chosen;
+      const bordersIn = async (year: number) =>
+        (await ask(operations.Borders, { slug, year })).entity?.borders;
+      const now = await bordersIn(from);
+      if (now) return setSight(now);
+      const largest = (await ask(operations.Largest, { slug })).entity?.largest;
+      if (!largest) return;
+      years.propose(largest.from, largest.to);
+      setSight((await bordersIn(largest.from)) ?? null);
+    });
   };
 
   return (
@@ -79,12 +100,9 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
           isNew={isNew}
           onNew={setIsNew}
           entity={state}
-          onChoose={(chosen) => {
-            setState(chosen);
-            setPressed(chosen);
-          }}
+          onChoose={find}
         />
-        <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
+        <YearsFields from={from} to={to} onFrom={years.setFrom} onTo={years.setTo} />
         <fieldset>
           <legend>{t.bordersTitle}</legend>
           <small>{t.bordersHint}</small>
@@ -106,7 +124,11 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
               {t.copyBorders} {pressed.name} {t.inYear} {formatYear(from)}
             </button>
           )}
-          <ShapeFields shapes={shapes} onShapes={setShapes} error={mapError || copying.error} />
+          <ShapeFields
+            shapes={shapes}
+            onShapes={setShapes}
+            error={mapError || copying.error || finding.error}
+          />
           <label className="field">
             {t.precision}
             <select name="precision" defaultValue={change?.borderPrecision ?? 'APPROXIMATE'}>
@@ -126,6 +148,7 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
           tilesUrl={TILES_URL}
           year={from}
           shape={shape}
+          sight={sight}
           tool={readOnly ? 'choose' : tool}
           onChoose={press}
           onDraw={draw}

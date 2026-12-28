@@ -5,6 +5,7 @@ import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { Field, Form, YearField } from './form.tsx';
 import t from './i18n/es.json';
 import { ReviewSection } from './review.tsx';
+import { useUnsaved } from './unsaved.ts';
 
 export const TILES_URL = import.meta.env.VITE_TILES_URL ?? 'http://localhost:8333/tiles';
 
@@ -41,6 +42,8 @@ export function ChangeForm(props: Props) {
   const [savedDrawing, setSavedDrawing] = useState(drawn);
   const [typed, setTyped] = useState(false);
   useEffect(() => setSaved(false), [drawn]);
+  const unsaved = typed || drawn !== savedDrawing;
+  useUnsaved(unsaved && !readOnly);
 
   const save = async (values: Record<string, string>) => {
     setSaved(false);
@@ -74,7 +77,7 @@ export function ChangeForm(props: Props) {
         <NoteField change={change} />
         <p role="status">{saved && t.draftSaved}</p>
       </Form>
-      {id && <ReviewSection id={id} unsaved={typed || drawn !== savedDrawing} />}
+      {id && <ReviewSection id={id} unsaved={unsaved} />}
     </div>
   );
 }
@@ -185,6 +188,24 @@ export function readEntity(
   if (isNew) return { slug: null, fresh: { name, englishName, wikidataId } };
   if (!entity) throw new ApiError('NOT_CHOSEN', 'Nothing chosen');
   return { slug: entity.slug, fresh: null };
+}
+
+/** The years of a change. What someone writes is never replaced by what the panel proposes. */
+export function useYears(change: Change | null) {
+  const [years, setYears] = useState({ from: change?.from ?? 1, to: change?.to ?? 100 });
+  const [touched, setTouched] = useState(change !== null);
+  const write = (part: Partial<typeof years>) => {
+    setTouched(true);
+    setYears((all) => ({ ...all, ...part }));
+  };
+  return {
+    ...years,
+    setFrom: (from: number) => write({ from }),
+    setTo: (to: number) => write({ to }),
+    propose: (from: number, to: number) => {
+      if (!touched && from <= to) setYears({ from, to });
+    },
+  };
 }
 
 interface YearsFieldsProps {

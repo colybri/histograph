@@ -1,0 +1,8 @@
+query Largest($slug: String!) {
+  entity(slug: $slug) {
+    largest {
+      from
+      to
+    }
+  }
+}

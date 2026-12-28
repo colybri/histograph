@@ -512,6 +512,7 @@
   "history": "Historial",
   "stepNote": "Comentario (opcional)",
   "reviewNote": "Comentario (obligatorio para rechazar)",
+  "leaveUnsaved": "Hay algo sin guardar. ¿Salir y perderlo?",
   "saveFirst": "Guarda el borrador antes de enviarlo.",
   "laterChanges": "Cambios posteriores sobre lo mismo: {count}. Si quitas este del mapa, los demás se quedan como están.",
   "updating": "El mapa público se está actualizando.",

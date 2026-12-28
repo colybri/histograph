@@ -60,6 +60,28 @@ test('changes the borders of a state, starting from the ones it has', async ({ p
   await expect(drawn(page)).toBeVisible();
 });
 
+test('goes to the state that someone looks for, and asks before losing it', async ({ page }) => {
+  await open(page, 'Cambiar un estado');
+  await page.getByLabel('Buscar un estado').fill('imperio inca');
+  await page
+    .getByRole('button', { name: /^Imperio inca/ })
+    .first()
+    .click();
+  // It was not there in the year that the page opens with.
+  await expect(page.getByLabel('Primer año', { exact: true })).not.toHaveValue('1');
+  await page.getByRole('button', { name: /^Copiar las fronteras de Imperio inca/ }).click();
+  await expect(drawn(page)).toBeVisible();
+
+  const leave = page.getByRole('link', { name: 'Volver a los cambios' });
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await leave.click();
+  await expect(drawn(page)).toBeVisible();
+  await expect(page).toHaveURL(/cambios\/estado$/);
+  page.once('dialog', (dialog) => dialog.accept());
+  await leave.click();
+  await expect(page.getByRole('heading', { name: 'Cambios', exact: true })).toBeVisible();
+});
+
 test('draws a new state, and deletes the draft', async ({ page }) => {
   // Without a graphics card the map draws each click slowly, and more so on a busy machine.
   test.setTimeout(120_000);
