@@ -1,6 +1,10 @@
 {
   "title": "Histograph",
   "description": "La historia de estados, imperios y dinastías, sobre un mapa y una línea temporal.",
+  "battle": {
+    "title": "Batalla",
+    "description": "Una batalla o un asedio, con quién participó, cómo acabó y el terreno donde ocurrió."
+  },
   "licences": {
     "title": "Fuentes y licencias",
     "description": "De dónde salen los datos del mapa y con qué licencia se usan.",

@@ -63,7 +63,7 @@ const SCARCE_DATA_UNTIL = -999;
 /** Only for those who open one: it is not needed to draw the map. */
 const StateCard = lazy(() => import('./state-card.tsx'));
 const CityCard = lazy(() => import('./city-card.tsx'));
-const loadEngine = () => import('./history-map.ts');
+const loadEngine = () => import('./engines.ts');
 // The map is most of the code, so the browser asks for it before the page comes to life.
 if (typeof window !== 'undefined') loadEngine().catch(() => undefined);
 

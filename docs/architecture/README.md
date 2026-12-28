@@ -46,7 +46,7 @@ flowchart LR
 | Worker | Importaciones y generación de teselas | Node.js 26, pg-boss, tippecanoe | [0004](../adr/0004-tiles-by-epoch.md) |
 | Base de datos | Fuente de verdad de todos los datos | PostgreSQL 18, PostGIS 3.7 | [0006](../adr/0006-databases-and-time.md) |
 | Grafo | Copia de entidades y relaciones para recorrer el grafo, desde la fase 5 | Neo4j Community | [0015](../adr/0015-graph-in-step.md) |
-| Teselas | Territorios, mapa base y relieve | PMTiles en almacenamiento S3 | [0004](../adr/0004-tiles-by-epoch.md), [0005](../adr/0005-relief-and-zoom.md) |
+| Teselas | Territorios, mapa base, relieve y terreno de las batallas | PMTiles en almacenamiento S3 | [0004](../adr/0004-tiles-by-epoch.md), [0005](../adr/0005-relief-and-zoom.md) |
 
 En producción, el backend se ejecuta en un servidor de OVHcloud, y Cloudflare sirve la web, las teselas y los medios. El motivo está en el [ADR 0010](../adr/0010-cloud-platform.md) y el reparto, en el [diagrama de despliegue](deployment.md). En local, todo se levanta con el [entorno en Docker](../development/local-environment.md).
 
@@ -113,6 +113,14 @@ El worker mira cada tres segundos si hay algo que aplicar o que deshacer. Lo que
 | Las mismas durante 2.000 años, 28 épocas | 111 s |
 
 La ficha cambia a la vez que las tablas, aunque la CDN puede guardar la anterior hasta cinco minutos.
+
+#### El terreno de una batalla
+
+Cada batalla y cada asedio tiene su página, en `/batalla?event=…`, con el relieve en 3D de sus alrededores. El [ADR 0005](../adr/0005-relief-and-zoom.md) lo deja fuera del mapa general, que se queda en el zoom 8.
+
+- Después de cada publicación, el worker busca los lugares nuevos y extrae de Mapterhorn las teselas de zoom 9 a 12 que los rodean, con pasos de altura de un metro. Va aparte de los cambios, que no esperan a esa descarga. Tarda unos segundos y ocupa entre 2 y 7 MB por lugar.
+- `terrain.json` dice qué fichero tiene cada lugar. Si el terreno varía menos de 30 metros o es mar abierto, lo anota y la página no dibuja el relieve.
+- Si Mapterhorn no responde, el worker lo intenta de nuevo a los diez minutos. Mientras tanto, la página muestra lo demás y avisa de que falta el relieve.
 
 #### Situación de un cambio
 

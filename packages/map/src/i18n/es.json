@@ -165,5 +165,29 @@
     "APPROXIMATE": "Frontera aproximada: puede estar a bastantes kilómetros de donde se ve.",
     "MODERATE": "Frontera contrastada: coincide casi toda con los límites internacionales de hoy, con un margen de unos 13 km.",
     "LEGAL": "Frontera fijada por un tratado o una ley."
+  },
+  "battlePage": {
+    "seeDetail": "Ver el lugar en detalle",
+    "back": "Volver al mapa",
+    "loading": "Cargando la batalla…",
+    "failed": "No se ha podido cargar. Comprueba la conexión y vuelve a intentarlo.",
+    "missing": "No hay ninguna batalla ni asedio en esta dirección. Puede que se haya quitado del mapa.",
+    "terrain": "El terreno",
+    "terrainMap": "Terreno alrededor del lugar",
+    "in3d": "En 3D",
+    "turnLeft": "Girar a la izquierda",
+    "turnRight": "Girar a la derecha",
+    "centre": "Volver al centro",
+    "resetNorth": "Poner el norte arriba",
+    "twoFingers": "Usa dos dedos para mover el mapa",
+    "ctrlAndWheel": "Usa Ctrl y la rueda para acercar el mapa",
+    "commandAndWheel": "Usa ⌘ y la rueda para acercar el mapa",
+    "exaggerated": "Las alturas están ampliadas una vez y media para que se aprecien.",
+    "today": "Es el relieve de hoy: los ríos, las costas y las obras pueden haber cambiado mucho desde entonces.",
+    "ways": "Las flechas son el camino aproximado de cada ejército.",
+    "noTerrain": "El terreno es casi llano, o es mar abierto, así que no hay relieve que mostrar.",
+    "pending": "El relieve de este lugar todavía no está preparado. Suele tardar menos de un minuto después de publicar la batalla.",
+    "drawFailed": "No se ha podido dibujar el relieve.",
+    "heightsFrom": "Alturas:"
   }
 }

@@ -55,5 +55,18 @@ export function writeYear(search: string, astronomicalYear: number): string {
   return format(params);
 }
 
+/** The page of a battle or of a siege. */
+export const battleAddress = (slug: string): string => `/batalla?event=${encodeURIComponent(slug)}`;
+
+export const readBattle = (search: string): string | null =>
+  new URLSearchParams(search).get('event');
+
+/** The map in the year and in the place of an event, with its layer on. */
+export function mapAddress({ from, point }: { from: number; point: [number, number] }): string {
+  const [longitude, latitude] = point;
+  const shown = OFF_AT_FIRST.filter((layer) => layer !== 'events');
+  return `/${writeYear(writeHidden('', shown), from)}#6/${latitude}/${longitude}`;
+}
+
 /** A comma means nothing in an address, so it can stay as people write it. */
 const format = (params: URLSearchParams) => `?${String(params).replaceAll('%2C', ',')}`;
