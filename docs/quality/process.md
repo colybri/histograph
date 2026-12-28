@@ -54,8 +54,10 @@ El control del entorno local es el más lento, así que no repite lo que no ha c
 - **Un pull request solo de documentación se lo salta.** El ensayo de despliegue se hace cuando cambian las imágenes, las dependencias, las migraciones o el propio despliegue.
 - **En `main` se hace siempre todo**, y la importación, desde cero. Un fallo que un pull request no haya visto aparece ahí, antes de desplegar.
 - **Los recorridos usan la web y el panel compilados**, como los reciben los visitantes. `make test` comprueba antes que los de desarrollo responden.
+- **Los recorridos de escritorio y los de móvil corren en máquinas distintas**, a la vez. Lo que no depende de la pantalla, como `make test`, se hace solo en la de escritorio.
+- **Un recorrido no repite lo que ya hace otro.** Antes de añadir uno, conviene ver si basta con una comprobación más en uno que ya pase por ahí.
 
-Objetivo: menos de 10 minutos en total. Las máquinas de GitHub no son todas iguales, y en las lentas las pruebas tardan un 50 % más, así que el límite está en 20. Si se supera el objetivo de forma habitual, se reparte en paralelo antes que quitar pruebas.
+Objetivo: menos de 10 minutos en total. Las máquinas de GitHub no son todas iguales, y en las lentas las pruebas tardan un 50 % más, así que el límite está en 15. Si se supera el objetivo de forma habitual, se reparte en paralelo antes que quitar pruebas.
 
 ## Qué se prueba y dónde
 
