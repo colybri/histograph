@@ -1,0 +1,40 @@
+query War($slug: String!) {
+  war(slug: $slug) {
+    kind
+    name
+    englishName
+    first {
+      year
+      month
+      day
+    }
+    last {
+      year
+      month
+      day
+    }
+    approximate
+    calendar
+    parentSlug
+    parentName
+    result
+    sides {
+      name
+      won
+      members {
+        name
+        slug
+        joined {
+          year
+          month
+          day
+        }
+        withdrew {
+          year
+          month
+          day
+        }
+      }
+    }
+  }
+}

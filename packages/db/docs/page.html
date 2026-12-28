@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Histograph: modelo de datos</title>
+<meta name="claude:search" content="Documentación interactiva del modelo de datos de Histograph, un atlas histórico. Tiene un índice con buscador, un diagrama de conceptos, el recorrido de un dato desde el panel hasta el mapa, diagramas de tablas que se mueven y se amplían, y una ficha por tabla con sus columnas y relaciones.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Written by packages/db/docs/model.ts. Do not edit docs/architecture/data-model.html by hand. -->
+<style>
+:root {
+  color-scheme: light;
+  --bg: #eff2f7; --panel: #fff; --ink: #1c2636; --soft: #5a667a; --line: #d5dce7;
+  --navy: #1f3c6e; --blue: #4569b4; --green: #2c7d4d; --violet: #6d4bb0; --amber: #a8720f; --grey: #97a3b5;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 16px; }
+body { margin: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, "Segoe UI", sans-serif; }
+code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em; }
+a { color: var(--navy); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+aside { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 18px 14px; font-size: 14px; }
+aside strong { display: block; font-size: 16px; }
+aside > small { color: var(--soft); }
+aside input { width: 100%; margin: 14px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+aside h2 { margin: 16px 0 4px; font-size: 13px; color: var(--soft); }
+aside a { display: flex; align-items: center; gap: 7px; padding: 3px 6px; border-radius: 4px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+aside a:hover, aside a.here { background: #e4ebf6; }
+aside a i { flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--c); }
+main { max-width: 1500px; width: 100%; padding: 28px 32px 60px; }
+h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.15; color: var(--navy); }
+.lead { max-width: 75ch; margin: 0 0 14px; color: var(--soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.chips li { padding: 2px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); }
+section { margin-top: 40px; }
+section > h2 { margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--navy); color: var(--navy); font-size: 21px; }
+section > p { max-width: 85ch; margin: 0 0 12px; color: var(--soft); }
+.diagram { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--soft); }
+.bar button { min-height: 32px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.bar button:hover { background: #e4ebf6; }
+.bar span { margin-left: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); }
+.legend i { display: inline-block; width: 22px; margin-right: 6px; border-top: 3px solid var(--c); vertical-align: middle; }
+.legend i.dash { border-top: 2px dashed var(--c); }
+.view { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; background: radial-gradient(#d9e0ea 1px, transparent 1px) 0 0 / 18px 18px; }
+.view.drag { cursor: grabbing; user-select: none; }
+.layer { position: absolute; transform-origin: 0 0; }
+.layer svg { position: absolute; overflow: visible; pointer-events: none; }
+.layer path { fill: none; stroke: var(--blue); stroke-width: 1.4; opacity: .75; }
+.layer path.dash { stroke: #b9821f; stroke-dasharray: 5 4; }
+.layer path.thin { stroke: var(--grey); stroke-width: 1.1; opacity: .55; }
+.layer h3 { position: absolute; margin: 0; font-size: 14px; color: var(--navy); white-space: nowrap; }
+.node { position: absolute; border: 1px solid #c3ccda; border-top: 4px solid var(--c); border-radius: 5px; background: var(--panel); box-shadow: 0 1px 3px #1c263618; font-size: 12.5px; line-height: 1.35; cursor: move; }
+.node.flat { border-top-width: 1px; border-left: 4px solid var(--c); cursor: pointer; }
+.node.plan { border-style: dashed; border-top-style: solid; background: #fbfaff; }
+.node header { padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.node.flat header { border: 0; padding: 4px 8px; }
+.node header a, .node header b { color: var(--ink); font-weight: 650; text-decoration: none; white-space: nowrap; }
+.node header a:hover { text-decoration: underline; }
+.node header p { margin: 2px 0 0; color: var(--soft); max-width: 230px; }
+.node ul { margin: 0; padding: 3px 0; list-style: none; }
+.node li { display: flex; justify-content: space-between; gap: 14px; padding: 1px 8px; white-space: nowrap; }
+.node li span:first-child::before { content: attr(data-k); display: inline-block; width: 15px; color: var(--amber); font-size: 11px; }
+.node li span + span { color: var(--soft); }
+.focus .node:not(.on), .focus path:not(.on) { opacity: .13; }
+.focus path.on { opacity: 1; stroke-width: 2.4; }
+.card { margin-top: 18px; padding: 14px 18px 18px; border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 8px; background: var(--panel); }
+.card h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.card h3 small { margin-right: 8px; padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, var(--c) 14%, #fff); color: var(--c); font-size: 13px; font-weight: 600; }
+.card > p { max-width: 85ch; margin: 8px 0; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: var(--navy); font-size: 13px; }
+th, td { padding: 6px 10px 6px 0; border-bottom: 1px solid #e6ebf2; vertical-align: top; }
+td:first-child { white-space: nowrap; }
+td code.value { display: inline-block; margin: 2px 4px 0 0; padding: 0 6px; border-radius: 4px; background: #eaeff7; }
+.rel { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 0; font-size: 14px; }
+.none { padding: 20px 0; color: var(--soft); }
+[hidden] { display: none !important; }
+@media (max-width: 860px) {
+  body { display: block; }
+  aside { position: static; height: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 20px 14px 40px; }
+  .bar span { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<aside>
+  <strong>Histograph</strong>
+  <small>Modelo de datos</small>
+  <input id="search" type="search" placeholder="Buscar tabla o columna…" aria-label="Buscar tabla o columna">
+  <nav id="index" aria-label="Índice"></nav>
+</aside>
+<main>
+  <h1>Modelo de datos de Histograph</h1>
+  <p class="lead">Qué guarda el atlas, cómo se relaciona y por dónde pasa cada dato, desde el panel hasta el mapa. Las tablas y las columnas se leen de la propia base de datos.</p>
+  <ul class="chips" id="chips"></ul>
+  <div id="content"></div>
+</main>
+<script>
+{
+  const data = "DATA";
+  const COLOURS = { estados: '#2c7d4d', lugares: '#23808a', rutas: '#7a6a2a', guerras: '#b23a24', fuentes: '#a8720f', cambios: '#4569b4', acceso: '#6d4bb0' };
+  const STATES = { done: ['#2c7d4d', 'Ya está'], next: ['#6d4bb0', 'Siguiente entrega'], later: ['#97a3b5', 'Más adelante'] };
+  const $ = (id) => document.getElementById(id);
+  const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const rich = (text) => escape(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const byName = new Map(data.tables.map((table) => [table.name, table]));
+  const colour = (table) => COLOURS[byName.get(table)?.group] ?? '#97a3b5';
+  const link = (table) => `<a href="#${table}">${escape(table)}</a>`;
+
+  /* ---- Diagrams: boxes in columns, that can be moved, and lines from a row to a box. ---- */
+  const HINT = 'Arrastra el fondo para moverte y una caja para recolocarla. Ctrl y rueda para ampliar.';
+  function draw(host, { columns, lines, legend = '', hint = HINT, path = false, height = 620 }) {
+    host.className = 'diagram';
+    host.innerHTML = `<div class="bar"><button data-do="fit">Ajustar</button><button data-do="in" aria-label="Ampliar">+</button><button data-do="out" aria-label="Reducir">−</button><button data-do="reset">Reordenar</button><span>${hint}</span></div>
+      <div class="view"><div class="layer"><svg width="1" height="1"></svg></div></div>${legend && `<div class="legend">${legend}</div>`}`;
+    const view = host.querySelector('.view');
+    const layer = host.querySelector('.layer');
+    const svg = host.querySelector('svg');
+    const boxes = new Map();
+    const titles = [];
+    for (const { title, nodes } of columns) {
+      if (title) {
+        const h = document.createElement('h3');
+        h.textContent = title;
+        layer.append(h);
+        titles.push(h);
+      }
+      for (const { id, html, colour, kind = '' } of nodes) {
+        const div = document.createElement('div');
+        div.className = `node ${kind}`;
+        div.style.setProperty('--c', colour);
+        div.dataset.id = id;
+        div.innerHTML = html;
+        layer.append(div);
+        boxes.set(id, { div, x: 0, y: 0 });
+      }
+    }
+    const paths = lines
+      .filter(({ from, to }) => boxes.has(from) && boxes.has(to))
+      .map((line) => {
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('class', line.kind ?? '');
+        svg.append(path);
+        return { ...line, path };
+      });
+    let [scale, left, top, wide, high] = [1, 0, 0, 0, 0];
+    const move = () => (layer.style.transform = `translate(${left}px, ${top}px) scale(${scale})`);
+    const trace = () => {
+      for (const { from, to, row, path } of paths) {
+        const [a, b] = [boxes.get(from), boxes.get(to)];
+        const item = row === undefined ? null : a.div.querySelectorAll('li')[row];
+        const y1 = a.y + (item ? item.offsetTop + item.offsetHeight / 2 : a.div.offsetHeight / 2);
+        const y2 = b.y + Math.min(b.div.offsetHeight / 2, 14);
+        const [aw, bw] = [a.div.offsetWidth, b.div.offsetWidth];
+        const own = a === b || Math.abs(a.x - b.x) < 40;
+        const right = own || b.x > a.x;
+        const x1 = right ? a.x + aw : a.x;
+        const x2 = own ? b.x + bw : right ? b.x : b.x + bw;
+        const bend = own ? 45 : Math.max(30, Math.abs(x2 - x1) / 2) * (right ? 1 : -1);
+        path.setAttribute('d', `M${x1},${y1} C${x1 + bend},${y1} ${x2 + (own ? 45 : -bend)},${y2} ${x2},${y2}`);
+      }
+    };
+    const arrange = () => {
+      let x = 0;
+      const all = columns.map(({ title, nodes }, i) => {
+        const divs = nodes.map(({ id }) => boxes.get(id));
+        const width = Math.max(...divs.map(({ div }) => div.offsetWidth));
+        const tall = divs.reduce((sum, { div }) => sum + div.offsetHeight + (path ? 7 : 26), 0);
+        const column = { x, divs, tall, title: title && titles[i] };
+        x += width + (path ? 110 : 90);
+        return column;
+      });
+      wide = x - (path ? 110 : 90);
+      high = Math.max(...all.map(({ tall }) => tall)) + (titles.length ? 30 : 0);
+      for (const { x, divs, tall, title } of all) {
+        let y = titles.length ? 30 : (high - tall) / 2;
+        if (title) Object.assign(title.style, { left: `${x}px`, top: 0 });
+        for (const box of divs) {
+          Object.assign(box, { x, y });
+          Object.assign(box.div.style, { left: `${x}px`, top: `${y}px` });
+          y += box.div.offsetHeight + (path ? 7 : 26);
+        }
+      }
+      trace();
+    };
+    const fit = () => {
+      const width = view.clientWidth;
+      if (!width) return;
+      scale = Math.max(0.45, Math.min(1.15, (width - 40) / wide));
+      view.style.height = `${Math.min(height, high * scale + 40)}px`;
+      scale = Math.max(0.45, Math.min(scale, (view.clientHeight - 40) / high));
+      left = Math.max(20, (width - wide * scale) / 2);
+      top = Math.max(20, (view.clientHeight - high * scale) / 2);
+      move();
+    };
+    const zoom = (by, x = view.clientWidth / 2, y = view.clientHeight / 2) => {
+      const next = Math.max(0.3, Math.min(2.5, scale * by));
+      left = x - ((x - left) * next) / scale;
+      top = y - ((y - top) * next) / scale;
+      scale = next;
+      move();
+    };
+    host.querySelector('.bar').addEventListener('click', ({ target }) => {
+      const what = target.dataset.do;
+      if (what === 'in') zoom(1.25);
+      if (what === 'out') zoom(0.8);
+      if (what === 'reset') arrange();
+      if (what === 'fit' || what === 'reset') fit();
+    });
+    view.addEventListener('wheel', (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const box = view.getBoundingClientRect();
+      zoom(Math.exp(-event.deltaY / 300), event.clientX - box.left, event.clientY - box.top);
+    }, { passive: false });
+    view.addEventListener('pointerdown', (event) => {
+      if (event.button || event.target.closest('a')) return;
+      const box = boxes.get(event.target.closest('.node:not(.flat)')?.dataset.id);
+      let [x, y] = [event.clientX, event.clientY];
+      view.setPointerCapture(event.pointerId);
+      view.classList.add('drag');
+      const drag = (next) => {
+        const [dx, dy] = [next.clientX - x, next.clientY - y];
+        [x, y] = [next.clientX, next.clientY];
+        if (box) {
+          box.x += dx / scale;
+          box.y += dy / scale;
+          Object.assign(box.div.style, { left: `${box.x}px`, top: `${box.y}px` });
+          trace();
+        } else {
+          left += dx;
+          top += dy;
+          move();
+        }
+      };
+      const end = () => {
+        view.classList.remove('drag');
+        view.removeEventListener('pointermove', drag);
+      };
+      view.addEventListener('pointermove', drag);
+      view.addEventListener('pointerup', end, { once: true });
+      view.addEventListener('pointercancel', end, { once: true });
+    });
+    /* What is joined to a box, or all its way if it is a path. */
+    const focus = (id) => {
+      layer.classList.toggle('focus', id !== undefined);
+      const on = new Set([id]);
+      const chosen = new Set();
+      const follow = (start, side, other) => {
+        const seen = new Set([start]);
+        for (const one of seen) {
+          for (const line of paths) {
+            if (line[side] !== one) continue;
+            chosen.add(line);
+            on.add(line[other]);
+            if (path) seen.add(line[other]);
+          }
+        }
+      };
+      if (id !== undefined) {
+        follow(id, 'from', 'to');
+        follow(id, 'to', 'from');
+      }
+      for (const [one, { div }] of boxes) div.classList.toggle('on', on.has(one));
+      for (const line of paths) line.path.classList.toggle('on', chosen.has(line));
+    };
+    layer.addEventListener('pointerover', ({ target }) => focus(target.closest('.node')?.dataset.id));
+    layer.addEventListener('pointerleave', () => focus());
+    layer.addEventListener('focusin', ({ target }) => focus(target.closest('.node')?.dataset.id));
+    layer.addEventListener('focusout', () => focus());
+    arrange();
+    fit();
+    let width = view.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (view.clientWidth === width) return;
+      width = view.clientWidth;
+      fit();
+    });
+    watch.observe(view);
+  }
+
+  const section = (id, title, text) => {
+    const element = document.createElement('section');
+    element.id = id;
+    element.innerHTML = `<h2>${escape(title)}</h2><p>${rich(text)}</p>`;
+    $('content').append(element);
+    return element;
+  };
+  const diagram = (parent, options) => {
+    const host = document.createElement('div');
+    parent.append(host);
+    draw(host, options);
+  };
+
+  /* ---- What there is, without tables. ---- */
+  const { nodes: concepts, columns } = data.concepts;
+  const ideas = [];
+  for (const [from, { rows }] of Object.entries(concepts)) {
+    rows.forEach(([, , to], row) => to && ideas.push({ from, to, row, kind: concepts[from].state === 'done' && concepts[to].state === 'done' ? '' : 'dash' }));
+  }
+  diagram(
+    section('conceptos', 'Entidades, propiedades y relaciones', 'Qué cosas existen y cómo se unen, sin hablar de tablas. A la derecha de cada propiedad, cuántas puede tener.'),
+    {
+      columns: columns.map((ids) => ({
+        nodes: ids.map((id) => {
+          const { name, state, text, rows } = concepts[id];
+          return {
+            ...{ id, colour: STATES[state][0], kind: state === 'done' ? '' : 'plan' },
+            html: `<header><b>${escape(name)}</b><p>${escape(text)}</p></header><ul>${rows
+              .map(([what, many, to]) => `<li><span data-k="${to ? '→' : '·'}">${escape(what)}</span><span>${escape(many)}</span></li>`)
+              .join('')}</ul>`,
+          };
+        }),
+      })),
+      lines: ideas,
+      height: 900,
+      legend: Object.values(STATES).map(([c, name]) => `<span><i style="--c:${c}"></i>${name}</span>`).join('') + '<span><i class="dash" style="--c:#b9821f"></i>Relación que aún no está</span>',
+    },
+  );
+
+  /* ---- From the panel to the map. ---- */
+  const steps = ['editor', 'change', 'version', 'view', 'map'];
+  const found = Object.fromEntries(steps.map((step) => [step, new Set()]));
+  const ways = new Map();
+  for (const one of data.flow) {
+    let before = [];
+    for (const step of steps) {
+      const names = [one[step]].flat();
+      for (const name of names) found[step].add(name);
+      const ids = names.map((name) => `${step}:${name}`);
+      for (const from of before) for (const to of ids) ways.set(`${from} ${to}`, { from, to, kind: 'thin' });
+      if (ids.length) before = ids;
+    }
+  }
+  const STEPS = { editor: 'En el panel', change: 'Cambio propuesto', version: 'Datos publicados', view: 'Versión actual', map: 'En el mapa' };
+  diagram(
+    section('recorrido', 'Recorrido de un dato', 'Lo que se edita en el panel espera como propuesta. Al publicarlo se añade una versión, sin borrar la anterior, y el mapa muestra la actual.'),
+    {
+      columns: steps.map((step) => ({
+        title: STEPS[step],
+        nodes: [...found[step]].map((name) => ({
+          ...{ id: `${step}:${name}`, kind: 'flat', colour: byName.has(name) ? colour(name) : '#1f3c6e' },
+          html: `<header>${byName.has(name) ? link(name) : `<b>${escape(name)}</b>`}</header>`,
+        })),
+      })),
+      lines: [...ways.values()],
+      path: true,
+      height: 1000,
+      hint: 'Pasa el ratón por una caja para ver todo su camino. Pulsa una tabla para abrir su ficha.',
+    },
+  );
+
+  /* ---- The tables, by subject. ---- */
+  for (const { id, title, text, columns } of data.diagrams) {
+    const shown = new Set(columns.flat());
+    const lines = [];
+    for (const name of shown) {
+      byName.get(name).columns.forEach(({ to, checked }, row) => {
+        const target = to?.split('.')[0];
+        if (shown.has(target)) lines.push({ from: name, to: target, row, kind: checked ? '' : 'dash' });
+      });
+    }
+    diagram(section(`d-${id}`, title, text), {
+      columns: columns.map((names) => ({
+        nodes: names.map((name) => ({
+          ...{ id: name, colour: colour(name) },
+          html: `<header>${link(name)}</header><ul class="mono">${byName
+            .get(name)
+            .columns.map(({ name, type, key, to }) => `<li><span data-k="${key ? '◆' : to ? '→' : ''}">${escape(name)}</span><span>${escape(short(type))}</span></li>`)
+            .join('')}</ul>`,
+        })),
+      })),
+      lines,
+      height: 760,
+      legend: '<span>◆ clave</span><span>→ señala a otra tabla</span><span><i style="--c:#4569b4"></i>Lo comprueba la base de datos</span><span><i class="dash" style="--c:#b9821f"></i>Puede señalar a algo que ya no está en el mapa</span>',
+    });
+  }
+  function short(type) {
+    return type.replace('timestamp with time zone', 'timestamptz').replace(/geometry\((\w+),4326\)/, '$1').replace('double precision', 'float8');
+  }
+
+  /* ---- One card for each table. ---- */
+  for (const { id, name } of data.groups) {
+    const parent = section(`t-${id}`, name, 'Todas sus tablas y sus vistas, con cada columna.');
+    for (const table of data.tables.filter(({ group }) => group === id)) {
+      const users = data.tables.filter((one) => one !== table && one.columns.some(({ to }) => to?.split('.')[0] === table.name));
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.id = table.name;
+      card.style.setProperty('--c', COLOURS[id]);
+      card.innerHTML = `<h3><small>${table.view ? 'Vista' : 'Tabla'}</small><code>${escape(table.name)}</code></h3><p>${rich(table.text)}</p>
+        <div class="scroll"><table><thead><tr><th>Columna</th><th>Tipo</th><th>Qué es</th></tr></thead><tbody>${table.columns
+          .map(
+            ({ name, type, key, required, to, values, text }) =>
+              `<tr><td><code>${escape(name)}</code>${key ? ' ◆' : ''}</td><td><code>${escape(short(type))}</code>${required || table.view ? '' : '<br><small>puede faltar</small>'}</td><td>${rich(text)}${to ? ` Señala a ${link(to.split('.')[0])}.` : ''}${values.length ? `<br>${values.map((value) => `<code class="value">${escape(value)}</code>`).join('')}` : ''}</td></tr>`,
+          )
+          .join('')}</tbody></table></div>
+        ${users.length ? `<div class="rel"><span>La usan:</span>${users.map(({ name }) => link(name)).join('')}</div>` : ''}`;
+      parent.append(card);
+    }
+  }
+
+  /* ---- The index and its search. ---- */
+  const views = data.tables.filter(({ view }) => view).length;
+  const count = data.tables.reduce((sum, { columns }) => sum + columns.length, 0);
+  $('chips').innerHTML = [`<b>${data.tables.length - views}</b> tablas`, `<b>${views}</b> vistas`, `<b>${count}</b> columnas`, `<b>${data.diagrams.length + 2}</b> diagramas`].map((one) => `<li>${one}</li>`).join('');
+  const entry = (id, name, c) => `<a href="#${id}">${c ? `<i style="--c:${c}"></i>` : ''}${escape(name)}</a>`;
+  $('index').innerHTML =
+    `<div><h2>Diagramas</h2>${entry('conceptos', 'Entidades y relaciones')}${entry('recorrido', 'Recorrido de un dato')}${data.diagrams.map(({ id, title }) => entry(`d-${id}`, title)).join('')}</div>` +
+    data.groups
+      .map(({ id, name }) => `<div><h2>${escape(name)}</h2>${data.tables.filter(({ group }) => group === id).map((table) => entry(table.name, table.name, COLOURS[id])).join('')}</div>`)
+      .join('') + '<p class="none" hidden>Nada con ese nombre.</p>';
+  $('search').addEventListener('input', ({ target }) => {
+    const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const wanted = plain(target.value.trim());
+    let any = false;
+    for (const group of $('index').querySelectorAll('div')) {
+      let some = false;
+      for (const a of group.querySelectorAll('a')) {
+        const table = byName.get(a.hash.slice(1));
+        const words = [a.textContent, ...(table ? [table.text, ...table.columns.map(({ name }) => name)] : [])];
+        a.hidden = !words.some((word) => plain(word).includes(wanted));
+        some ||= !a.hidden;
+      }
+      group.hidden = !some;
+      any ||= some;
+    }
+    $('index').querySelector('.none').hidden = any;
+  });
+  const here = () => {
+    for (const a of $('index').querySelectorAll('a')) a.classList.toggle('here', a.hash === location.hash);
+  };
+  addEventListener('hashchange', here);
+  here();
+  /* What it leads to was not there yet when the page opened. */
+  if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
+}
+</script>
+</body>
+</html>

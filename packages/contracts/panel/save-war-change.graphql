@@ -1,0 +1,5 @@
+mutation SaveWarChange($id: ID, $change: WarChangeInput!) {
+  saveWarChange(id: $id, change: $change) {
+    id
+  }
+}

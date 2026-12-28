@@ -576,6 +576,7 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
   await page.getByLabel('Mes (opcional)').selectOption('febrero');
   await page.getByLabel('Día (opcional)').fill('30');
   await expect(page.getByLabel('Calendario de la fuente')).toHaveValue('julian');
+  await page.getByLabel('Terrestre').check();
   await page.getByLabel('Latitud').fill('41.3');
   await page.getByLabel('Longitud').fill('16.15');
   const first = page.getByRole('group', { name: 'Participante 1' });
@@ -616,13 +617,75 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
   await expect(reader.getByLabel('Sucesos')).not.toBeChecked();
   await reader.getByLabel('Sucesos').check();
   await expect(reader).toHaveURL(/with=events/);
-  await reader.getByText(/^Sucesos de todos los años/).click();
+  await reader.getByText(/^Guerras y sucesos de todos los años/).click();
   // It goes to its year.
   await reader.getByRole('button', { name }).click();
   await expect(reader).toHaveURL(/year=-216/);
   await expect(reader.getByRole('heading', { name })).toBeVisible();
-  await expect(reader.getByText('Batalla, 2 de agosto de 216 a. C.')).toBeVisible();
+  await expect(reader.getByText('Batalla terrestre, 2 de agosto de 216 a. C.')).toBeVisible();
   await expect(reader.getByText('Cartago (venció)')).toBeVisible();
+  await expectAccessible(reader);
+  await reader.close();
+
+  await see.click();
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(row(page, name)).toContainText('Deshecho');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+});
+
+test('publishes a war with its sides, sees them on the map, and takes it off', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.getByRole('link', { name: 'Cambiar una guerra' }).click();
+  const name = `Guerra de Aníbal ${Date.now().toString(36)}`;
+  await page.getByLabel('Nombre en español').fill(name);
+  await page.getByLabel('Año', { exact: true }).first().fill('218');
+  await page.getByLabel('Era: Año').first().selectOption('a. C.');
+  await page.getByLabel('Año', { exact: true }).nth(1).fill('201');
+  await page.getByLabel('Era: Año').nth(1).selectOption('a. C.');
+  const side = (number: number) => page.getByRole('group', { name: `Bando ${number}` });
+  await side(1).getByLabel('Nombre del bando').fill('Cartagineses');
+  await side(1).getByLabel('Nombre', { exact: true }).fill('Cartago');
+  await side(2).getByLabel('Nombre del bando').fill('Romanos');
+  await side(2).getByLabel('Venció').check();
+  const romans = page.getByRole('group', { name: 'Miembro 2.1' });
+  await romans.getByLabel('Su estado o su región en el mapa (opcional)').fill('república romana');
+  await romans
+    .getByRole('button', { name: /^República romana/ })
+    .first()
+    .click();
+  // One that came later.
+  await page.getByRole('button', { name: 'Añadir otro miembro al bando 2' }).click();
+  const late = page.getByRole('group', { name: 'Miembro 2.2' });
+  await late.getByLabel('Nombre', { exact: true }).fill('Masinisa');
+  await late.getByLabel('Estuvo desde el principio').uncheck();
+  await late.getByLabel('Año', { exact: true }).fill('230');
+  await page.getByLabel('Título').fill('Polibio');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toContainText('dentro de las de la guerra');
+  await late.getByLabel('Año', { exact: true }).fill('206');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(late.getByLabel('Año', { exact: true })).toHaveValue('206');
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(row(page, name)).toContainText('Guerra (guerra nueva)');
+  const see = page.getByRole('link', { name: `Ver: ${name}` });
+  await see.click();
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(row(page, name)).toContainText('Publicado');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+
+  const reader = await page.context().newPage();
+  const site = process.env.MAP_URL ?? 'http://localhost:4321';
+  await reader.goto(`${site}/?year=117&with=events`);
+  await reader.getByText(/^Guerras y sucesos de todos los años/).click();
+  // It goes to its first year.
+  await reader.getByRole('button', { name }).click();
+  await expect(reader).toHaveURL(/year=-218/);
+  await expect(reader.getByRole('heading', { name })).toBeVisible();
+  await expect(reader.getByText('Romanos (venció)')).toBeVisible();
+  await expect(reader.getByText('Masinisa (desde 206 a. C.)')).toBeVisible();
   await expectAccessible(reader);
   await reader.close();
 

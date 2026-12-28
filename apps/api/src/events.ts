@@ -5,11 +5,15 @@ import { type RawBuilder, sql } from 'kysely';
 export type EventKind = 'battle' | 'siege' | 'treaty' | 'other';
 export type EventRole = 'attacker' | 'defender' | 'signatory' | 'mediator' | 'other';
 
+/** How a battle was fought. */
+export type BattleForm = 'land' | 'naval' | 'air' | 'bombardment';
+
 /** What happened in a place on a date. It is not an entity. */
 export interface HistoricalEvent extends Dating {
   id: string;
   slug: string;
   kind: EventKind;
+  forms: BattleForm[];
   name: string;
   englishName: string | null;
   longitude: number;
@@ -19,6 +23,10 @@ export interface HistoricalEvent extends Dating {
   placeName: string | null;
   /** In Spanish. */
   result: string | null;
+  warSlug: string | null;
+  warName: string | null;
+  siegeSlug: string | null;
+  siegeName: string | null;
 }
 
 export interface EventParty {
@@ -32,10 +40,13 @@ export interface EventParty {
 }
 
 const select = sql`
-  SELECT version_id AS id, v.slug, v.kind, name_es AS name, name_en AS "englishName", dated,
-    calendar, ST_X(location) AS longitude, ST_Y(location) AS latitude, result,
+  SELECT v.version_id AS id, v.slug, v.kind, v.forms, v.name_es AS name, v.name_en AS "englishName", v.dated,
+    v.calendar, ST_X(v.location) AS longitude, ST_Y(v.location) AS latitude, v.result,
+    war.slug AS "warSlug", war.name_es AS "warName",
+    siege.slug AS "siegeSlug", siege.name_es AS "siegeName",
     p.slug AS "placeSlug", coalesce(name_of(p.id, 'es'), name_of(p.id, 'en'), p.slug) AS "placeName"
-  FROM event v LEFT JOIN entity p ON p.id = place_id
+  FROM event v LEFT JOIN entity p ON p.id = v.place_id LEFT JOIN war ON war.id = v.war_id
+  LEFT JOIN event siege ON siege.id = v.siege_id
 `;
 type Row = Omit<HistoricalEvent, keyof Dating> & { dated: string; calendar: Calendar };
 const toEvent = ({ dated, calendar, ...row }: Row): HistoricalEvent => ({
@@ -44,7 +55,7 @@ const toEvent = ({ dated, calendar, ...row }: Row): HistoricalEvent => ({
 });
 
 export async function listEvents(database: Database): Promise<HistoricalEvent[]> {
-  const { rows } = await sql<Row>`${select} ORDER BY name_es, v.slug`.execute(database);
+  const { rows } = await sql<Row>`${select} ORDER BY v.name_es, v.slug`.execute(database);
   return rows.map(toEvent);
 }
 

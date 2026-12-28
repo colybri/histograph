@@ -18,7 +18,7 @@ export function formatPeriod(from: number, to: number): string {
 const dayAndMonth = ({ month, day }: HistoricalDate) =>
   [day, t.months[(month ?? 0) - 1]].filter(Boolean).join(' de ');
 
-function formatDate(date: HistoricalDate): string {
+export function formatDate(date: HistoricalDate): string {
   const year = formatYear(date.year);
   return date.month === null ? year : `${dayAndMonth(date)} de ${year}`;
 }

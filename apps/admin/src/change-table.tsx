@@ -37,6 +37,11 @@ function describe(change: Change): string {
     const which = t.eventKinds[change.eventKind];
     return change.slug ? which : `${which} (${t.newEventMark})`;
   }
+  if (change.__typename === 'WarChange') {
+    if (!change.holds) return t.warGoes;
+    const which = t.warKinds[change.warKind];
+    return change.slug ? which : `${which} (${t.newWarMark})`;
+  }
   const [kind = '', fresh = ''] =
     t.changeKinds[
       change.__typename === 'StateChange' && change.isRegion ? 'region' : change.__typename

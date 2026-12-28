@@ -245,6 +245,12 @@ export interface Schema {
     location: string;
     place_id: string | null;
     result: string | null;
+    /** The `war_id` of a war, which may no longer be on the map. */
+    war_id: string | null;
+    /** How a battle was fought. */
+    forms: Generated<('land' | 'naval' | 'air' | 'bombardment')[]>;
+    /** The `event_id` of the siege that a battle was part of. It may no longer be on the map. */
+    siege_id: string | null;
     change_id: string;
     layer: string;
     /** The one that counts: each event has one. */
@@ -274,6 +280,56 @@ export interface Schema {
     calendar: GeneratedAlways<'julian' | 'gregorian'>;
     location: GeneratedAlways<string>;
     place_id: GeneratedAlways<string | null>;
+    result: GeneratedAlways<string | null>;
+    war_id: GeneratedAlways<string | null>;
+    forms: GeneratedAlways<('land' | 'naval' | 'air' | 'bombardment')[]>;
+    siege_id: GeneratedAlways<string | null>;
+  };
+  /** A conflict that lasts for a time, which is not an entity. */
+  war_version: {
+    id: string;
+    war_id: string;
+    slug: string;
+    kind: 'war' | 'civil_war' | 'revolt' | 'other';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    /** The date as its source gives it, in EDTF. */
+    dated: string;
+    /** The one of the source. */
+    calendar: 'julian' | 'gregorian';
+    /** The larger war that it is part of, which may no longer be on the map. */
+    parent_id: string | null;
+    result: string | null;
+    change_id: string;
+    layer: string;
+    /** The one that counts: each war has one. */
+    current: boolean;
+    /** False when it says that it never happened. */
+    holds: boolean;
+  };
+  war_side: { version_id: string; position: number; name: string; won: boolean };
+  war_member: {
+    version_id: string;
+    side: number;
+    position: number;
+    name: string;
+    entity_id: string | null;
+    joined: string | null;
+    withdrew: string | null;
+  };
+  /** A view: the current version of each war. */
+  war: {
+    id: GeneratedAlways<string>;
+    version_id: GeneratedAlways<string>;
+    slug: GeneratedAlways<string>;
+    kind: GeneratedAlways<'war' | 'civil_war' | 'revolt' | 'other'>;
+    name_es: GeneratedAlways<string>;
+    name_en: GeneratedAlways<string | null>;
+    valid: GeneratedAlways<string>;
+    dated: GeneratedAlways<string>;
+    calendar: GeneratedAlways<'julian' | 'gregorian'>;
+    parent_id: GeneratedAlways<string | null>;
     result: GeneratedAlways<string | null>;
   };
   relation_type: {
@@ -319,6 +375,7 @@ export interface Schema {
     place_name_version_id: string | null;
     route_version_id: string | null;
     event_version_id: string | null;
+    war_version_id: string | null;
     locator: string;
   };
   member: {
@@ -510,6 +567,9 @@ export interface Schema {
     location: string;
     place_id: string | null;
     result: string | null;
+    war_id: string | null;
+    forms: Generated<('land' | 'naval' | 'air' | 'bombardment')[]>;
+    siege_id: string | null;
     holds: boolean;
   };
   change_dated_event_party: {
@@ -520,6 +580,28 @@ export interface Schema {
     entity_id: string | null;
     leaders: string | null;
     won: boolean;
+  };
+  change_war: {
+    change_id: string;
+    kind: 'war' | 'civil_war' | 'revolt' | 'other';
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    dated: string;
+    calendar: 'julian' | 'gregorian';
+    parent_id: string | null;
+    result: string | null;
+    holds: boolean;
+  };
+  change_war_side: { change_id: string; position: number; name: string; won: boolean };
+  change_war_member: {
+    change_id: string;
+    side: number;
+    position: number;
+    name: string;
+    entity_id: string | null;
+    joined: string | null;
+    withdrew: string | null;
   };
   change_kind: { change_id: string; valid: string; kind: 'polity' | 'region' };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };
