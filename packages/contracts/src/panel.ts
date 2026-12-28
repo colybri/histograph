@@ -86,6 +86,8 @@ export type CampaignMovementInput = {
 
 /** What is empty asks for nothing. */
 export type ChangeFilter = {
+  /** The slug of a state, a region or a city. Only the changes to it, to its relations or to what was merged into it. The list of files does not use it. */
+  about: string | null | undefined;
   /** Only the ones of whoever asks. */
   mine: boolean | null | undefined;
   status: ChangeStatus | null | undefined;
@@ -1353,6 +1355,53 @@ export type DisputesQuery = {
   disputes: Array<{ slug: string; name: string; from: number; to: number }>;
 };
 
+export type EntityCardQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type EntityCardQuery = {
+  entity: {
+    kind: EntityKind;
+    slug: string;
+    name: string;
+    englishName: string | null;
+    wikidataId: string | null;
+    firstYear: number | null;
+    lastYear: number | null;
+    colour: { hue: number; shade: number } | null;
+    names: Array<{ language: string; name: string; from: number | null; to: number | null }>;
+    stages: Array<{ name: string; from: number; to: number; parent: number | null }>;
+    territories: Array<{
+      from: number;
+      to: number;
+      areaKm2: number;
+      borderPrecision: BorderPrecision;
+    }>;
+    relations: Array<{
+      typeCode: string;
+      label: string;
+      inverse: boolean;
+      from: number;
+      to: number;
+      entity: { slug: string; name: string };
+    }>;
+  } | null;
+};
+
+export type EntityQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type EntityQuery = {
+  entity: {
+    kind: EntityKind;
+    slug: string;
+    name: string;
+    firstYear: number | null;
+    lastYear: number | null;
+  } | null;
+};
+
 export type EventQueryVariables = Exact<{
   slug: string;
 }>;
@@ -1935,6 +1984,16 @@ export const operations = {
     DisputesQuery,
     DisputesQueryVariables
   >,
+  EntityCard:
+    'query EntityCard($slug:String!){entity(slug:$slug){kind slug name englishName wikidataId firstYear lastYear colour{hue shade}names{language name from to}stages{name from to parent}territories{from to areaKm2 borderPrecision}relations{typeCode label inverse from to entity{slug name}}}}' as Operation<
+      EntityCardQuery,
+      EntityCardQueryVariables
+    >,
+  Entity:
+    'query Entity($slug:String!){entity(slug:$slug){kind slug name firstYear lastYear}}' as Operation<
+      EntityQuery,
+      EntityQueryVariables
+    >,
   Event:
     'query Event($slug:String!){event(slug:$slug){kind forms name englishName longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}}' as Operation<
       EventQuery,

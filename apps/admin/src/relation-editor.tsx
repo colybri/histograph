@@ -5,12 +5,17 @@ import { ChangeForm, type ChangeOf, useYears, YearsFields } from './change-form.
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { type Start, useStart } from './start.ts';
 
 type Kinds = RelationTypesQuery['relationTypes'][number];
 
-export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> | null }) {
+interface Props {
+  change: ChangeOf<'RelationChange'> | null;
+  start?: Start;
+}
+export function RelationEditor({ change, start }: Props) {
   const [types, setTypes] = useState<Kinds[]>([]);
-  const [type, setType] = useState(change?.typeCode ?? 'part_of');
+  const [type, setType] = useState(change?.typeCode ?? start?.type ?? 'part_of');
   const [holds, setHolds] = useState(change?.holds ?? true);
   const [subject, setSubject] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
@@ -18,7 +23,7 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
   const [object, setObject] = useState<Entity | null>(
     change?.objectSlug ? { slug: change.objectSlug, name: change.objectName } : null,
   );
-  const years = useYears(change);
+  const years = useYears(change, start);
   const { from, to } = years;
   const { error, run } = useAction();
   // Only when the page opens.
@@ -35,6 +40,11 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
       Math.min(...known.map(({ lastYear }) => lastYear ?? to)),
     );
   };
+  const startError = useStart(start?.entity, (chosen) => {
+    setSubject(chosen);
+    if (!start?.object) proposeYears(chosen, null);
+  });
+  const objectError = useStart(start?.object, setObject);
 
   const changeType = (next: string) => {
     const after = types.find((one) => one.code === next);
@@ -62,7 +72,7 @@ export function RelationEditor({ change }: { change: ChangeOf<'RelationChange'> 
         return saveRelationChange.id;
       }}
     >
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{error || startError || objectError}</ErrorMessage>
       {kinds && (
         <fieldset>
           <legend>{t.relation}</legend>

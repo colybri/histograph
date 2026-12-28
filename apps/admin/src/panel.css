@@ -409,3 +409,42 @@ fieldset p {
 q {
   display: block;
 }
+
+.menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 2rem;
+}
+
+.menu section:first-child {
+  grid-column: 1 / -1;
+}
+
+.menu section:first-child ul {
+  columns: 14rem;
+}
+
+.menu h2,
+.heading h2 {
+  margin-bottom: 0.5rem;
+}
+
+.menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu a {
+  display: inline-block;
+  padding: 0.125rem 0;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}

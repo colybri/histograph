@@ -16,20 +16,22 @@ import type { Entity } from './entity-picker.tsx';
 import { useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { ShapeFields } from './shape-fields.tsx';
+import { type Start, useStart } from './start.ts';
 import { formatYear } from './years.ts';
 
 const PRECISIONS: BorderPrecision[] = ['APPROXIMATE', 'MODERATE', 'LEGAL'];
 
 interface Props {
   change: ChangeOf<'StateChange'> | null;
+  start?: Start;
 }
-export const StateEditor = ({ change }: Props) => (
-  <BordersEditor change={change} isRegion={change?.isRegion ?? false} />
+export const StateEditor = ({ change, ...props }: Props) => (
+  <BordersEditor change={change} isRegion={change?.isRegion ?? false} {...props} />
 );
-export const RegionEditor = ({ change }: Props) => <BordersEditor change={change} isRegion />;
+export const RegionEditor = (props: Props) => <BordersEditor isRegion {...props} />;
 
 /** A state and a region are the same here: borders with their years. */
-function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
+function BordersEditor({ change, isRegion, start }: Props & { isRegion: boolean }) {
   const readOnly = change !== null && !change.editable;
   const [isNew, setIsNew] = useState(change !== null && !change.slug);
   const [state, setState] = useState<Entity | null>(
@@ -37,7 +39,7 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
   );
   /** The one pressed last, whose borders can be copied: not always the one that changes. */
   const [pressed, setPressed] = useState<Entity | null>(state);
-  const years = useYears(change);
+  const years = useYears(change, start);
   const { from, to } = years;
   /** What the map has to show, once someone has looked for a state. */
   const [sight, setSight] = useState<Shape | null>(null);
@@ -60,7 +62,7 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
   };
 
   /** Takes the map to one that someone has looked for, in a year when it was there. */
-  const find = (chosen: Entity) => {
+  const find = (chosen: Entity, isStart = false) => {
     setState(chosen);
     setPressed(chosen);
     finding.run(async () => {
@@ -68,6 +70,8 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
       const bordersIn = async (year: number) =>
         (await ask(operations.Borders, { slug, year })).entity?.borders;
       const now = await bordersIn(from);
+      // Whoever comes to change the borders of some years wants to begin with them.
+      if (now && isStart && start?.from !== undefined) return setShapes([now]);
       if (now) return setSight(now);
       const largest = (await ask(operations.Largest, { slug })).entity?.largest;
       if (!largest) return;
@@ -75,6 +79,8 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
       setSight((await bordersIn(largest.from)) ?? null);
     });
   };
+
+  const startError = useStart(start?.entity, (chosen) => find(chosen, true));
 
   return (
     <div className="editor">
@@ -100,7 +106,7 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
           isNew={isNew}
           onNew={setIsNew}
           entity={state}
-          onChoose={find}
+          onChoose={(chosen) => find(chosen)}
         />
         <YearsFields from={from} to={to} onFrom={years.setFrom} onTo={years.setTo} />
         <fieldset>
@@ -127,7 +133,7 @@ function BordersEditor({ change, isRegion }: Props & { isRegion: boolean }) {
           <ShapeFields
             shapes={shapes}
             onShapes={setShapes}
-            error={mapError || copying.error || finding.error}
+            error={mapError || copying.error || finding.error || startError}
           />
           <label className="field">
             {t.precision}

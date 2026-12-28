@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessible.ts';
-import { addAdmin, choosePassword, signIn } from './access.ts';
+import { addAdmin, choosePassword, openForm, signIn } from './access.ts';
 
 const PANEL = process.env.PANEL_URL ?? 'http://localhost:5173';
 const map = (page: Page) => page.getByRole('region', { name: 'Mapa de estados e imperios' });
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }, { project, testId }) => {
 });
 
 async function open(page: Page, name: string) {
-  await page.getByRole('link', { name }).click();
+  await openForm(page, name);
   await mapReady(page);
 }
 async function mapReady(page: Page) {
@@ -82,6 +82,32 @@ test('goes to the state that someone looks for, and asks before losing it', asyn
   await expect(page.getByRole('heading', { name: 'Cambios', exact: true })).toBeVisible();
 });
 
+test('changes the borders and the relations of a state from its card', async ({ page }) => {
+  await page.getByLabel('Buscar un estado, una región o una ciudad').fill('reino de francia');
+  await page.getByRole('button', { name: /^Reino de Francia 990/ }).click();
+  await expect(page.getByRole('heading', { name: 'Reino de Francia' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Nombres' })).toContainText('Kingdom of France');
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: 'Editar: Formado por Condado de Champaña' }).click();
+  await expect(page.getByText('Has elegido Condado de Champaña')).toBeVisible();
+  await expect(page.getByText('Has elegido Reino de Francia')).toBeVisible();
+  await expect(page.getByLabel('Primer año', { exact: true })).toHaveValue('990');
+  // Nobody has written anything yet, so it does not ask.
+  await page.getByRole('link', { name: 'Volver a la ficha' }).click();
+  await expect(page.getByRole('heading', { name: 'Reino de Francia' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Editar: 1010 – 1017' }).click();
+  await expect(drawn(page)).toBeVisible();
+  await expect(page.getByLabel('Último año', { exact: true })).toHaveValue('1017');
+  await page.getByLabel('Título').fill('Un atlas');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('link', { name: 'Ficha de Reino de Francia' }).click();
+  await expect(page.getByRole('region', { name: 'Cambios' })).toContainText('1010 – 1017');
+});
+
 test('draws a new state, and deletes the draft', async ({ page }) => {
   // Without a graphics card the map draws each click slowly, and more so on a busy machine.
   test.setTimeout(120_000);
@@ -138,14 +164,14 @@ test('proposes a region and chooses the state that had it', async ({ page }) => 
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();
   await expect(row(page, name)).toContainText('Región nueva');
 
-  await page.getByRole('link', { name: 'Cambiar una relación' }).click();
+  await openForm(page, 'Cambiar una relación');
   await page.getByLabel('Tipo de relación').selectOption('Controlada de hecho por');
   await expect(page.getByLabel('Buscar una región')).toBeVisible();
   await expect(page.getByLabel('Controlada de hecho por (estado)')).toBeVisible();
 });
 
 test('turns a state into a region', async ({ page }) => {
-  await page.getByRole('link', { name: 'Convertir un estado en región, o al revés' }).click();
+  await openForm(page, 'Convertir un estado en región, o al revés');
   await page.getByLabel('Buscar un estado o una región').fill('condado de blois');
   await page.getByRole('button', { name: /^Condado de Blois/ }).click();
   await expect(page.getByText('Pasará a ser una región.')).toBeVisible();
@@ -166,7 +192,7 @@ test('passes a region to another state, with the borders of both', async ({ page
   // The transfer is also in the page, in the list of the ones that go together.
   const turned = row(page, COUNTY).filter({ hasText: 'Pasa a ser región' }).first();
   const published = page.getByText('Publicado', { exact: true });
-  await page.getByRole('link', { name: 'Convertir un estado en región, o al revés' }).click();
+  await openForm(page, 'Convertir un estado en región, o al revés');
   await page.getByLabel('Buscar un estado o una región').fill(COUNTY);
   await page.getByRole('button', { name: new RegExp(`^${COUNTY}`) }).click();
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
@@ -179,7 +205,7 @@ test('passes a region to another state, with the borders of both', async ({ page
   await expect(turned).toContainText('Publicado');
   await expect(turned).not.toContainText('actualizando', { timeout: 100_000 });
 
-  await page.getByRole('link', { name: 'Pasar una región a otro estado' }).click();
+  await openForm(page, 'Pasar una región a otro estado');
   await page.getByLabel('Buscar una región').fill(COUNTY);
   await page.getByRole('button', { name: new RegExp(`^${COUNTY}`) }).click();
   await page.getByLabel('Buscar el estado al que pasa').fill('reino de inglaterra');
@@ -255,7 +281,7 @@ test('moves a city that is on the map, and places a new one', async ({ page }) =
 });
 
 test('says that a relation did not exist', async ({ page }) => {
-  await page.getByRole('link', { name: 'Cambiar una relación' }).click();
+  await openForm(page, 'Cambiar una relación');
   await page.getByLabel('Tipo de relación').selectOption('Capital de');
   await page.getByLabel('Buscar una ciudad').fill('toledo');
   await page
@@ -278,7 +304,7 @@ test('says that a relation did not exist', async ({ page }) => {
 });
 
 test('changes a name and a colour', async ({ page }) => {
-  await page.getByRole('link', { name: 'Cambiar un nombre' }).click();
+  await openForm(page, 'Cambiar un nombre');
   await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await expect(page.getByText('Ahora se llama Imperio romano')).toBeVisible();
@@ -296,7 +322,7 @@ test('changes a name and a colour', async ({ page }) => {
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();
   await expect(row(page, `Imperio romano\\s*Cambiar un nombre: ${name}`)).toBeVisible();
 
-  await page.getByRole('link', { name: 'Cambiar un nombre' }).click();
+  await openForm(page, 'Cambiar un nombre');
   await page.getByLabel('Buscar un estado, una región o una ciudad').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await page.getByLabel('Título').fill('Un atlas');
@@ -311,7 +337,7 @@ test('changes a name and a colour', async ({ page }) => {
   await page.getByRole('link', { name: 'Volver a los cambios' }).click();
   await expect(row(page, `Imperio romano\\s*Cambiar el nombre general: ${name}`)).toBeVisible();
 
-  await page.getByRole('link', { name: 'Cambiar un color' }).click();
+  await openForm(page, 'Cambiar un color');
   await page.getByLabel('Buscar un estado').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await expect(page.getByText('Has elegido Imperio romano')).toBeVisible();
@@ -326,7 +352,7 @@ test('changes a name and a colour', async ({ page }) => {
 });
 
 test('divides the history of a state in stages', async ({ page }) => {
-  await page.getByRole('link', { name: 'Cambiar las etapas de un estado' }).click();
+  await openForm(page, 'Cambiar las etapas de un estado');
   await page.getByLabel('Buscar un estado').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await page.getByRole('button', { name: 'Añadir una etapa' }).click();
@@ -353,7 +379,7 @@ test('divides the history of a state in stages', async ({ page }) => {
 });
 
 test('merges several states into one, with their names as stages', async ({ page }) => {
-  await page.getByRole('link', { name: 'Unir varios estados en uno' }).click();
+  await openForm(page, 'Unir varios estados en uno');
   await page.getByLabel('Buscar el estado que se queda').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   const others = page.getByLabel('Buscar los que se unen a él');
@@ -631,7 +657,7 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
 
 test('publishes a war with its sides, sees them on the map, and takes it off', async ({ page }) => {
   test.setTimeout(240_000);
-  await page.getByRole('link', { name: 'Cambiar una guerra' }).click();
+  await openForm(page, 'Cambiar una guerra');
   const name = `Guerra de Aníbal ${Date.now().toString(36)}`;
   await page.getByLabel('Nombre en español').fill(name);
   await page.getByLabel('Año', { exact: true }).first().fill('218');

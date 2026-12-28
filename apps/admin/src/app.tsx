@@ -4,6 +4,7 @@ import { ask, authenticate } from './api.ts';
 import { ApiKeys } from './api-keys.tsx';
 import { BatchPage, UploadPage } from './batches.tsx';
 import { Changes } from './changes.tsx';
+import { CardFinder } from './entity-picker.tsx';
 import { ErrorMessage, errorText, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { Members } from './members.tsx';
@@ -11,11 +12,13 @@ import { MergePage } from './merge.tsx';
 import { ChangePassword, ChoosePassword } from './password.tsx';
 import { RelationTypes } from './relation-types.tsx';
 import { SignIn } from './sign-in.tsx';
+import { readStart } from './start.ts';
 import { TransferPage } from './transfer.tsx';
 import { mayLeave } from './unsaved.ts';
 
 /** It brings the map, which is most of the code. */
 const ChangeEditor = lazy(() => import('./change-editor.tsx'));
+const EntityCard = lazy(() => import('./entity-card.tsx'));
 
 /** Under the changes, like the pages of each one. */
 const FILE_PAGES = { fichero: true, lote: true, traspaso: true, union: true };
@@ -25,12 +28,9 @@ function usePage(): string {
   const read = () => location.hash.replace(/^#\/?/, '');
   const [page, setPage] = useState(read);
   useEffect(() => {
-    let current = location.hash;
-    const update = () => {
-      if (location.hash === current) return;
-      if (!mayLeave()) return history.pushState(null, '', current || '#/');
-      current = location.hash;
-      setPage(read());
+    const update = ({ oldURL }: HashChangeEvent) => {
+      if (mayLeave()) setPage(read());
+      else history.pushState(null, '', oldURL);
     };
     addEventListener('hashchange', update);
     return () => removeEventListener('hashchange', update);
@@ -105,8 +105,11 @@ function Panel({ page, viewer, refresh }: PanelProps) {
     }),
     contrasena: t.account,
   };
-  const [section = '', detail, id = ''] = page.split('/');
+  const [path = '', query] = page.split('?');
+  const [section = '', detail, id = ''] = path.split('/');
   const current = section in pages ? section : '';
+  const start = readStart(query);
+  const canEdit = viewer.role !== 'READER';
   const isChange = detail && !(detail in FILE_PAGES);
   const editing = current === 'cambios' && isChange;
   return (
@@ -137,21 +140,26 @@ function Panel({ page, viewer, refresh }: PanelProps) {
       </header>
       <main className={editing ? 'wide' : undefined}>
         <ErrorMessage>{error}</ErrorMessage>
-        {current === 'cambios' && !detail && <Changes canCreate={viewer.role !== 'READER'} />}
+        {current === 'cambios' && !detail && <Changes canCreate={canEdit} />}
         {editing && (
           <Suspense fallback={<p>{t.loading}</p>}>
-            <ChangeEditor key={detail} page={detail} />
+            <ChangeEditor key={page} page={detail} start={start} />
           </Suspense>
         )}
         {current === 'cambios' && detail === 'fichero' && <UploadPage />}
-        {current === 'cambios' && detail === 'traspaso' && <TransferPage />}
-        {current === 'cambios' && detail === 'union' && <MergePage />}
+        {current === 'cambios' && detail === 'traspaso' && <TransferPage start={start} />}
+        {current === 'cambios' && detail === 'union' && <MergePage start={start} />}
         {current === 'cambios' && detail === 'lote' && <BatchPage key={id} id={id} />}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}
         {current === 'relaciones' && <RelationTypes />}
         {current === 'claves' && <ApiKeys />}
         {current === 'contrasena' && <ChangePassword email={viewer.email} />}
-        {current === '' && (
+        {section === 'ficha' && detail && (
+          <Suspense fallback={<p>{t.loading}</p>}>
+            <EntityCard key={detail} slug={detail} canEdit={canEdit} />
+          </Suspense>
+        )}
+        {current === '' && section !== 'ficha' && (
           <>
             <h1>
               {t.greeting} {viewer.name}
@@ -159,6 +167,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
             <p>
               {t.yourRole} <strong>{t.roles[viewer.role].name}</strong>. {t.roles[viewer.role].can}
             </p>
+            <CardFinder />
           </>
         )}
       </main>

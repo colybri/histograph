@@ -5,6 +5,7 @@ import { ChangeForm, type ChangeOf } from './change-form.tsx';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, useAction, YearField } from './form.tsx';
 import t from './i18n/es.json';
+import { type Start, useStart } from './start.ts';
 import { formatYear } from './years.ts';
 
 /** One of the forms, with a key because they come and go. */
@@ -28,7 +29,11 @@ function readStages(found: Found): Stage[] {
   }));
 }
 
-export function StagesEditor({ change }: { change: ChangeOf<'StagesChange'> | null }) {
+interface Props {
+  change: ChangeOf<'StagesChange'> | null;
+  start?: Start;
+}
+export function StagesEditor({ change, start }: Props) {
   const [state, setState] = useState<Entity | null>(
     change?.slug ? { slug: change.slug, name: change.name } : null,
   );
@@ -46,6 +51,7 @@ export function StagesEditor({ change }: { change: ChangeOf<'StagesChange'> | nu
       setLife({ from: entity?.firstYear ?? 1, to: entity?.lastYear ?? 100 });
     });
   };
+  const startError = useStart(start?.entity, choose);
   const add = () => {
     const last = stages.filter(({ parent }) => parent === null).map(({ to }) => to);
     // After the last one, if there is room.
@@ -85,7 +91,7 @@ export function StagesEditor({ change }: { change: ChangeOf<'StagesChange'> | nu
         return (await ask(operations.SaveStagesChange, { id, change: input })).saveStagesChange.id;
       }}
     >
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{error || startError}</ErrorMessage>
       <EntityPicker
         kinds={['POLITY']}
         label={t.kinds.POLITY.find}

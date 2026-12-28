@@ -1,0 +1,44 @@
+query EntityCard($slug: String!) {
+  entity(slug: $slug) {
+    kind
+    slug
+    name
+    englishName
+    wikidataId
+    firstYear
+    lastYear
+    colour {
+      hue
+      shade
+    }
+    names {
+      language
+      name
+      from
+      to
+    }
+    stages {
+      name
+      from
+      to
+      parent
+    }
+    territories {
+      from
+      to
+      areaKm2
+      borderPrecision
+    }
+    relations {
+      typeCode
+      label
+      inverse
+      from
+      to
+      entity {
+        slug
+        name
+      }
+    }
+  }
+}

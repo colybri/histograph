@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ask } from './api.ts';
 import { Batches } from './batches.tsx';
 import { type Change, ChangeTable } from './change-table.tsx';
+import { CardFinder } from './entity-picker.tsx';
 import { ErrorMessage } from './form.tsx';
 import t from './i18n/es.json';
 import { usePages } from './pages.ts';
@@ -12,7 +13,7 @@ const PAGE = 50;
 const PAUSE_MS = 250;
 
 /** It stays while the panel is open, so that coming back from a change does not lose it. */
-let lastFilter: ChangeFilter = { text: '', status: null, mine: false };
+let lastFilter: ChangeFilter = { text: '', status: null, mine: false, about: null };
 
 export function Changes({ canCreate }: { canCreate: boolean }) {
   const [filter, setFilter] = useState(lastFilter);
@@ -31,16 +32,34 @@ export function Changes({ canCreate }: { canCreate: boolean }) {
       <h1>{t.changes}</h1>
       <p>{t.changesHint}</p>
       {canCreate && (
-        <nav className="actions" aria-label={t.newChange}>
-          {Object.entries(t.newChanges).map(([path, name]) => (
-            <a key={path} className="button" href={`#/cambios/${path}`}>
-              {name}
-            </a>
-          ))}
-          <a className="button secondary" href="#/cambios/fichero">
-            {t.upload}
-          </a>
-        </nav>
+        <>
+          <CardFinder />
+          <nav className="menu" aria-label={t.newChange}>
+            {t.newChangeGroups.map(({ name, pages }) => (
+              <section key={name} aria-label={name}>
+                <h2>{name}</h2>
+                <ul>
+                  {pages.map((page) => (
+                    <li key={page}>
+                      <a href={`#/cambios/${page}`}>
+                        {t.newChanges[page as keyof typeof t.newChanges]}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <section aria-label={t.severalAtOnce}>
+              <h2>{t.severalAtOnce}</h2>
+              <ul>
+                <li>
+                  <a href="#/cambios/fichero">{t.upload}</a>
+                </li>
+              </ul>
+            </section>
+          </nav>
+          <h2>{t.madeChanges}</h2>
+        </>
       )}
       <search className="form row" aria-label={t.filter}>
         <label className="field">

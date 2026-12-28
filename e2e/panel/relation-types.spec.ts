@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../accessible.ts';
-import { addAdmin, choosePassword, signIn } from './access.ts';
+import { addAdmin, choosePassword, openForm, signIn } from './access.ts';
 
 test('adds a type of relation, uses it, and sees it on the map', async ({ page }, info) => {
   // The worker applies the change.
@@ -26,7 +26,7 @@ test('adds a type of relation, uses it, and sees it on the map', async ({ page }
   await expectAccessible(page);
 
   await page.getByRole('link', { name: 'Cambios' }).click();
-  await page.getByRole('link', { name: 'Cambiar una relación' }).click();
+  await openForm(page, 'Cambiar una relación');
   await page.getByLabel('Tipo de relación').selectOption(name);
   await page.getByLabel('Buscar un estado').fill('condado de flandes');
   await page

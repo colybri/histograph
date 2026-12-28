@@ -67,6 +67,7 @@ import {
 import {
   type City,
   citiesOf,
+  type DatedName,
   type Entity,
   extentOf,
   findEntity,
@@ -329,6 +330,16 @@ function checkYear(year: number): number {
   return year;
 }
 
+const DatedNameType = builder.objectRef<DatedName>('DatedName').implement({
+  description: 'A name with its years.',
+  fields: (t) => ({
+    language: t.exposeString('lang', { description: '"es" or "en".' }),
+    name: t.exposeString('name'),
+    from: t.exposeInt('from', { nullable: true, description: 'Nothing if it always had it.' }),
+    to: t.exposeInt('to', { nullable: true, description: 'Nothing if it never lost it.' }),
+  }),
+});
+
 EntityType.implement({
   description: 'A state, a region, a name that groups several states, or a city.',
   fields: (t) => ({
@@ -417,6 +428,11 @@ EntityType.implement({
       complexity: ({ first }) => ({ field: 1, multiplier: first ?? MAX_PAGE }),
       resolve: async ({ id }, { first }, { loaders }) =>
         (await loaders.territories.load(id)).slice(0, page(first ?? MAX_PAGE, MAX_PAGE)),
+    }),
+    names: t.field({
+      type: [DatedNameType],
+      description: 'What it was called over time, first in Spanish and then in English.',
+      resolve: ({ id }, _args, { loaders }) => loaders.names.load(id),
     }),
     stages: t.field({
       type: [StageType],
@@ -1716,6 +1732,10 @@ const ChangeFilter = builder.inputType('ChangeFilter', {
     text: t.string({ description: 'Part of a name, in any case and without accents.' }),
     status: t.field({ type: ChangeStatus }),
     mine: t.boolean({ description: 'Only the ones of whoever asks.' }),
+    about: t.string({
+      description:
+        'The slug of a state, a region or a city. Only the changes to it, to its relations or to what was merged into it. The list of files does not use it.',
+    }),
   }),
 });
 const readFilter = (
@@ -1752,7 +1772,7 @@ builder.queryType({
     proposedChanges: t.field({
       type: [ChangeType],
       description:
-        'Only for members. The ones in review go first, and then the last ones that someone touched. The ones that came in a file are only there with `batch` or with a text.',
+        'Only for members. The ones in review go first, and then the last ones that someone touched. The ones that came in a file are only there with `batch`, with a text or with `about`.',
       args: {
         first: t.arg.int({ defaultValue: 50 }),
         skip: t.arg.int({ defaultValue: 0 }),

@@ -1,5 +1,5 @@
 import type { Database } from '@histograph/db';
-import { toPostgresDate } from '@histograph/domain';
+import { fromPostgresYear, toPostgresDate } from '@histograph/domain';
 import DataLoader from 'dataloader';
 import { sql } from 'kysely';
 import type { Citation } from './citation.ts';
@@ -27,6 +27,15 @@ export interface Territory extends Period {
   id: string;
   areaKm2: number;
   borderPrecision: 'approximate' | 'moderate' | 'legal';
+}
+
+/** What it is called in some years. */
+export interface DatedName {
+  lang: 'es' | 'en';
+  name: string;
+  /** Nothing if it is from the beginning, or until the end. */
+  from: number | null;
+  to: number | null;
 }
 
 export interface Relation extends Period {
@@ -170,6 +179,19 @@ export function createLoaders(database: Database) {
         ORDER BY period
       `.execute(database);
       return rows.map(toPeriod);
+    }),
+
+    names: many<DatedName>(async (ids) => {
+      const { rows } = await sql<DatedName & { key: string }>`
+        SELECT entity_id AS key, lang, name, ${years(sql`valid`)}
+        FROM entity_name WHERE entity_id = ANY(${ids}::uuid[]) AND lang IN ('es', 'en')
+        ORDER BY lang DESC, valid
+      `.execute(database);
+      return rows.map(({ from, to, ...name }) => ({
+        ...name,
+        from: from === null ? null : fromPostgresYear(from),
+        to: to === null ? null : fromPostgresYear(to),
+      }));
     }),
 
     stages: many<Stage>((ids) => stagesOf(database, ids)),
