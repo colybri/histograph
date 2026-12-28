@@ -1,13 +1,15 @@
 import type { Database } from '@histograph/db';
 import { hasRole } from '@histograph/domain';
 import { GraphQLError } from 'graphql';
-import { sql } from 'kysely';
+import { type RawBuilder, sql } from 'kysely';
 import type { Program } from './api-keys.ts';
 import type { Viewer } from './auth.ts';
 import { type Format, type RowChange, type RowError, readBatchFile } from './batch-file.ts';
 import { type Step, stepChange } from './change-steps.ts';
 import {
   type Change,
+  hasText,
+  type ListFilter,
   type Origin,
   saveCityChange,
   saveRelationChange,
@@ -53,13 +55,25 @@ const select = sql`
   LEFT JOIN api_key k ON k.id = b.api_key_id
 `;
 
-/** The last ones go first. */
-export async function listBatches(database: Database, first: number): Promise<Batch[]> {
+/** The ones with something to review go first, and then the last ones. */
+export async function listBatches(
+  database: Database,
+  first: number,
+  skip = 0,
+  /** With a status, the ones that have some change in it. */
+  { text, status, author }: ListFilter = {},
+): Promise<Batch[]> {
+  const has = (wanted: RawBuilder<unknown>) =>
+    sql<boolean>`EXISTS (SELECT FROM change WHERE batch_id = b.id AND ${wanted})`;
   const { rows } = await sql<Batch>`
     ${select}
     -- Deleting all its drafts is how someone gives up what the panel prepared.
-    WHERE b.format NOT IN ('transfer', 'merge') OR EXISTS (SELECT FROM change WHERE batch_id = b.id)
-    ORDER BY b.created_at DESC, b.id LIMIT ${first}
+    WHERE (b.format NOT IN ('transfer', 'merge') OR ${has(sql`true`)})
+      AND (${!text?.trim()} OR ${hasText(sql`b.name`, text)})
+      AND (${status ?? null}::text IS NULL OR ${has(sql`status = ${status ?? null}`)})
+      AND (${author ?? null}::uuid IS NULL OR b.member_id = ${author ?? null})
+    ORDER BY ${has(sql`status = 'review'`)} DESC, b.created_at DESC, b.id
+    LIMIT ${first} OFFSET ${skip}
   `.execute(database);
   return rows;
 }

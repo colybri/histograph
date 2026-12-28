@@ -1,5 +1,5 @@
-query Changes($first: Int!, $skip: Int, $batch: ID) {
-  proposedChanges(first: $first, skip: $skip, batch: $batch) {
+query Changes($first: Int!, $skip: Int, $batch: ID, $filter: ChangeFilter) {
+  proposedChanges(first: $first, skip: $skip, batch: $batch, filter: $filter) {
     __typename
     id
     status

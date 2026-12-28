@@ -360,6 +360,16 @@ type ChangeEvent {
   step: ChangeStep!
 }
 
+"""What is empty asks for nothing."""
+input ChangeFilter {
+  """Only the ones of whoever asks."""
+  mine: Boolean
+  status: ChangeStatus
+
+  """Part of a name, in any case and without accents."""
+  text: String
+}
+
 """Why a published change is not on the map."""
 enum ChangeProblem {
   FAILED
@@ -1570,8 +1580,10 @@ type Query {
   """Only for members, and for the program that sent it."""
   batch(id: ID!): ChangeBatch
 
-  """Only for members. The last ones go first."""
-  batches(first: Int = 20): [ChangeBatch!]!
+  """
+  Only for members. The ones with changes in review go first, and then the last ones. With a status, the ones that have some change in it.
+  """
+  batches(filter: ChangeFilter, first: Int = 20, skip: Int = 0): [ChangeBatch!]!
   campaign(slug: String!): Campaign
 
   """Of all the years, by name."""
@@ -1599,11 +1611,12 @@ type Query {
   proposedChange(id: ID!): Change
 
   """
-  Only for members. The last ones that someone touched go first, without the ones that came in a file.
+  Only for members. The ones in review go first, and then the last ones that someone touched. The ones that came in a file are only there with `batch` or with a text.
   """
   proposedChanges(
-    """Only the ones of this file, in its order."""
+    """Only the ones of this file, in its order and without filters."""
     batch: ID
+    filter: ChangeFilter
     first: Int = 50
     skip: Int = 0
   ): [Change!]!

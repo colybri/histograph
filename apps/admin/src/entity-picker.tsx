@@ -9,6 +9,9 @@ import { formatYear } from './years.ts';
 export interface Entity {
   slug: string;
   name: string;
+  /** When it is on the map, if the panel knows it. */
+  firstYear?: number | null;
+  lastYear?: number | null;
 }
 type Found = FindEntitiesQuery['search'];
 export type EntityKind = Found[number]['kind'];
@@ -79,7 +82,7 @@ export function EntityPicker({ kinds, label, hint, entity, onChoose }: Props) {
                 type="button"
                 className="secondary"
                 onClick={() => {
-                  onChoose({ slug, name, kind });
+                  onChoose({ slug, name, kind, firstYear, lastYear });
                   setText('');
                 }}
               >

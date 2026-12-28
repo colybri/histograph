@@ -12,6 +12,7 @@ import { ChangePassword, ChoosePassword } from './password.tsx';
 import { RelationTypes } from './relation-types.tsx';
 import { SignIn } from './sign-in.tsx';
 import { TransferPage } from './transfer.tsx';
+import { mayLeave } from './unsaved.ts';
 
 /** It brings the map, which is most of the code. */
 const ChangeEditor = lazy(() => import('./change-editor.tsx'));
@@ -24,7 +25,13 @@ function usePage(): string {
   const read = () => location.hash.replace(/^#\/?/, '');
   const [page, setPage] = useState(read);
   useEffect(() => {
-    const update = () => setPage(read());
+    let current = location.hash;
+    const update = () => {
+      if (location.hash === current) return;
+      if (!mayLeave()) return history.pushState(null, '', current || '#/');
+      current = location.hash;
+      setPage(read());
+    };
     addEventListener('hashchange', update);
     return () => removeEventListener('hashchange', update);
   }, []);
@@ -118,6 +125,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
           className="secondary"
           disabled={busy}
           onClick={() =>
+            mayLeave() &&
             run(async () => {
               await authenticate('sign-out');
               refresh();

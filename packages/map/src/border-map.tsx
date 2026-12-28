@@ -13,6 +13,8 @@ export type Tool = 'choose' | 'add' | 'remove';
 
 interface Props extends MapProps {
   shape: Shape | null;
+  /** What to bring into view when it changes, without drawing it. */
+  sight?: Shape | null;
   tool: Tool;
   onChoose: (state: { slug: string; name: string; region: boolean }) => void;
   onDraw: (shape: Shape | null) => void;
@@ -20,7 +22,7 @@ interface Props extends MapProps {
 
 /** The map of a year, to draw the borders of a state on it. */
 export function BorderMap(props: Props) {
-  const { shape, tool, onChoose } = props;
+  const { shape, sight, tool, onChoose } = props;
   const [draw, setDraw] = useState<TerraDraw>();
   const latest = useRef(props);
   latest.current = props;
@@ -99,6 +101,10 @@ export function BorderMap(props: Props) {
       map.engine.fitBounds(boundsOf(shape), { padding: 60, maxZoom: 7 });
     framed.current = shape !== null;
   }, [map, shape]);
+
+  useEffect(() => {
+    if (sight) map?.frame(boundsOf(sight), 0, 7);
+  }, [map, sight]);
 
   useEffect(() => {
     draw?.setMode(tool === 'choose' ? 'static' : 'polygon');
