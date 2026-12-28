@@ -118,6 +118,12 @@ export type StateCitiesQuery = {
   } | null;
 };
 
+export type StateExtentQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type StateExtentQuery = { entity: { extent: Array<number> | null } | null };
+
 export type VersionQueryVariables = Exact<{ [key: string]: never }>;
 
 export type VersionQuery = { version: string };
@@ -141,6 +147,10 @@ export const queries = {
   StateCities: 'c27e5a6ba61b447cb7057e78db6246949a74c948bf299bda00df7c679461c39d' as QueryHash<
     StateCitiesQuery,
     StateCitiesQueryVariables
+  >,
+  StateExtent: '598e32d95a7726a425479f56eff4f8bb1f9c54d9a241f59ec1897492817774f3' as QueryHash<
+    StateExtentQuery,
+    StateExtentQueryVariables
   >,
   Version: '75b2e0fdc2b8ba40e76db2abcd1704a8c183d24cbffd19ce6b93a0a25561da37' as QueryHash<
     VersionQuery,

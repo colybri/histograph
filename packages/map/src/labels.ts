@@ -12,6 +12,8 @@ export interface Label {
     area: number;
     /** Size of the letters that fills the territory at zoom 0. It doubles at every level. */
     size: number;
+    /** Of another state than the one that stands out. */
+    dim: boolean;
   };
 }
 
@@ -24,8 +26,12 @@ const FIT = (2 * 2.2) / 0.5;
  * A name for each territory. When the core of an empire has the same name it goes once, on the
  * core: the name of France belongs on France, not on its largest colony.
  */
-export function toLabels(territories: readonly Territory[]): Label[] {
-  const isCore = ({ name, realm, region }: Territory) => name === realm && !region;
+export function toLabels(
+  territories: readonly Territory[],
+  isDim: (territory: Territory) => boolean = () => false,
+): Label[] {
+  const isCore = ({ name, realm, slug, cardSlug }: Territory) =>
+    name === realm && cardSlug !== slug;
   const cores = new Map(territories.filter(isCore).map((t) => [t.name, t]));
   return territories
     .filter((territory) => !isCore(territory))
@@ -37,7 +43,10 @@ export function toLabels(territories: readonly Territory[]): Label[] {
       return {
         type: 'Feature',
         geometry: { type: 'Point', coordinates: center },
-        properties: { name, composed, area: areaKm2, size: (radius * WORLD * FIT) / letters },
+        properties: {
+          ...{ name, composed, area: areaKm2, dim: isDim(territory) },
+          size: (radius * WORLD * FIT) / letters,
+        },
       };
     });
 }

@@ -9,6 +9,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
+import { LAYERS, type Layer } from './address.ts';
 import { citiesInYear, toCityFeatures } from './cities.ts';
 import {
   type City,
@@ -19,10 +20,10 @@ import {
   fetchDisputes,
   fetchRelief,
   fetchTerritories,
-  inYear,
   type Manifest,
   type Relief,
   type Territory,
+  territoriesIn,
 } from './data.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
 import {
@@ -44,6 +45,12 @@ setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
 
 const EQUATOR_KM = 40_075;
+/** What the map draws for each layer. */
+const DRAWN: Record<Layer, string[]> = {
+  cities: ['cities'],
+  disputes: ['disputes', 'disputes-border'],
+  relief: ['relief'],
+};
 /** In pixels. */
 const TOUCH = 8;
 const TERRITORIES_END = 'territories-end';
@@ -53,8 +60,8 @@ const MAX_ZOOM = 8;
 
 interface LoadedEpoch {
   territories: Territory[];
-  /** Ids turned on in the map. */
-  on: Set<number>;
+  /** Ids turned on in the map, and whether each one is dim. */
+  on: Map<number, boolean>;
 }
 
 export interface HistoryMapOptions {
@@ -71,6 +78,8 @@ export interface HistoryMapOptions {
   onDisputes?: (disputes: Dispute[]) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief?: (relief: Relief) => void;
+  /** The layers that start off. */
+  hidden?: readonly Layer[];
   /** Whether the address of the page keeps the place. */
   hash?: boolean;
 }
@@ -82,7 +91,13 @@ export class HistoryMap {
   readonly #epochs = new Map<number, Promise<LoadedEpoch>>();
   #current = -1;
   #removed = false;
-  #detailsAsked = false;
+  readonly #hidden: Set<Layer>;
+  /** The layers that have been loaded, or are on their way. */
+  readonly #asked = new Set<Layer>();
+  /** The layers wait until the map has drawn the states for the first time. */
+  #drawn = false;
+  /** The state that stands out from the rest. */
+  #highlight: string | null = null;
   #cities: Promise<City[]> | undefined;
   #citiesShown = '';
   #disputes: Disputes | undefined;
@@ -94,6 +109,7 @@ export class HistoryMap {
   private constructor(map: MapLibre, options: HistoryMapOptions) {
     this.#map = map;
     this.#options = options;
+    this.#hidden = new Set(options.hidden);
     map.on('idle', () => this.#setBusy(false));
     map.on('click', ({ point }) => {
       // A finger is wider than the dot of a city.
@@ -125,7 +141,9 @@ export class HistoryMap {
       void this.#epochs.get(this.#current)?.then(({ territories, on }) => {
         // The small ones are drawn on top, and come first.
         const id = found.find((candidate) => on.has(Number(candidate)));
-        options.onSelect(territories.find((territory) => territory.id === id));
+        options.onSelect(
+          territoriesIn(territories, this.#year).find((territory) => territory.id === id),
+        );
       });
     });
   }
@@ -243,6 +261,7 @@ export class HistoryMap {
               'text-color': INK,
               'text-halo-color': 'rgba(246, 239, 223, 0.75)',
               'text-halo-width': 1.2,
+              'text-opacity': ['case', ['get', 'dim'], 0.35, 1],
             },
           },
         ],
@@ -267,6 +286,78 @@ export class HistoryMap {
   /** For what other modules draw on it. */
   get engine(): MapLibre {
     return this.#map;
+  }
+
+  /** Turns a layer on or off. It is loaded the first time that it is on. */
+  toggle(layer: Layer, on: boolean): void {
+    if (on) this.#hidden.delete(layer);
+    else this.#hidden.add(layer);
+    this.#showLayer(layer);
+  }
+
+  #showLayer(layer: Layer): void {
+    if (this.#removed) return;
+    const on = !this.#hidden.has(layer);
+    if (on && this.#drawn && !this.#asked.has(layer)) {
+      this.#asked.add(layer);
+      const adding = {
+        cities: () => this.#addCities(),
+        disputes: () => this.#addDisputes(),
+        relief: () => this.#addRelief(),
+      }[layer]();
+      adding.then(
+        // Someone could have turned it off meanwhile.
+        () => this.#showLayer(layer),
+        (error) => {
+          // Without it the map is still useful, and turning it on again asks again.
+          this.#asked.delete(layer);
+          console.warn(error);
+        },
+      );
+    }
+    for (const id of DRAWN[layer]) {
+      if (this.#map.getLayer(id)) {
+        this.#map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      }
+    }
+    if (on && layer === 'cities') void this.#showCities();
+  }
+
+  /** Makes a state, with its members and its regions, stand out from the rest. Null for none. */
+  highlight(slug: string | null): void {
+    if (this.#highlight === slug) return;
+    this.#highlight = slug;
+    const index = this.#current;
+    void this.#epochs.get(index)?.then((epoch) => {
+      if (index === this.#current && !this.#removed) this.#showTerritories(index, epoch);
+    });
+  }
+
+  #isDim = ({ slug, realmSlug }: Territory): boolean =>
+    this.#highlight !== null && slug !== this.#highlight && realmSlug !== this.#highlight;
+
+  #showTerritories(index: number, epoch: LoadedEpoch): Territory[] {
+    const territories = territoriesIn(epoch.territories, this.#year);
+    this.#setBusy(true);
+    this.#turnOn(index, epoch, territories);
+    this.#map.getSource<GeoJSONSource>('labels')?.setData({
+      type: 'FeatureCollection',
+      features: toLabels(territories, this.#isDim),
+    });
+    return territories;
+  }
+
+  /**
+   * Moves the map to see all of these borders, given as west, south, east and north. `left` is
+   * how much of it is covered on that side, in pixels.
+   */
+  frame([west, south, east, north]: [number, number, number, number], left = 0): void {
+    const { clientWidth, clientHeight } = this.#map.getContainer();
+    const around = Math.min(60, clientWidth / 8, clientHeight / 8);
+    const padding = { top: around, right: around, bottom: around, left: left + around };
+    this.#map.fitBounds([west, Math.max(south, -80), east, Math.min(north, 83)], {
+      ...{ padding, maxZoom: MAX_ZOOM - 1 },
+    });
   }
 
   /** The shadows are on top of the territories, so that they show through their colours. */
@@ -303,25 +394,15 @@ export class HistoryMap {
       // The neighbours wait until the map has what it needs to draw this year.
       this.#map.once('idle', () => {
         if (this.#current === index) this.#keepAround(index);
-        if (this.#detailsAsked) return;
-        this.#detailsAsked = true;
-        // Without them the map is still useful.
-        this.#addCities().catch((error) => console.warn(error));
-        this.#addRelief().catch((error) => console.warn(error));
-        this.#addDisputes().catch((error) => console.warn(error));
+        if (this.#drawn) return;
+        this.#drawn = true;
+        for (const layer of LAYERS) this.#showLayer(layer);
       });
     }
-    this.#setBusy(true);
     this.#year = year;
     void this.#showCities();
     this.#showDisputes();
-    const territories = inYear(epoch.territories, year);
-    this.#turnOn(index, epoch, territories);
-    this.#map.getSource<GeoJSONSource>('labels')?.setData({
-      type: 'FeatureCollection',
-      features: toLabels(territories),
-    });
-    return territories;
+    return this.#showTerritories(index, epoch);
   }
 
   async #addCities(): Promise<void> {
@@ -389,7 +470,7 @@ export class HistoryMap {
   /** Most years have the same cities as the one before, and then there is nothing to do. */
   async #showCities(): Promise<void> {
     const cities = await this.#cities?.catch(() => undefined);
-    if (!cities || this.#removed) return;
+    if (!cities || this.#removed || this.#hidden.has('cities')) return;
     const features = toCityFeatures(cities, this.#year);
     const shown = features.map(({ id, properties }) => `${id}${properties.capital}`).join();
     if (shown === this.#citiesShown) return;
@@ -493,7 +574,7 @@ export class HistoryMap {
         );
       }
     }
-    return { territories, on: new Set() };
+    return { territories, on: new Map() };
   }
 
   /** Loads the neighbours of the current epoch and forgets the rest. */
@@ -527,15 +608,15 @@ export class HistoryMap {
   /** Touches only the territories that change. */
   #turnOn(index: number, epoch: LoadedEpoch, territories: readonly Territory[]): void {
     const source = sourceOf(index);
-    const next = new Set(territories.map(({ id }) => id));
+    const next = new Map(territories.map((one) => [one.id, this.#isDim(one)]));
     const composed = new Set(epoch.territories.filter((x) => x.composed).map(({ id }) => id));
-    const set = (id: number, on: boolean) =>
+    const set = (id: number, on: boolean, dim: boolean) =>
       this.#map.setFeatureState(
         { source, sourceLayer: composed.has(id) ? 'realms' : 'territories', id },
-        { on },
+        { on, dim },
       );
-    for (const id of epoch.on) if (!next.has(id)) set(id, false);
-    for (const id of next) if (!epoch.on.has(id)) set(id, true);
+    for (const id of epoch.on.keys()) if (!next.has(id)) set(id, false, false);
+    for (const [id, dim] of next) if (epoch.on.get(id) !== dim) set(id, true, dim);
     epoch.on = next;
   }
 }

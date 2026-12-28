@@ -1,5 +1,7 @@
+import { queries } from '@histograph/contracts';
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { readYear, writeYear } from './address.ts';
+import { LAYERS, type Layer, readHidden, readYear, writeHidden, writeYear } from './address.ts';
+import { ask } from './api.ts';
 import './atlas.css';
 import {
   type City,
@@ -11,6 +13,7 @@ import {
   type Territory,
 } from './data.ts';
 import { DisputeCard } from './dispute-card.tsx';
+import { Evolution, type Period } from './evolution.ts';
 import type { HistoryMap } from './history-map.ts';
 import { StateSearch } from './state-search.tsx';
 import { formatArea, formatPeriod, t } from './text.ts';
@@ -38,6 +41,7 @@ const EPOCHS_PER_SECOND = 0.25;
 
 export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }) {
   const container = useRef<HTMLDivElement>(null);
+  const panels = useRef<HTMLDivElement>(null);
   const map = useRef<HistoryMap | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
   const [relief, setRelief] = useState<Relief>();
@@ -46,6 +50,9 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState(START_YEAR);
   const [playing, setPlaying] = useState(false);
+  /** The state whose history plays, instead of all of it. */
+  const [evolution, setEvolution] = useState<{ slug: string; path: Evolution }>();
+  const [hidden, setHidden] = useState<Layer[]>([]);
   const [territories, setTerritories] = useState<Territory[]>();
   /** Null when the place that was pressed is empty. */
   const [selected, setSelected] = useState<Territory | null>();
@@ -70,17 +77,17 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   }, []);
 
   /** The state to look at once its year is on the map. */
-  const target = useRef<{ slug: string; otherwise?: number } | null>(null);
+  const target = useRef<{ slug: string; otherwise?: number; still?: boolean } | null>(null);
   /** Returns whether someone was on the way to a state. */
   const arrive = useCallback(
     (shown: Territory[]): boolean => {
       if (!target.current) return false;
-      const { slug, otherwise } = target.current;
+      const { slug, otherwise, still } = target.current;
       target.current = null;
       const territory = shown.find((candidate) => candidate.slug === slug);
       if (territory) {
         selectState(territory);
-        map.current?.focus(territory);
+        if (!still) map.current?.focus(territory);
       } else if (otherwise !== undefined) {
         // It existed before and after this year, but not in it.
         target.current = { slug };
@@ -103,6 +110,8 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
       // The timeline works while the map arrives.
       setYear(timeline.clamp(readYear(location.search) ?? START_YEAR));
       setLoaded({ manifest, timeline });
+      const off = readHidden(location.search);
+      setHidden(off);
 
       const { HistoryMap } = await engine;
       if (cancelled || !container.current) return;
@@ -116,6 +125,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         onSelectDispute: selectDispute,
         onDisputes: setDisputes,
         onRelief: setRelief,
+        hidden: off,
       });
       if (cancelled) return created.remove();
       map.current = created;
@@ -161,6 +171,10 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   useEffect(() => {
     if (!loaded || !ready || !playing) return;
     const { timeline } = loaded;
+    // The history of a state goes by seconds, and all of history by its place on the timeline.
+    const path = evolution?.path;
+    const [first, last] = path ? [path.first, path.last] : [timeline.first, timeline.last];
+    const length = path ? path.seconds : loaded.manifest.epochs.length / EPOCHS_PER_SECOND;
     let frame = 0;
     let before = performance.now();
     let position: number | undefined;
@@ -170,14 +184,18 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
       before = now;
       setYear((current) => {
         // Pressing play at the end starts again.
-        position ??= timeline.positionOf(current === timeline.last ? timeline.first : current);
-        return timeline.yearAt(position);
+        if (position === undefined) {
+          const start = current === last ? first : current;
+          position = path ? path.secondsAt(start) : timeline.positionOf(start) * length;
+        }
+        return path ? path.yearAt(position) : timeline.yearAt(position / length);
       });
       if (position !== undefined) {
-        position += (seconds * EPOCHS_PER_SECOND) / loaded.manifest.epochs.length;
-        if (position >= 1) {
-          setYear(timeline.last);
+        position += seconds;
+        if (position >= length) {
+          setYear(last);
           setPlaying(false);
+          setEvolution(undefined);
           return;
         }
       }
@@ -185,7 +203,57 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     };
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
-  }, [loaded, ready, playing]);
+  }, [loaded, ready, playing, evolution]);
+
+  // It ends when its card does, also because someone chooses something else.
+  const evolving = evolution?.slug;
+  const isOpen = selected?.slug === evolving || selected?.cardSlug === evolving;
+  useEffect(() => {
+    if (evolving && !isOpen) {
+      setEvolution(undefined);
+      setPlaying(false);
+    }
+  }, [evolving, isOpen]);
+
+  useEffect(() => {
+    if (!ready) return;
+    map.current?.highlight(evolving ?? null);
+    if (!evolving) return;
+    const controller = new AbortController();
+    ask(apiUrl, queries.StateExtent, { slug: evolving }, controller.signal).then(
+      ({ entity }) => {
+        const [west, south, east, north] = entity?.extent ?? [];
+        if (west === undefined || south === undefined) return;
+        if (east === undefined || north === undefined) return;
+        // On a narrow screen the panels cover all the width, and there is nowhere to move it to.
+        const covered = panels.current?.offsetWidth ?? 0;
+        const isWide = covered < (container.current?.clientWidth ?? 0) / 2;
+        map.current?.frame([west, south, east, north], isWide ? covered : 0);
+      },
+      // It can be seen all the same from where the map is.
+      (error) => !controller.signal.aborted && console.warn(error),
+    );
+    return () => controller.abort();
+  }, [ready, evolving, apiUrl]);
+
+  const evolve = (slug: string, periods: Period[] | null) => {
+    setPlaying(false);
+    setEvolution(undefined);
+    if (!periods) return;
+    const path = new Evolution(periods);
+    // The one that is open can be its heart, which does not have all of its years.
+    target.current = { slug, still: true };
+    setYear(path.first);
+    setEvolution({ slug, path });
+    setPlaying(true);
+  };
+
+  const toggle = (layer: Layer, on: boolean) => {
+    const next = LAYERS.filter((one) => (one === layer ? !on : hidden.includes(one)));
+    setHidden(next);
+    map.current?.toggle(layer, on);
+    history.replaceState(history.state, '', writeHidden(location.search, next) + location.hash);
+  };
 
   // The panel also follows a city, whose name can change.
   const citySlug = city?.slug;
@@ -203,6 +271,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
 
   const goToCity = (slug: string, next: number) => {
     setPlaying(false);
+    if (hidden.includes('cities')) toggle('cities', true);
     target.current = null;
     setYear(next);
     map.current?.findCity(slug, next).then(
@@ -245,7 +314,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     );
   }
 
-  const currentDisputes = inYear(disputes, year);
+  const currentDisputes = hidden.includes('disputes') ? [] : inYear(disputes, year);
   // The panel closes when the dispute ends, and before it starts.
   const openDispute = dispute && currentDisputes.find(({ slug }) => slug === dispute.slug);
 
@@ -266,7 +335,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
             {t.loading}
           </p>
         )}
-        <div className="atlas-panels">
+        <div className="atlas-panels" ref={panels}>
           {ready && (
             <StateSearch
               apiUrl={apiUrl}
@@ -330,6 +399,8 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
                     year={year}
                     onGo={go}
                     onGoToCity={(slug) => goToCity(slug, year)}
+                    evolving={evolving === selected.cardSlug}
+                    onEvolve={(periods) => evolve(selected.cardSlug, periods)}
                   />
                 </Suspense>
               )}
@@ -349,6 +420,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               }}
             />
           )}
+          {ready && <LayerList hidden={hidden} onToggle={toggle} />}
         </div>
       </div>
       {loaded && (
@@ -362,14 +434,15 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
           />
           <p className="atlas-sources">
             {t.approximate} {t.sources}{' '}
-            {[...loaded.manifest.sources, ...(relief ? [relief.source] : [])].map(
-              ({ url, attribution }, i) => (
-                <span key={url}>
-                  {i > 0 && ' · '}
-                  <a href={url}>{attribution}</a>
-                </span>
-              ),
-            )}
+            {[
+              ...loaded.manifest.sources,
+              ...(relief && !hidden.includes('relief') ? [relief.source] : []),
+            ].map(({ url, attribution }, i) => (
+              <span key={url}>
+                {i > 0 && ' · '}
+                <a href={url}>{attribution}</a>
+              </span>
+            ))}
             {' · '}
             <a href="/fuentes">{t.licences}</a>
           </p>
@@ -411,6 +484,30 @@ const CloseButton = ({ onClose }: { onClose: () => void }) => (
     ×
   </button>
 );
+
+function LayerList({
+  hidden,
+  onToggle,
+}: {
+  hidden: readonly Layer[];
+  onToggle: (layer: Layer, on: boolean) => void;
+}) {
+  return (
+    <details className="atlas-panel atlas-layers">
+      <summary>{t.layers}</summary>
+      {LAYERS.map((layer) => (
+        <label key={layer}>
+          <input
+            type="checkbox"
+            checked={!hidden.includes(layer)}
+            onChange={({ target }) => onToggle(layer, target.checked)}
+          />
+          {t.layer[layer]}
+        </label>
+      ))}
+    </details>
+  );
+}
 
 const byName = new Intl.Collator('es');
 

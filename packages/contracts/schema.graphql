@@ -507,6 +507,11 @@ type Entity {
   englishName: String
 
   """
+  West, south, east and north of all the borders that it has had, in degrees. The east goes past 180 if it crosses the antimeridian.
+  """
+  extent: [Float!]
+
+  """
   When its known territory begins, or the first year that is known of a city. Nothing for a group of states.
   """
   firstYear: Int

@@ -92,6 +92,44 @@ test('finds a state, goes to its time and shows where its borders come from', as
   await expect(page.getByText('No hay ningún estado ni ciudad con ese nombre')).toBeVisible();
 });
 
+test('plays the history of a state, with the rest of the map behind', async ({ page }) => {
+  await open(page, '/?year=1000');
+  await page.getByRole('searchbox').fill('aqueménida');
+  await page.getByRole('button', { name: /^Imperio aqueménida/ }).click();
+  const start = page.getByRole('button', { name: 'Ver su evolución' });
+  await start.click();
+  await expect(page.getByRole('button', { name: 'Pausa' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Salir de la evolución' })).toBeVisible();
+  await expectAccessible(page);
+  // It ends by itself in its last year, with its card still open.
+  await expect(year(page)).toHaveText('327 a. C.', { timeout: 40_000 });
+  await expect(start).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reproducir' })).toBeVisible();
+
+  await start.click();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.getByRole('button', { name: 'Reproducir' })).toBeVisible();
+});
+
+test('only loads the layers that are on', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  const loaded = (name: string) => asked.some((path) => path.includes(`/tiles/${name}`));
+  await open(page, '/?year=2000&without=cities,relief');
+  await expect(states(page)).toBeVisible();
+  await expect.poll(() => loaded('disputes')).toBe(true);
+  expect(loaded('cities')).toBe(false);
+  expect(loaded('relief')).toBe(false);
+
+  await page.getByText('Capas').click();
+  await expect(page.getByLabel('Ciudades')).not.toBeChecked();
+  await expectAccessible(page);
+  await page.getByLabel('Ciudades').check();
+  await expect.poll(() => loaded('cities')).toBe(true);
+  await page.getByLabel('Zonas en disputa').uncheck();
+  await expect(page).toHaveURL(/without=disputes,relief/);
+});
+
 test('goes from a state to the ones that it is related to', async ({ page }) => {
   await open(page, '/?year=1301');
   await page.getByRole('searchbox').fill('reino de francia');

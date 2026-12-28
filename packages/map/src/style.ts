@@ -58,10 +58,13 @@ export const whenExact = (exact: number, approximate: number): ExpressionSpecifi
   approximate,
 ];
 
-/** The tiles hold a whole epoch. Only the territories of the chosen year are turned on. */
+/**
+ * The tiles hold a whole epoch. Only the territories of the chosen year are turned on, and the
+ * dim ones give way to the state whose evolution is being seen.
+ */
 export const whenOn = (value: number): ExpressionSpecification => [
   'case',
   ['boolean', ['feature-state', 'on'], false],
-  value,
+  ['case', ['boolean', ['feature-state', 'dim'], false], value * 0.3, value],
   0,
 ];

@@ -142,6 +142,27 @@ const ask = async (hash: string, variables: object) => {
 };
 
 describe('card of a state', () => {
+  it('says where to look to see all the borders that it has had', async () => {
+    const extent = async (slug: string) =>
+      (await ask(queries.StateExtent, { slug })).data.entity.extent;
+    expect(await extent('roman-empire')).toEqual([0, 0, 4, 4]);
+    expect(await extent('tarraco-city')).toBeNull();
+
+    // On both sides of the antimeridian, like Russia.
+    const sides = 'MULTIPOLYGON(((170 0,180 0,180 5,170 5,170 0)),((-180 0,-170 0,-170 5,-180 0)))';
+    const both = sql<string>`ST_GeomFromText(${sides}, 4326)`;
+    const { id: added } = await database
+      .insertInto('territory_version')
+      .values({
+        ...{ entity_id: id(3), valid: toPostgresRange(1800, 1801), status: 'published' },
+        ...{ border_precision: 'approximate', geom: both },
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    expect(await extent('aragon')).toEqual([0, 0, 190, 5]);
+    await database.deleteFrom('territory_version').where('id', '=', added).execute();
+  });
+
   it('says when it existed, how large it was, and where each border comes from', async () => {
     const { data } = await ask(queries.StateCard, { slug: 'roman-empire' });
     expect(data.entity).toMatchObject({

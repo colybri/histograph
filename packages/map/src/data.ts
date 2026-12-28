@@ -47,6 +47,7 @@ export interface Territory {
   name: string;
   /** Name of the empire that it is part of, or of the state of a region. */
   realm: string | null;
+  realmSlug: string | null;
   /** Its address, or the one of the empire when it is the heart of one with the same name. */
   cardSlug: string;
   /** Not a state, but a part of one or more over time, with its own borders. */
@@ -121,6 +122,7 @@ export const readCities = (index: CityIndex): City[] =>
     capital: years.flatMap((year, i) => (i % 2 ? [] : [[year, years[i + 1] ?? year]])),
   }));
 
+/** The realms are there with any of their names. `territoriesIn` says the one of a year. */
 export function readIndex({ entities, territories }: EpochIndex): Territory[] {
   return territories.map(
     ([id, from, to, entity, realm, composed, areaKm2, longitude, latitude, radius, region]) => {
@@ -132,8 +134,9 @@ export function readIndex({ entities, territories }: EpochIndex): Territory[] {
         slug,
         name,
         realm: entities[realm]?.[1] ?? null,
+        realmSlug: entities[realm]?.[0] ?? null,
         region: region === 1,
-        cardSlug: !region && entities[realm]?.[1] === name ? (entities[realm]?.[0] ?? slug) : slug,
+        cardSlug: slug,
         composed: composed === 1,
         areaKm2,
         center: [longitude, latitude],
@@ -145,6 +148,23 @@ export function readIndex({ entities, territories }: EpochIndex): Territory[] {
 
 export const inYear = <T extends { from: number; to: number }>(all: readonly T[], year: number) =>
   all.filter(({ from, to }) => from <= year && to >= year);
+
+/** The ones of a year, with what depends on the others: how their realm is called, and its heart. */
+export function territoriesIn(all: readonly Territory[], year: number): Territory[] {
+  const shown = inYear(all, year);
+  const bySlug = new Map(shown.map((territory) => [territory.slug, territory]));
+  return shown.map((territory) => {
+    const { slug, name, region, realmSlug } = territory;
+    const state = realmSlug === null ? undefined : bySlug.get(realmSlug);
+    // A region called like its state is its heart only if the state is the sum of its members.
+    const isHeart = state?.name === name && (!region || state.composed);
+    return {
+      ...territory,
+      realm: state?.name ?? territory.realm,
+      cardSlug: isHeart ? state.slug : slug,
+    };
+  });
+}
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);

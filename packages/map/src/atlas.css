@@ -230,6 +230,28 @@
   cursor: pointer;
 }
 
+.atlas .atlas-evolution {
+  min-height: 2.25rem;
+  margin-top: 0.5rem;
+  padding: 0 0.75rem;
+  background: none;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.atlas .atlas-evolution:hover {
+  background: var(--paper-dark);
+}
+
+.atlas-layers label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
 .atlas-stages {
   margin: 0;
   padding-left: 1.25rem;

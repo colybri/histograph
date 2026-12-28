@@ -190,6 +190,8 @@ Dos seguidos con el mismo nombre comparten etapa, y si solo saldría una, no se 
 
 El mapa escribe en cada año el nombre de ese año: «Segundo Imperio francés» en 1860. Donde no hay año, como en la ficha, el buscador o los vínculos, se usa el nombre general, «Francia». Está en `entity.general_name_es` y `general_name_en`, y si falta se usa el último nombre. Se cambia con `saveNameChange` y `isGeneral`, solo en estados y regiones.
 
+El índice de cada época lleva una entrada por cada nombre que tuvo un estado en ella. El navegador busca en cada año el nombre del estado al que pertenece un territorio.
+
 ## Disputas
 
 Una zona en disputa no es de nadie en el modelo: `dispute_version` guarda su forma y sus años, y `dispute_party`, quién la controla (`controls`) y quién la reclama (`claims`), cada uno con sus años. Una parte puede no ser un estado del mapa, como Palestina, y entonces solo tiene nombre.

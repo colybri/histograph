@@ -94,29 +94,31 @@ export async function prepareTerritories(
   await sql`ANALYZE tile_territory`.execute(database);
 }
 
+interface Row {
+  id: number;
+  from: number;
+  to: number;
+  slug: string;
+  name: string;
+  realm: string | null;
+  region: boolean;
+  composed: boolean;
+  area: number;
+  longitude: number;
+  latitude: number;
+  radius: number;
+  hue: number;
+  shade: number;
+  exact: boolean;
+  geometry: string;
+}
+
 /** Returns nothing for an epoch without territories, such as the first centuries. */
 export async function buildEpoch(
   database: Database,
   epoch: Period,
 ): Promise<{ tiles: Buffer; index: EpochIndex } | undefined> {
-  const { rows } = await sql<{
-    id: number;
-    from: number;
-    to: number;
-    slug: string;
-    name: string;
-    realm: string | null;
-    region: boolean;
-    composed: boolean;
-    area: number;
-    longitude: number;
-    latitude: number;
-    radius: number;
-    hue: number;
-    shade: number;
-    exact: boolean;
-    geometry: string;
-  }>`
+  const { rows } = await sql<Row>`
     SELECT row_number() OVER o::int AS id, from_year AS "from", to_year AS "to", slug, name,
       realm, region, composed, area_km2 AS area,
       ST_X(label) AS longitude, ST_Y(label) AS latitude, radius, hue, shade, exact,
@@ -130,27 +132,7 @@ export async function buildEpoch(
 
   if (!rows.length) return undefined;
 
-  const entities: EpochIndex['entities'] = [];
-  const positions = new Map<string, number>();
-  for (const { slug, name } of rows) {
-    if (!positions.has(slug)) positions.set(slug, entities.push([slug, name]) - 1);
-  }
-  const territories = rows.map((row): EpochIndex['territories'][number] => [
-    row.id,
-    row.from,
-    row.to,
-    positions.get(row.slug) ?? -1,
-    // The realm can fall outside the epoch when only its members reach it.
-    row.realm === null ? -1 : (positions.get(row.realm) ?? -1),
-    row.composed ? 1 : 0,
-    Math.round(row.area),
-    round(row.longitude, 3),
-    round(row.latitude, 3),
-    round(row.radius, 6),
-    ...((row.region ? [1] : []) as [1?]),
-  ]);
-
-  const feature = (row: (typeof rows)[number]) =>
+  const feature = (row: Row) =>
     `{"type":"Feature","id":${row.id},"properties":{"hue":${row.hue},"shade":${row.shade},"exact":${row.exact}},"geometry":${row.geometry}}`;
   const tiles = await buildTiles(
     [
@@ -163,7 +145,39 @@ export async function buildEpoch(
       // The border between two states has to stay the same line for both.
       .concat('--no-simplification-of-shared-nodes'),
   );
-  return { tiles, index: { entities, territories } };
+  return { tiles, index: toIndex(rows) };
 }
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
+
+/** What the map needs to know of each territory, apart from its shape. */
+export function toIndex(
+  rows: readonly Omit<Row, 'hue' | 'shade' | 'exact' | 'geometry'>[],
+): EpochIndex {
+  const entities: EpochIndex['entities'] = [];
+  // One for each name, because a state can change it in the middle of an epoch.
+  const positions = new Map<string, number>();
+  const states = new Map<string, number>();
+  const called = ({ slug, name }: { slug: string; name: string }) => `${slug} ${name}`;
+  for (const row of rows) {
+    if (positions.has(called(row))) continue;
+    const position = entities.push([row.slug, row.name]) - 1;
+    positions.set(called(row), position);
+    if (!states.has(row.slug)) states.set(row.slug, position);
+  }
+  const territories = rows.map((row): EpochIndex['territories'][number] => [
+    row.id,
+    row.from,
+    row.to,
+    positions.get(called(row)) ?? -1,
+    // Whatever its name each year. It can fall outside the epoch when only its members reach it.
+    row.realm === null ? -1 : (states.get(row.realm) ?? -1),
+    row.composed ? 1 : 0,
+    Math.round(row.area),
+    round(row.longitude, 3),
+    round(row.latitude, 3),
+    round(row.radius, 6),
+    ...((row.region ? [1] : []) as [1?]),
+  ]);
+  return { entities, territories };
+}

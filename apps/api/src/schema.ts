@@ -47,6 +47,7 @@ import {
   type City,
   citiesOf,
   type Entity,
+  extentOf,
   findEntity,
   type Relation,
   searchEntities,
@@ -355,6 +356,13 @@ EntityType.implement({
           (largest, one) => (largest && largest.areaKm2 >= one.areaKm2 ? largest : one),
           null,
         ),
+    }),
+    extent: t.field({
+      type: ['Float'],
+      nullable: true,
+      description:
+        'West, south, east and north of all the borders that it has had, in degrees. The east goes past 180 if it crosses the antimeridian.',
+      resolve: ({ id }, _args, { database }) => extentOf(database, id),
     }),
     territories: t.field({
       type: [TerritoryType],

@@ -11,9 +11,29 @@ export function readYear(search: string): number | undefined {
   return toAstronomicalYear(year < 0 ? { era: 'BC', year: -year } : { era: 'AD', year });
 }
 
+/** What the map can also draw, apart from the states. Each one is only loaded when it is on. */
+export const LAYERS = ['cities', 'disputes', 'relief'] as const;
+export type Layer = (typeof LAYERS)[number];
+
+/** The layers that are off: `?without=cities,relief`. */
+export function readHidden(search: string): Layer[] {
+  const names = (new URLSearchParams(search).get('without') ?? '').split(',');
+  return LAYERS.filter((layer) => names.includes(layer));
+}
+
+export function writeHidden(search: string, hidden: readonly Layer[]): string {
+  const params = new URLSearchParams(search);
+  if (hidden.length) params.set('without', hidden.join(','));
+  else params.delete('without');
+  return format(params);
+}
+
 export function writeYear(search: string, astronomicalYear: number): string {
   const { era, year } = toHistoricalYear(astronomicalYear);
   const params = new URLSearchParams(search);
   params.set('year', String(era === 'BC' ? -year : year));
-  return `?${params}`;
+  return format(params);
 }
+
+/** A comma means nothing in an address, so it can stay as people write it. */
+const format = (params: URLSearchParams) => `?${String(params).replaceAll('%2C', ',')}`;

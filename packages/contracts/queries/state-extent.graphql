@@ -1,0 +1,5 @@
+query StateExtent($slug: String!) {
+  entity(slug: $slug) {
+    extent
+  }
+}
