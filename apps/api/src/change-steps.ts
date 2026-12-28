@@ -108,6 +108,11 @@ async function requireEntities(database: Database, id: string): Promise<void> {
     LEFT JOIN change_place_name p ON p.change_id = c.id
     WHERE c.id = ${id}
       AND (entity_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = entity_id)
+        -- The one that adds it goes first, although the map may not have it yet.
+        OR EXISTS (
+          SELECT FROM change adding WHERE adding.id = c.entity_id
+            AND adding.status = 'published' AND adding.new_name_es IS NOT NULL
+        )
         OR EXISTS (SELECT FROM dispute_version WHERE dispute_id = entity_id)
         OR EXISTS (SELECT FROM place_name_version WHERE place_name_id = entity_id)
         OR EXISTS (SELECT FROM route_version WHERE route_id = entity_id)

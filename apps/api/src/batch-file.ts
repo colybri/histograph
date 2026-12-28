@@ -1,6 +1,7 @@
 import { toAstronomicalYear } from '@histograph/domain';
 import { parse } from 'csv-parse/sync';
 import type { CityChangeInput, RelationChangeInput, StateChangeInput } from './changes.ts';
+import type { StageInput } from './stages.ts';
 
 /** What is wrong with a row. The panel has a sentence for each one. */
 export type Problem =
@@ -14,6 +15,7 @@ export type Problem =
   | 'not_a_number'
   | 'not_an_option'
   | 'slug_or_name'
+  | 'only_new'
   | 'wrong_shape'
   | 'not_on_map'
   | 'invalid';
@@ -27,7 +29,7 @@ export interface RowError {
   message: string;
 }
 export type RowChange =
-  | { row: number; kind: 'state'; input: StateChangeInput }
+  | { row: number; kind: 'state'; input: StateChangeInput; stage: StageInput | null }
   | { row: number; kind: 'city'; input: CityChangeInput }
   | { row: number; kind: 'relation'; input: RelationChangeInput };
 
@@ -35,7 +37,8 @@ export type Format = 'geojson' | 'csv';
 export const MAX_ROWS = 2000;
 
 const COLUMNS = [
-  ...['slug', 'name', 'englishName', 'wikidataId', 'from', 'to'],
+  ...['kind', 'slug', 'name', 'englishName', 'wikidataId', 'description', 'from', 'to'],
+  ...['stage', 'stageEnglishName', 'stageDescription', 'stageFrom', 'stageTo'],
   ...['longitude', 'latitude', 'since', 'precision', 'type', 'object', 'holds'],
   ...['sourceTitle', 'sourceUrl', 'locator', 'note'],
 ] as const;
@@ -44,6 +47,8 @@ type Column = (typeof COLUMNS)[number];
 const IGNORED = ['id', 'fid'];
 
 const SINCE = ['founded', 'recorded', 'occupied', 'person', 'capital'] as const;
+const STATE_KINDS = ['state', 'culture', 'region'] as const;
+const PLACE_KINDS = ['city', 'site'] as const;
 const PRECISIONS = ['approximate', 'moderate', 'legal'] as const;
 const YES = ['true', 'yes', 'sí', 'si', '1'];
 const NO = ['false', 'no', '0'];
@@ -182,7 +187,11 @@ function readRow({ row, values, geometry }: Row): RowChange {
           name: required('name'),
           englishName: required('englishName'),
           wikidataId: values.wikidataId ?? null,
+          description: values.description ?? null,
         };
+    if (values.slug && values.description) {
+      throw new Wrong('only_new', 'description', 'Only what is new takes its description here');
+    }
     return { slug: values.slug ?? null, fresh };
   };
 
@@ -214,19 +223,36 @@ function readRow({ row, values, geometry }: Row): RowChange {
   }
 
   const { slug, fresh } = entity();
+  const kindOf = <Kind extends string>(kinds: readonly [Kind, ...Kind[]]) =>
+    values.kind ? option('kind', kinds) : kinds[0];
   if (geometry?.type === 'Polygon' || geometry?.type === 'MultiPolygon') {
     const flat = withoutHeight(geometry.coordinates);
+    const kind = kindOf(STATE_KINDS);
+    const stageYear = (column: 'stageFrom' | 'stageTo', year: number) =>
+      values[column] ? readYear(column, values[column]) : year;
     return {
       ...{ row, kind: 'state' },
       input: {
         ...common,
-        ...{ slug, newState: fresh },
+        ...{ slug },
+        newState: fresh && {
+          ...fresh,
+          ...{ isRegion: kind === 'region', isCulture: kind === 'culture' },
+        },
         borderPrecision: option('precision', PRECISIONS),
         borders: {
           type: 'MultiPolygon',
           coordinates: geometry.type === 'Polygon' ? [flat] : flat,
         },
       },
+      stage: values.stage
+        ? {
+            name: values.stage,
+            englishName: required('stageEnglishName'),
+            description: values.stageDescription ?? null,
+            ...{ from: stageYear('stageFrom', from), to: stageYear('stageTo', to) },
+          }
+        : null,
     };
   }
   if (geometry && geometry.type !== 'Point') {
@@ -249,7 +275,7 @@ function readRow({ row, values, geometry }: Row): RowChange {
     ...{ row, kind: 'city' },
     input: {
       ...common,
-      ...{ slug, newCity: fresh },
+      ...{ slug, newCity: fresh && { ...fresh, isSite: kindOf(PLACE_KINDS) === 'site' } },
       longitude: degrees('longitude', point[0], 180),
       latitude: degrees('latitude', point[1], 90),
       since: option('since', SINCE),

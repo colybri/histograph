@@ -217,7 +217,7 @@ El estado, la ciudad o el yacimiento es uno del mapa o uno nuevo, con sus nombre
 
 `api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
 
-`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila. También agrupa los cambios de un [traspaso](#pasar-una-región-a-otro-estado) y de una [unión](#unir-estados).
+`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila. Si un fichero trae un estado nuevo con varias fronteras o etapas, el primer cambio lo añade y los demás se refieren a él con el id de ese cambio, que será el del estado. Por eso se publican después y se deshacen antes. También agrupa los cambios de un [traspaso](#pasar-una-región-a-otro-estado) y de una [unión](#unir-estados).
 
 `change_event` guarda el historial: cada paso, con quién lo dio, cuándo y su comentario.
 

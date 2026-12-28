@@ -58,7 +58,7 @@ function describe(change: Change): string {
     return `${change.slug ? t.campaign : t.newCampaignMark}: ${change.sideName}`;
   }
   const [kind = '', fresh = ''] = t.changeKinds[kindOf(change)];
-  return change.slug ? kind : fresh;
+  return change.slug || change.addedBy ? kind : fresh;
 }
 
 /** While the map is on its way to what the list says. */

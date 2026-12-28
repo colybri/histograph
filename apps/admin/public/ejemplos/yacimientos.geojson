@@ -1,0 +1,7 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"kind": "site", "name": "Poblado de ejemplo", "englishName": "Example settlement", "description": "Un ejemplo inventado.", "from": "2000 a. C.", "to": "1500 a. C.", "since": "occupied", "sourceTitle": "Un atlas", "locator": "p. 10"}, "geometry": {"type": "Point", "coordinates": [-2.5, 37.5]}},
+    {"type": "Feature", "properties": {"kind": "site", "name": "Mina de ejemplo", "englishName": "Example mine", "description": "Un ejemplo inventado.", "from": "2000 a. C.", "to": "1500 a. C.", "since": "occupied", "sourceTitle": "Un atlas", "locator": "p. 10"}, "geometry": {"type": "Point", "coordinates": [-2.2, 37.8]}}
+  ]
+}

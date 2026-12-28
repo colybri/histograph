@@ -3,7 +3,7 @@ import { BorderMap, type Shape, type Tool } from '@histograph/map/editor';
 import { useState } from 'react';
 import { ApiError, ask } from './api.ts';
 import { useBefore } from './before.ts';
-import type { ChangeOf } from './change.ts';
+import { type ChangeOf, subjectOf } from './change.ts';
 import {
   ChangeForm,
   EntityFields,
@@ -35,10 +35,8 @@ export const RegionEditor = (props: Props) => <BordersEditor isRegion {...props}
 function BordersEditor({ change, isRegion, start }: Props & { isRegion: boolean }) {
   const readOnly = change !== null && !change.editable;
   const before = useBefore();
-  const [isNew, setIsNew] = useState(change !== null && !change.slug);
-  const [state, setState] = useState<Entity | null>(
-    change?.slug ? { slug: change.slug, name: change.name } : null,
-  );
+  const [isNew, setIsNew] = useState(change !== null && !subjectOf(change));
+  const [state, setState] = useState<Entity | null>(subjectOf(change));
   /** The one pressed last, whose borders can be copied: not always the one that changes. */
   const [pressed, setPressed] = useState<Entity | null>(state);
   const years = useYears(change, start);

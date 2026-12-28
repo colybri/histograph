@@ -61,11 +61,13 @@ const newKey = async (canPublish: boolean) => {
   return { authorization: `Bearer ${answer.data.createApiKey.secret}` };
 };
 
-it('sends to review all the changes of a file, and moves them together', async () => {
-  const { id, ...batch } = await upload(cities('Gadir', 'Malaka', 'Abdera'));
+it('keeps as drafts all the changes of a file, and moves them together', async () => {
+  const { id, ...drafts } = await upload(cities('Gadir', 'Malaka', 'Abdera'));
+  expect(drafts).toMatchObject({ status: 'DONE', total: 3, inReview: 0, steps: ['SUBMIT'] });
+  const batch = await step(id, 'SUBMIT', 'editor');
   expect(batch).toEqual({
     ...{ status: 'DONE', total: 3, inReview: 3, published: 0, errors: [] },
-    steps: ['PUBLISH', 'REJECT'],
+    steps: [],
   });
   const list = async (args: string) =>
     (
@@ -81,7 +83,104 @@ it('sends to review all the changes of a file, and moves them together', async (
   expect(await step(id, 'UNDO')).toMatchObject({ published: 0, steps: [] });
 
   const other = await upload(cities('Sexi'));
+  await step(other.id, 'SUBMIT', 'editor');
   expect(await step(other.id, 'REJECT', 'admin', 'Which page?')).toMatchObject({ inReview: 0 });
+});
+
+it('brings a new state with all its borders and stages, and its sites', async () => {
+  const feature = (properties: object, geometry: object) => ({
+    ...{ type: 'Feature', geometry },
+    properties: { sourceTitle: 'An atlas', ...properties },
+  });
+  const culture = {
+    ...{ kind: 'culture', name: 'El Argar', englishName: 'Argaric culture' },
+    ...{ description: 'Of the Bronze Age.', precision: 'approximate' },
+  };
+  const land = (size: number) => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [-2, 37],
+        [size - 2, 37],
+        [size - 2, 38],
+        [-2, 37],
+      ],
+    ],
+  });
+  const file = {
+    type: 'FeatureCollection',
+    features: [
+      feature(
+        {
+          ...{ ...culture, from: '2200 BC', to: '1951 BC', stageTo: '2000 BC' },
+          ...{ stage: 'Origen', stageEnglishName: 'Origin', stageDescription: 'By the coast.' },
+        },
+        land(1),
+      ),
+      feature(
+        {
+          ...{ ...culture, from: '1950 BC', to: '1550 BC' },
+          ...{ stage: 'Expansión', stageEnglishName: 'Expansion' },
+        },
+        land(2),
+      ),
+      feature(
+        {
+          ...{ kind: 'site', name: 'La Bastida', englishName: 'La Bastida', since: 'occupied' },
+          ...{ from: '2200 BC', to: '1550 BC' },
+        },
+        { type: 'Point', coordinates: [-1.56, 37.76] },
+      ),
+    ],
+  };
+  const { cookie } = people.editor;
+  const { id } = (await send(JSON.stringify(file), { cookie }, 'application/geo+json')).json();
+  expect(await finished(id)).toMatchObject({ status: 'DONE', total: 4, errors: [] });
+  const list = async () => {
+    const answer = await panel.ask(
+      `{ proposedChanges(batch: "${id}", first: 9) {
+          __typename id slug addedBy name from to
+          ... on StateChange { isCulture newDescription }
+          ... on CityChange { isSite }
+          ... on StagesChange { stages { name from to description } }
+        } }`,
+      cookie,
+    );
+    expect(answer.errors).toBeUndefined();
+    return answer.data.proposedChanges;
+  };
+  const [first, stages, second, site] = await list();
+  expect(first).toMatchObject({
+    ...{ __typename: 'StateChange', slug: null, addedBy: null, isCulture: true },
+    newDescription: 'Of the Bronze Age.',
+  });
+  // The rest is about what the first one adds, which is not on the map yet.
+  const added = { slug: null, addedBy: first.id, name: 'El Argar' };
+  expect(second).toMatchObject({ __typename: 'StateChange', ...added, isCulture: true });
+  expect(stages).toMatchObject({
+    ...added,
+    stages: [
+      { name: 'Origen', from: -2199, to: -1999, description: 'By the coast.' },
+      { name: 'Expansión', from: -1949, to: -1549, description: null },
+    ],
+  });
+  expect(site).toMatchObject({ __typename: 'CityChange', isSite: true, addedBy: null });
+
+  const remove = await panel.ask(`mutation { deleteChange(id: "${first.id}") }`, cookie);
+  expect(code(remove)).toBe('IN_USE');
+  await step(id, 'SUBMIT', 'editor');
+  const alone = await panel.ask(
+    `mutation { stepChange(id: "${second.id}", step: PUBLISH) { status } }`,
+    people.admin.cookie,
+  );
+  expect(code(alone)).toBe('NOT_ON_MAP');
+  expect(await step(id, 'PUBLISH')).toMatchObject({ published: 4 });
+  const undone = await panel.ask(
+    `mutation { stepChange(id: "${first.id}", step: UNDO) { status } }`,
+    people.admin.cookie,
+  );
+  expect(code(undone)).toBe('IN_USE');
+  expect(await step(id, 'UNDO')).toMatchObject({ published: 0 });
 });
 
 it('saves nothing if a row is wrong, and says which one', async () => {
@@ -144,6 +243,7 @@ it('reads what was waiting when the API starts again', async () => {
 
 it('looks for changes by name, status and author, also the ones of a file', async () => {
   const { id } = await upload(cities('Ébora', 'Olisipo'));
+  await step(id, 'SUBMIT', 'editor');
   const draft = await panel.ask(
     `mutation { saveNameChange(change: { slug: "rome", name: "Roma", from: 1, to: 9,
       source: { title: "An atlas", locator: "" } }) { id } }`,

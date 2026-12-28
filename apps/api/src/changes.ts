@@ -50,6 +50,8 @@ interface Common extends Period {
   updatedAt: Date;
   /** Nothing for what is not on the map yet. */
   slug: string | null;
+  /** The change that adds what this one is about, if it is another one and the map still lacks it. */
+  addedBy: string | null;
   name: string;
   /** Only for what is not on the map yet, like the next one. */
   englishName: string | null;
@@ -439,7 +441,7 @@ const select = sql`
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
     c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug, zv.slug, av.slug) AS slug,
-    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, av.name_es, ${nameOf(sql`e.id`)}, e.slug, '') AS name,
+    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, av.name_es, ${nameOf(sql`e.id`)}, e.slug, adding.new_name_es, '') AS name, adding.id AS "addedBy",
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
     c.new_description AS "newDescription",
     ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid, j.valid, b.valid)`)},
@@ -458,9 +460,10 @@ const select = sql`
       WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN b.change_id IS NOT NULL THEN 'description'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
-    coalesce(e.kind, CASE WHEN c.new_region THEN 'region' WHEN c.new_site THEN 'site'
+    coalesce(e.kind, CASE WHEN coalesce(adding.new_region, c.new_region) THEN 'region'
+      WHEN c.new_site THEN 'site'
       WHEN y.change_id IS NOT NULL THEN 'city' ELSE 'polity' END) AS "entityKind",
-    coalesce(e.is_culture, c.new_culture) AS "isCulture", b.description,
+    coalesce(e.is_culture, adding.new_culture, c.new_culture) AS "isCulture", b.description,
     t.border_precision AS "borderPrecision", t.area_km2 AS "areaKm2",
     ST_X(coalesce(y.location, p.location, v.location)) AS longitude,
     ST_Y(coalesce(y.location, p.location, v.location)) AS latitude, y.since,
@@ -517,6 +520,10 @@ const select = sql`
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
+  -- What a change adds takes its id. Neither do the ones of a dispute, a route or the like have an
+  -- entity, but they are not one.
+  LEFT JOIN change adding ON adding.id = c.entity_id AND e.id IS NULL
+    AND coalesce(d.change_id, p.change_id, w.change_id, v.change_id, z.change_id, a.change_id) IS NULL
 `;
 
 /** Which ones of a list someone wants. Nothing asks for all of them. */
@@ -542,7 +549,7 @@ export async function listBatchChanges(
   if (!isId(batch)) return [];
   const { rows } = await sql<Change>`
     ${select} WHERE c.batch_id = ${batch}
-    ORDER BY c.batch_row, c.id LIMIT ${first} OFFSET ${skip}
+    ORDER BY c.batch_row, c.entity_id IS NOT NULL, c.id LIMIT ${first} OFFSET ${skip}
   `.execute(database);
   return rows.map(toChange);
 }
@@ -1328,7 +1335,7 @@ export async function saveStagesChange(
 ): Promise<StagesChange> {
   const { slug, source, note } = input;
   const stages = readStages(input.stages);
-  const state = await findId(database, slug, 'polity');
+  const state = await findOwn(database, slug, ['polity']);
   const period = stages.length
     ? {
         from: Math.min(...stages.map(({ from }) => from)),
@@ -1585,6 +1592,13 @@ export async function deleteChange(
   if (!canDelete(viewer, await requireDraft(database, viewer, id))) {
     throw fail(FORBIDDEN, 'It has been on the map, so it stays in the history');
   }
+  const used = await database
+    .selectFrom('change')
+    .select('id')
+    .where('entity_id', '=', id)
+    .limit(1)
+    .executeTakeFirst();
+  if (used) throw fail('IN_USE', 'Delete first the other changes to what it adds');
   await database.deleteFrom('change').where('id', '=', id).where('status', '=', 'draft').execute();
   return id;
 }
@@ -1602,7 +1616,7 @@ async function readEntity(
   if (Boolean(slug) === Boolean(newEntity)) {
     throw badInput('A change needs either what is on the map or something new');
   }
-  if (!newEntity) return { ...NOT_NEW, entity_id: await findId(database, slug ?? '', kinds) };
+  if (!newEntity) return { ...NOT_NEW, entity_id: await findOwn(database, slug ?? '', kinds) };
   const wikidataId = newEntity.wikidataId?.trim() || null;
   if (wikidataId && !/^Q[1-9]\d*$/.test(wikidataId)) {
     throw badInput('"wikidataId" looks like Q2277', { column: 'wikidataId' });
@@ -1614,6 +1628,27 @@ async function readEntity(
     new_wikidata_id: wikidataId,
     new_description: text('description', newEntity.description ?? '', 0, MAX_DESCRIPTION) || null,
   };
+}
+
+/** Also what another change adds, by the id of that change, so that a file can bring them together. */
+async function findOwn(
+  database: Database,
+  slug: string,
+  kinds: readonly Entity['kind'][],
+): Promise<string> {
+  if (isId(slug)) {
+    const { rows } = await sql<{ kind: Entity['kind'] }>`
+      SELECT CASE WHEN y.change_id IS NULL THEN CASE WHEN new_region THEN 'region' ELSE 'polity' END
+        ELSE CASE WHEN new_site THEN 'site' ELSE 'city' END END AS kind
+      FROM change c
+      LEFT JOIN change_territory t ON t.change_id = c.id
+      LEFT JOIN change_city y ON y.change_id = c.id
+      WHERE c.id = ${slug} AND new_name_es IS NOT NULL AND status IN ('draft', 'review', 'published')
+        AND coalesce(t.change_id, y.change_id) IS NOT NULL
+    `.execute(database);
+    if (rows[0] && kinds.includes(rows[0].kind)) return slug;
+  }
+  return findId(database, slug, kinds);
 }
 
 export async function findId(

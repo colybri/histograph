@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { ApiError } from './api.ts';
-import type { Change, ChangeOf } from './change.ts';
+import { type Change, type ChangeOf, subjectOf } from './change.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { Field, Fold, Form, YearField } from './form.tsx';
 import t from './i18n/es.json';
@@ -182,7 +182,7 @@ export function EntityFields(props: EntityFieldsProps) {
             label={t.spanishName}
             name="name"
             maxLength={200}
-            defaultValue={change?.slug ? '' : change?.name}
+            defaultValue={change && !subjectOf(change) ? change.name : ''}
           />
           <Field
             label={t.englishName}

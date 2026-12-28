@@ -275,6 +275,9 @@ importers:
       '@histograph/map':
         specifier: workspace:*
         version: link:../../packages/map
+      csv-parse:
+        specifier: 7.0.3
+        version: 7.0.3
       react:
         specifier: 'catalog:'
         version: 19.3.1

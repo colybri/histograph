@@ -392,10 +392,21 @@ test('publishes a site with its description, sees it on its layer, and takes it 
 test('describes a state, and says that it is an archaeological culture', async ({ page }) => {
   await openForm(page, 'Cambiar una descripción');
   await page.getByLabel(/^Buscar un estado, una región, una ciudad/).fill('imperio inca');
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/graphql', async (route, request) => {
+    if (request.postData()?.includes('query Entity(')) await asked;
+    await route.continue();
+  });
   await page
     .getByRole('button', { name: /^Imperio inca/ })
     .first()
     .click();
+  // What the map says would replace what someone writes before it arrives.
+  await expect(page.getByRole('textbox', { name: 'Descripción' })).toBeDisabled();
+  answer();
   await page.getByRole('textbox', { name: 'Descripción' }).fill('Tenía 40.000 km de caminos.');
   await page.getByLabel('Título').fill('Un atlas');
   await expectAccessible(page);

@@ -467,6 +467,8 @@ export type RowProblem =
   | 'NOT_ON_MAP'
   /** It is not a CSV or a GeoJSON. */
   | 'NOT_READABLE'
+  /** It only goes with what is new. */
+  | 'ONLY_NEW'
   /** It has both, or neither. */
   | 'SLUG_OR_NAME'
   /** The file has too many rows. */
@@ -724,6 +726,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -755,6 +758,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -769,6 +773,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -785,6 +790,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -803,6 +809,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -840,6 +847,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -865,6 +873,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -881,6 +890,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -898,6 +908,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -922,6 +933,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -941,6 +953,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -959,6 +972,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -979,6 +993,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -1009,6 +1024,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -1032,6 +1048,7 @@ export type ChangeQuery = {
         editable: boolean;
         batchId: string | null;
         slug: string | null;
+        addedBy: string | null;
         name: string;
         from: number;
         to: number;
@@ -1080,6 +1097,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1098,6 +1116,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1115,6 +1134,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1132,6 +1152,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1150,6 +1171,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1169,6 +1191,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1188,6 +1211,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1206,6 +1230,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1226,6 +1251,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1245,6 +1271,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1265,6 +1292,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1284,6 +1312,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1301,6 +1330,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1320,6 +1350,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -1339,6 +1370,7 @@ export type ChangesQuery = {
         problem: ChangeProblem | null;
         name: string;
         slug: string | null;
+        addedBy: string | null;
         batchRow: number | null;
         from: number;
         to: number;
@@ -2070,12 +2102,12 @@ export const operations = {
     CampaignsQueryVariables
   >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug addedBy name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID$filter:ChangeFilter){proposedChanges(first:$first skip:$skip batch:$batch filter:$filter){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion isCulture}...on CityChange{isSite}...on KindChange{isRegion isCulture}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on CampaignChange{sideName holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID$filter:ChangeFilter){proposedChanges(first:$first skip:$skip batch:$batch filter:$filter){__typename id status author apiKey updatedAt editable deletable updating problem name slug addedBy batchRow from to ...on StateChange{isRegion isCulture}...on CityChange{isSite}...on KindChange{isRegion isCulture}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on CampaignChange{sideName holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,

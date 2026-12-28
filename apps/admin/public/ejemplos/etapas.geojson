@@ -1,0 +1,7 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"stage": "Formación", "stageEnglishName": "Formation", "stageDescription": "Un ejemplo inventado: escribe aquí qué pasó.", "from": "2000 a. C.", "to": "1800 a. C.", "precision": "approximate", "sourceTitle": "Un atlas", "locator": "p. 10"}, "geometry": {"type": "Polygon", "coordinates": [[[-3, 37], [-2, 37], [-2, 38], [-3, 38], [-3, 37]]]}},
+    {"type": "Feature", "properties": {"stage": "Expansión", "stageEnglishName": "Expansion", "stageDescription": "", "from": "1800 a. C.", "to": "1500 a. C.", "precision": "approximate", "sourceTitle": "Un atlas", "locator": "p. 10"}, "geometry": {"type": "Polygon", "coordinates": [[[-3.5, 37], [-1.0, 37], [-1.0, 38.5], [-3.5, 38.5], [-3.5, 37]]]}}
+  ]
+}
