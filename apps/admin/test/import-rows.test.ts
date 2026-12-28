@@ -58,6 +58,25 @@ const sites = table('yacimientos.geojson', {
   features: [site('Dentro', -2.5), site('Fuera al principio', -1.5)],
 });
 
+const route = (nombre: string, start_year: number, end_year: number) => ({
+  type: 'Feature',
+  properties: {
+    ...{ nombre, start_year, end_year },
+    ...{ subtipo: 'corredor_fluvial', recurso_principal: 'Cobre' },
+  },
+  geometry: {
+    type: 'LineString',
+    coordinates: [
+      [-2.5, 37.2],
+      [-2, 37.5],
+    ],
+  },
+});
+const routes = table('rutas.geojson', {
+  type: 'FeatureCollection',
+  features: [route('Corredor', -2200, -1550), route('Tardía', 100, 200)],
+});
+
 it('guesses what the files of other people have, and where each column goes', () => {
   expect(freshSettings(phases)).toMatchObject({
     content: 'stages',
@@ -70,9 +89,12 @@ it('guesses what the files of other people have, and where each column goes', ()
     content: 'sites',
     mapping: { nombre: 'name', municipio: 'note' },
   });
-  const line = { type: 'LineString', coordinates: [] };
-  const routes = { type: 'FeatureCollection', features: [{ properties: {}, geometry: line }] };
-  expect(freshSettings(table('rutas.geojson', routes)).content).toBeNull();
+  expect(freshSettings(routes)).toMatchObject({
+    content: 'routes',
+    mapping: { subtipo: 'kind', recurso_principal: 'resource', nombre: 'name' },
+  });
+  const mixed = { type: 'FeatureCollection', features: [route('Vía', 1, 2), site('Aldea', 1)] };
+  expect(freshSettings(table('mezcla.geojson', mixed)).content).toBeNull();
 });
 
 it('chains the stages of a state, and says what does not fit', () => {
@@ -102,6 +124,36 @@ it('chains the stages of a state, and says what does not fit', () => {
     ...{ from: '2200 BC', to: '1951 BC', stageTo: '2000 BC', sourceTitle: 'Un atlas' },
   });
   expect(features[3].properties).toMatchObject({ kind: 'site', since: 'occupied', note: 'Antas' });
+});
+
+it('gives the routes the states of the same files, in the years that they share', () => {
+  const settings = freshSettings(phases);
+  settings.state.name = 'El Argar';
+  const read = (changes: object) =>
+    readItems(
+      [
+        { table: routes, settings: { ...freshSettings(routes), ...changes } },
+        { table: phases, settings },
+      ],
+      COMMON,
+    );
+  const { items, problems } = read({});
+  expect(problems).toMatchObject([{ row: 2, field: 'states', trouble: 'missing' }]);
+  expect(items.filter(({ kind }) => kind === 'route')).toMatchObject([
+    { title: 'Corredor', values: { kind: 'road', states: 'El Argar', resource: 'Cobre' } },
+  ]);
+  const { features } = JSON.parse(toGeoJson(items));
+  expect(features[0].properties).toMatchObject({ kind: 'road', from: '2200 BC' });
+
+  const more = read({ states: [{ slug: 'rome', name: 'Roma' }] });
+  expect(more.problems).toEqual([]);
+  expect(more.items.map(({ values }) => values.states).slice(0, 2)).toEqual([
+    'El Argar|rome',
+    'rome',
+  ]);
+  // A river can be of nobody.
+  const rivers = read({ ownStates: false, routeKinds: { corredor_fluvial: 'river' } });
+  expect(rivers.problems).toEqual([]);
 });
 
 it('says what has to be corrected', () => {
@@ -157,6 +209,7 @@ it.each([
   ['regiones.geojson', 'regions', 1],
   ['ciudades.csv', 'cities', 2],
   ['yacimientos.geojson', 'sites', 2],
+  ['rutas.geojson', 'routes', 2],
   ['relaciones.csv', 'relations', 2],
 ])('has nothing to correct in the example %s', async (name, content, total) => {
   const file = readTable(

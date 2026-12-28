@@ -91,7 +91,7 @@ Un miembro del panel puede hacerlo en «Cambios» > «Importar ficheros», y no 
 
 | Formato | `Content-Type` | Para qué | Ejemplos |
 | --- | --- | --- | --- |
-| GeoJSON | `application/geo+json` | Estados, culturas y regiones, con un polígono por fila. Ciudades y yacimientos, con un punto | [estados.geojson](../../apps/admin/public/ejemplos/estados.geojson), [etapas.geojson](../../apps/admin/public/ejemplos/etapas.geojson), [regiones.geojson](../../apps/admin/public/ejemplos/regiones.geojson), [yacimientos.geojson](../../apps/admin/public/ejemplos/yacimientos.geojson) |
+| GeoJSON | `application/geo+json` | Estados, culturas y regiones, con un polígono por fila. Ciudades y yacimientos, con un punto. Rutas, con una o varias líneas | [estados.geojson](../../apps/admin/public/ejemplos/estados.geojson), [etapas.geojson](../../apps/admin/public/ejemplos/etapas.geojson), [regiones.geojson](../../apps/admin/public/ejemplos/regiones.geojson), [yacimientos.geojson](../../apps/admin/public/ejemplos/yacimientos.geojson), [rutas.geojson](../../apps/admin/public/ejemplos/rutas.geojson) |
 | CSV | `text/csv` | Ciudades, yacimientos y relaciones | [ciudades.csv](../../apps/admin/public/ejemplos/ciudades.csv), [relaciones.csv](../../apps/admin/public/ejemplos/relaciones.csv) |
 
 Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cada elemento.
@@ -100,13 +100,14 @@ Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cad
 | --- | --- |
 | `slug` | El identificador de lo que ya está en el mapa. En una relación, el de quien la tiene |
 | `name`, `englishName`, `wikidataId` | Los nombres de lo que es nuevo, en lugar de `slug`. `wikidataId` es opcional |
-| `kind` | Qué es lo nuevo: `state`, `culture` o `region` con un polígono, y `city` o `site` con un punto. Si falta, `state` o `city` |
+| `kind` | Qué es lo nuevo: `state`, `culture` o `region` con un polígono, `city` o `site` con un punto, y `road`, `river` o `trade` con una línea. Si falta, `state` o `city`. En una ruta es obligatorio |
 | `description` | Lo que dirá la ficha de lo que es nuevo. Es opcional |
 | `from`, `to` | El primer año y el último |
 | `stage`, `stageEnglishName` | La etapa del estado a la que corresponden esas fronteras, en español y en inglés |
 | `stageDescription`, `stageFrom`, `stageTo` | Su descripción y sus años. Son opcionales, y sin años valen los de la fila |
 | `latitude`, `longitude`, `since` | Para una ciudad o un yacimiento. `since` es `founded`, `recorded`, `occupied`, `person` o `capital` |
 | `precision` | Para unas fronteras: `approximate`, `moderate` o `legal` |
+| `states`, `resource` | Para una ruta: los `slug` de sus estados, separados por `\|`, y lo que más se llevaba por ella. Si un estado es nuevo y viene en el mismo fichero, va su `name`. Solo un río puede no tener estados |
 | `type`, `object`, `holds` | Para una relación: el código de su tipo, que da la consulta `relationTypes`, el `slug` del otro extremo y `false` si no existió |
 | `sourceTitle`, `sourceUrl`, `locator` | La fuente. Solo el título es obligatorio |
 | `note` | Una nota para quien lo revise |

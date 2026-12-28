@@ -416,6 +416,8 @@ export type RelationType =
 
 /** All that the map will have of the route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included. */
 export type RouteChangeInput = {
+  /** In Spanish. */
+  description: string | null | undefined;
   englishName: string | null | undefined;
   from: number;
   /** False to take it from the map. */
@@ -425,6 +427,8 @@ export type RouteChangeInput = {
   /** In Spanish. */
   name: string;
   note: string | null | undefined;
+  /** The main thing that was taken along it, in Spanish. */
+  resource: string | null | undefined;
   /** Nothing for a new one. */
   slug: string | null | undefined;
   source: SourceInput;
@@ -967,6 +971,8 @@ export type ChangeQuery = {
         routeKind: RouteKind;
         routeName: string;
         routeEnglishName: string | null;
+        routeDescription: string | null;
+        resource: string | null;
         holds: boolean;
         id: string;
         editable: boolean;
@@ -985,7 +991,13 @@ export type ChangeQuery = {
           from: number;
           to: number;
         }>;
-        states: Array<{ slug: string | null; name: string; from: number; to: number }>;
+        states: Array<{
+          slug: string | null;
+          addedBy: string | null;
+          name: string;
+          from: number;
+          to: number;
+        }>;
       }
     | {
         __typename: 'StagesChange';
@@ -1833,6 +1845,8 @@ export type RouteQuery = {
     kind: RouteKind;
     name: string;
     englishName: string | null;
+    description: string | null;
+    resource: string | null;
     from: number;
     to: number;
     legs: Array<{
@@ -1840,7 +1854,13 @@ export type RouteQuery = {
       from: number;
       to: number;
     }>;
-    states: Array<{ slug: string | null; name: string; from: number; to: number }>;
+    states: Array<{
+      slug: string | null;
+      addedBy: string | null;
+      name: string;
+      from: number;
+      to: number;
+    }>;
   } | null;
 };
 
@@ -2102,7 +2122,7 @@ export const operations = {
     CampaignsQueryVariables
   >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug addedBy name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug addedBy name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName routeDescription resource holds legs{line from to}states{slug addedBy name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
@@ -2218,7 +2238,7 @@ export const operations = {
     RevokeApiKeyMutationVariables
   >,
   Route:
-    'query Route($slug:String!){route(slug:$slug){kind name englishName from to legs{line from to}states{slug name from to}}}' as Operation<
+    'query Route($slug:String!){route(slug:$slug){kind name englishName description resource from to legs{line from to}states{slug addedBy name from to}}}' as Operation<
       RouteQuery,
       RouteQueryVariables
     >,

@@ -14,7 +14,7 @@ export function RouteCard({
   states: readonly { slug: string }[];
   onGo: (slug: string, year: number) => void;
 }) {
-  const { name, kind, from, to, source, reference } = route;
+  const { name, kind, description, resource, from, to, source, reference } = route;
   const linked = inYear(route.states, year);
   return (
     <>
@@ -22,25 +22,34 @@ export function RouteCard({
       <p>
         {t.routeKind[kind]}, {formatPeriod(from, to)}
       </p>
-      {linked.length > 0 && (
+      {description && <p className="atlas-description">{description}</p>}
+      {(linked.length > 0 || resource) && (
         <dl>
-          <div>
-            <dt>{t.routeStates}</dt>
-            <dd>
-              {linked.map(({ slug, name: state }, i) => (
-                <span key={slug}>
-                  {i > 0 && ', '}
-                  {states.some((one) => one.slug === slug) ? (
-                    <button type="button" className="atlas-link" onClick={() => onGo(slug, year)}>
-                      {state}
-                    </button>
-                  ) : (
-                    state
-                  )}
-                </span>
-              ))}
-            </dd>
-          </div>
+          {resource && (
+            <div>
+              <dt>{t.routeResource}</dt>
+              <dd>{resource}</dd>
+            </div>
+          )}
+          {linked.length > 0 && (
+            <div>
+              <dt>{t.routeStates}</dt>
+              <dd>
+                {linked.map(({ slug, name: state }, i) => (
+                  <span key={slug}>
+                    {i > 0 && ', '}
+                    {states.some((one) => one.slug === slug) ? (
+                      <button type="button" className="atlas-link" onClick={() => onGo(slug, year)}>
+                        {state}
+                      </button>
+                    ) : (
+                      state
+                    )}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          )}
         </dl>
       )}
       <p>{t.approximateRoute}</p>

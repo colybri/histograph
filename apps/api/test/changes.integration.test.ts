@@ -654,7 +654,7 @@ it('keeps a route, with its legs and its states', async () => {
         saveRouteChange(id: $id, change: $change) {
           id slug name from to
           ... on RouteChange {
-            routeKind routeName routeEnglishName holds
+            routeKind routeName routeEnglishName routeDescription resource holds
             legs { line from to } states { slug from to }
           }
         }
@@ -667,6 +667,7 @@ it('keeps a route, with its legs and its states', async () => {
   const [south, north] = [line([12.5, 41.9], [14.2, 41.1]), line([14.2, 41.1], [17.9, 40.6])];
   const appia = {
     ...{ kind: 'ROAD', name: 'Vía Apia', englishName: 'Appian Way', holds: true },
+    ...{ description: 'Hacia Brindisi.', resource: ' ' },
     ...{ from: 1, to: 50, source: draft.source, states: [{ slug: 'rome' }] },
     legs: [{ line: south }, { line: north, from: 10, to: 40 }],
   };
@@ -674,6 +675,7 @@ it('keeps a route, with its legs and its states', async () => {
   expect(saved).toEqual({
     ...{ slug: null, name: 'Vía Apia', from: 1, to: 50, routeKind: 'ROAD', holds: true },
     ...{ routeName: 'Vía Apia', routeEnglishName: 'Appian Way' },
+    ...{ routeDescription: 'Hacia Brindisi.', resource: null },
     legs: [
       { line: south, from: 1, to: 50 },
       { line: north, from: 10, to: 40 },

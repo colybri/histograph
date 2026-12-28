@@ -4,13 +4,17 @@ import t from './i18n/es.json';
 import { type Content, FIELDS_OF, type Field } from './import-rows.ts';
 
 const texts = t.import;
-const HAS_SHAPE: Content[] = ['stages', 'states', 'regions'];
+const SHAPES: Partial<Record<Content, string>> = {
+  ...{ stages: 'Polygon', states: 'Polygon', regions: 'Polygon' },
+  routes: 'LineString',
+};
 const REQUIRED: Record<Content, readonly Field[]> = {
   stages: ['stage', 'from', 'to'],
   states: ['name', 'from', 'to'],
   regions: ['name', 'from', 'to'],
   cities: ['name', 'from', 'to', 'latitude', 'longitude'],
   sites: ['name', 'from', 'to', 'latitude', 'longitude'],
+  routes: ['name', 'from', 'to'],
   relations: ['type', 'slug', 'object', 'from', 'to'],
 };
 const EXAMPLES: Record<Content, string> = {
@@ -19,17 +23,18 @@ const EXAMPLES: Record<Content, string> = {
   regions: 'regiones.geojson',
   cities: 'ciudades.csv',
   sites: 'yacimientos.geojson',
+  routes: 'rutas.geojson',
   relations: 'relaciones.csv',
 };
 
 /** An empty file with all the columns, to fill it in. */
 function template(content: Content): { name: string; href: string } {
   const fields = FIELDS_OF[content];
-  const isShape = HAS_SHAPE.includes(content);
+  const isShape = content in SHAPES;
   const feature = {
     type: 'Feature',
     properties: Object.fromEntries(fields.map((field) => [field, ''])),
-    geometry: { type: 'Polygon', coordinates: [] },
+    geometry: { type: SHAPES[content], coordinates: [] },
   };
   const text = isShape
     ? JSON.stringify({ type: 'FeatureCollection', features: [feature] }, null, 2)

@@ -158,6 +158,10 @@ export interface Route {
   slug: string;
   name: string;
   kind: RouteKind;
+  /** Not in the files of before it existed. */
+  description?: string | null;
+  /** The main thing that was taken along it. */
+  resource?: string | null;
   from: number;
   to: number;
   /** Lines with their own years. */

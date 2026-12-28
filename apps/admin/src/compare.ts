@@ -339,10 +339,13 @@ function compareRoute(
   now: RouteQuery['route'] | undefined,
 ): Row[] {
   const { routeKind: kind, routeName: name, routeEnglishName: englishName, holds } = change;
-  const rows = rowsOf<Route>(now, holds ? { ...change, kind, name, englishName } : null, (one) => [
+  const next = { ...change, kind, name, englishName, description: change.routeDescription };
+  const rows = rowsOf<Route>(now, holds ? next : null, (one) => [
     [t.routeKind, t.routeKinds[one.kind]],
     [t.spanishName, one.name],
     [t.englishName, one.englishName || null],
+    [t.resource, one.resource || null],
+    [t.import.fields.description, one.description || null],
     [t.years, period(one)],
     [t.routeStates, lines(one.states.map((state) => state.name + some(state, one)))],
     [t.legs, lines(one.legs.map((leg, i) => `${t.leg} ${i + 1}${some(leg, one)}`))],

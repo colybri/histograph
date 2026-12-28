@@ -87,7 +87,7 @@ it('keeps as drafts all the changes of a file, and moves them together', async (
   expect(await step(other.id, 'REJECT', 'admin', 'Which page?')).toMatchObject({ inReview: 0 });
 });
 
-it('brings a new state with all its borders and stages, and its sites', async () => {
+it('brings a new state with all its borders and stages, its sites and its routes', async () => {
   const feature = (properties: object, geometry: object) => ({
     ...{ type: 'Feature', geometry },
     properties: { sourceTitle: 'An atlas', ...properties },
@@ -110,6 +110,20 @@ it('brings a new state with all its borders and stages, and its sites', async ()
   const file = {
     type: 'FeatureCollection',
     features: [
+      // Before the state that it belongs to.
+      feature(
+        {
+          ...{ kind: 'trade', name: 'Ruta del cobre', states: 'El Argar', resource: 'Cobre' },
+          ...{ from: '2000 BC', to: '1550 BC' },
+        },
+        {
+          type: 'LineString',
+          coordinates: [
+            [-2, 37],
+            [-1.5, 37.8],
+          ],
+        },
+      ),
       feature(
         {
           ...{ ...culture, from: '2200 BC', to: '1951 BC', stageTo: '2000 BC' },
@@ -135,7 +149,7 @@ it('brings a new state with all its borders and stages, and its sites', async ()
   };
   const { cookie } = people.editor;
   const { id } = (await send(JSON.stringify(file), { cookie }, 'application/geo+json')).json();
-  expect(await finished(id)).toMatchObject({ status: 'DONE', total: 4, errors: [] });
+  expect(await finished(id)).toMatchObject({ status: 'DONE', total: 5, errors: [] });
   const list = async () => {
     const answer = await panel.ask(
       `{ proposedChanges(batch: "${id}", first: 9) {
@@ -143,13 +157,14 @@ it('brings a new state with all its borders and stages, and its sites', async ()
           ... on StateChange { isCulture newDescription }
           ... on CityChange { isSite }
           ... on StagesChange { stages { name from to description } }
+          ... on RouteChange { routeKind resource states { slug addedBy name } }
         } }`,
       cookie,
     );
     expect(answer.errors).toBeUndefined();
     return answer.data.proposedChanges;
   };
-  const [first, stages, second, site] = await list();
+  const [route, first, stages, second, site] = await list();
   expect(first).toMatchObject({
     ...{ __typename: 'StateChange', slug: null, addedBy: null, isCulture: true },
     newDescription: 'Of the Bronze Age.',
@@ -165,6 +180,10 @@ it('brings a new state with all its borders and stages, and its sites', async ()
     ],
   });
   expect(site).toMatchObject({ __typename: 'CityChange', isSite: true, addedBy: null });
+  expect(route).toMatchObject({
+    ...{ __typename: 'RouteChange', routeKind: 'TRADE', resource: 'Cobre' },
+    states: [added],
+  });
 
   const remove = await panel.ask(`mutation { deleteChange(id: "${first.id}") }`, cookie);
   expect(code(remove)).toBe('IN_USE');
@@ -174,7 +193,7 @@ it('brings a new state with all its borders and stages, and its sites', async ()
     people.admin.cookie,
   );
   expect(code(alone)).toBe('NOT_ON_MAP');
-  expect(await step(id, 'PUBLISH')).toMatchObject({ published: 4 });
+  expect(await step(id, 'PUBLISH')).toMatchObject({ published: 5 });
   const undone = await panel.ask(
     `mutation { stepChange(id: "${first.id}", step: UNDO) { status } }`,
     people.admin.cookie,

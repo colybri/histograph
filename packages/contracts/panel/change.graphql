@@ -80,6 +80,8 @@ query Change($id: ID!) {
       routeKind
       routeName
       routeEnglishName
+      routeDescription
+      resource
       holds
       legs {
         line
@@ -88,6 +90,7 @@ query Change($id: ID!) {
       }
       states {
         slug
+        addedBy
         name
         from
         to

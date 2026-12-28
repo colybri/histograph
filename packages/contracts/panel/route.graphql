@@ -3,6 +3,8 @@ query Route($slug: String!) {
     kind
     name
     englishName
+    description
+    resource
     from
     to
     legs {
@@ -12,6 +14,7 @@ query Route($slug: String!) {
     }
     states {
       slug
+      addedBy
       name
       from
       to

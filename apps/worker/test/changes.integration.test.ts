@@ -776,6 +776,7 @@ async function publishRoute(
     .insertInto('change_route')
     .values({
       ...{ change_id: id, kind: 'road', name_es: name, name_en: null, holds },
+      ...{ description: 'Por la costa.', resource: 'Sal' },
       valid: toPostgresRange(...of),
     })
     .execute();
@@ -809,6 +810,7 @@ it('adds a road, changes it, takes it away, and gives back each version', async 
   ];
   const first = {
     ...{ slug: 'via-alta', name: 'Vía Alta', kind: 'road', from: 150, to: 200 },
+    ...{ description: 'Por la costa.', resource: 'Sal' },
     legs: [
       { line, from: 150, to: 200 },
       {

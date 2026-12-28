@@ -18,6 +18,8 @@ test.beforeEach(async ({ page }, { project, testId }) => {
   await choosePassword(page, addAdmin(email, 'Editora'));
   await signIn(page, email);
   await page.getByRole('link', { name: 'Cambios' }).click();
+  // The page before has the same finder.
+  await expect(page.getByRole('heading', { name: 'Cambios', exact: true })).toBeVisible();
 });
 
 async function open(page: Page, name: string) {

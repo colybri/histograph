@@ -82,7 +82,9 @@ test('a file says which rows are wrong and, once corrected, reaches the map', as
   await expectAccessible(page);
 });
 
-test('brings a new culture with its stages and its sites, after seeing them', async ({ page }) => {
+test('brings a new culture with its stages, its sites and its routes, after seeing them', async ({
+  page,
+}) => {
   // The worker draws its borders.
   test.setTimeout(240_000);
   const run = Date.now().toString(36) + test.info().project.name;
@@ -133,6 +135,18 @@ test('brings a new culture with its stages and its sites, after seeing them', as
         { type: 'Point', coordinates: [west + 0.2, 37.2] },
       ],
     ]),
+    file('rutas', [
+      [
+        { ...{ nombre: `Ruta ${run}`, start_year: -2200, end_year: -1800 }, subtipo: 'comercial' },
+        {
+          type: 'LineString',
+          coordinates: [
+            [west + 0.2, 37.2],
+            [west + 0.6, 37.6],
+          ],
+        },
+      ],
+    ]),
   ]);
   const stages = page.getByRole('group', { name: 'territorios.geojson' });
   await expect(stages.getByLabel('Qué hay en este fichero')).toHaveValue('stages');
@@ -144,20 +158,24 @@ test('brings a new culture with its stages and its sites, after seeing them', as
   );
   const preview = page.getByRole('region', { name: 'Cómo quedaría' });
   await expect(preview.locator('.editor-map[data-ready=true]')).toBeVisible();
-  await expect(preview.getByRole('status')).toHaveText(`${name}: Fase 1: Origen · 1 lugar`);
+  await expect(preview.getByRole('status')).toHaveText(
+    `${name}: Fase 1: Origen · 1 lugar · 1 ruta`,
+  );
   await preview.getByRole('button', { name: /^Fase 2: Expansión/ }).click();
-  await expect(preview.getByRole('status')).toHaveText(`${name}: Fase 2: Expansión · 1 lugar`);
+  await expect(preview.getByRole('status')).toHaveText(
+    `${name}: Fase 2: Expansión · 1 lugar · 1 ruta`,
+  );
   await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Guardar como borradores' }).click();
   await expect(page).toHaveURL(/#\/cambios\/lote\//);
   const summary = page.getByRole('status');
-  await expect(summary).toHaveText('4 cambios, 4 borradores');
+  await expect(summary).toHaveText('5 cambios, 5 borradores');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Enviar todos a revisión' }).click();
-  await expect(summary).toHaveText('4 cambios, 4 en revisión');
+  await expect(summary).toHaveText('5 cambios, 5 en revisión');
   await page.getByRole('button', { name: 'Publicar todos' }).click();
-  await expect(summary).toHaveText('4 cambios, 4 publicados');
+  await expect(summary).toHaveText('5 cambios, 5 publicados');
   await expect(page.getByText('El mapa público se está actualizando.')).toHaveCount(0, {
     timeout: 100_000,
   });
@@ -172,5 +190,5 @@ test('brings a new culture with its stages and its sites, after seeing them', as
   await reader.close();
 
   await page.getByRole('button', { name: 'Quitar todos del mapa' }).click();
-  await expect(summary).toHaveText('4 cambios');
+  await expect(summary).toHaveText('5 cambios');
 });

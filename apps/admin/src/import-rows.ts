@@ -5,12 +5,13 @@ import { parse } from 'csv-parse/browser/esm/sync';
 export const FIELDS = [
   ...['kind', 'slug', 'name', 'englishName', 'wikidataId', 'description', 'from', 'to'],
   ...['stage', 'stageEnglishName', 'stageDescription', 'latitude', 'longitude', 'since'],
-  ...['precision', 'type', 'object', 'holds', 'sourceTitle', 'sourceUrl', 'locator', 'note'],
+  ...['precision', 'type', 'object', 'holds', 'states', 'resource'],
+  ...['sourceTitle', 'sourceUrl', 'locator', 'note'],
 ] as const;
 export type Field = (typeof FIELDS)[number];
 
 /** What the rows of a file are. */
-export type Content = 'stages' | 'states' | 'regions' | 'cities' | 'sites' | 'relations';
+export type Content = 'stages' | 'states' | 'regions' | 'cities' | 'sites' | 'routes' | 'relations';
 
 const SOURCE = ['precision', 'sourceTitle', 'sourceUrl', 'locator', 'note'] as const;
 const NEW = ['name', 'englishName', 'slug', 'wikidataId', 'description'] as const;
@@ -23,6 +24,19 @@ export const FIELDS_OF: Record<Content, readonly Field[]> = {
   regions: ['kind', ...NEW, 'from', 'to', ...SOURCE],
   cities: [...PLACE, ...CITED],
   sites: [...PLACE, ...CITED],
+  routes: [
+    ...([
+      'kind',
+      'name',
+      'englishName',
+      'description',
+      'resource',
+      'from',
+      'to',
+      'states',
+    ] as const),
+    ...CITED,
+  ],
   relations: ['type', 'slug', 'object', 'from', 'to', 'holds', ...CITED],
 };
 
@@ -31,7 +45,9 @@ type Point = number[];
 export type Geometry =
   | { type: 'Point'; coordinates: Point }
   | { type: 'Polygon'; coordinates: Point[][] }
-  | { type: 'MultiPolygon'; coordinates: Point[][][] };
+  | { type: 'MultiPolygon'; coordinates: Point[][][] }
+  | { type: 'LineString'; coordinates: Point[] }
+  | { type: 'MultiLineString'; coordinates: Point[][] };
 interface Row {
   /** As a spreadsheet counts them, or the number of the feature. */
   row: number;
@@ -136,8 +152,12 @@ const ALSO: Partial<Record<Field, string[]>> = {
   sourceTitle: ['fuente', 'source', 'referencia', 'bibliografia'],
   sourceUrl: ['url', 'enlace', 'link'],
   locator: ['pagina', 'page'],
+  resource: ['recurso', 'recursoprincipal', 'recursos', 'mercancia', 'producto', 'goods'],
+  states: ['estado', 'estados', 'state'],
   note: ['nota', 'notas', 'notes', 'comentarios', 'municipio'],
 };
+/** What kind of route each one is. Other things say it of other things. */
+const KIND_OF_ROUTE = ['tipo', 'subtipo', 'clase', 'type', 'subtype', 'class'];
 /** The ones that can come from several columns. */
 const LONG: readonly Field[] = ['description', 'stageDescription', 'note'];
 
@@ -163,7 +183,10 @@ export function guessMapping({ columns }: Table, content: Content): Mapping {
     );
   }
   for (const column of columns) {
-    const found = FIELDS.find((field) => ALSO[field]?.includes(plain(column)));
+    const found =
+      content === 'routes' && KIND_OF_ROUTE.includes(plain(column))
+        ? 'kind'
+        : FIELDS.find((field) => ALSO[field]?.includes(plain(column)));
     // What the file says of each row is about the stage, and not about the whole state.
     const ofStage = {
       name: 'stage',
@@ -181,9 +204,22 @@ export function guessMapping({ columns }: Table, content: Content): Mapping {
 }
 
 const LAND = ['Polygon', 'MultiPolygon'];
+const LINES = ['LineString', 'MultiLineString'];
+/** Whether it is the borders of something. */
+export const isLand = (geometry: Geometry | null) => LAND.includes(geometry?.type ?? '');
+
+export const ROUTE_KINDS = ['road', 'river', 'trade'] as const;
+export type RouteKind = (typeof ROUTE_KINDS)[number];
+/** What the word of a file seems to mean, for someone to correct it. */
+export function guessRouteKind(word: string): RouteKind {
+  const own = ROUTE_KINDS.find((kind) => kind === word.toLowerCase());
+  if (own) return own;
+  if (/^(r[ií]o|river)/i.test(word)) return 'river';
+  return /comerc|trade|miner|mining/i.test(word) ? 'trade' : 'road';
+}
 const PHASE = /^(fase|etapa|per[ií]odo|phase|stage|period)\b/i;
 
-/** What a file seems to have. Null for what the panel cannot import, such as lines. */
+/** What a file seems to have. Null for what the panel cannot import, such as a mix of shapes. */
 export function guessContent({ name, columns, rows }: Table): Content | null {
   const types = new Set(rows.map(({ geometry }) => geometry?.type ?? null));
   const has = (...wanted: string[]) =>
@@ -199,6 +235,7 @@ export function guessContent({ name, columns, rows }: Table): Content | null {
     if (isPhases || (has('stage') && !isNamed)) return 'stages';
     return rows.every(({ values }) => values.kind === 'region') ? 'regions' : 'states';
   }
+  if ([...types].every((type) => type !== null && LINES.includes(type))) return 'routes';
   if (![...types].every((type) => type === null || type === 'Point')) return null;
   if (types.has(null) && has('type', 'object')) return 'relations';
   const isSite =
@@ -251,6 +288,12 @@ export interface FileSettings {
   since: string;
   /** Takes the years in brackets from the end of the names of the stages. */
   shorten: boolean;
+  /** Only for the routes: what each word of their column means, or the empty one without it. */
+  routeKinds: Record<string, RouteKind>;
+  /** Whether they belong to the states of these files, in the years that they share. */
+  ownStates: boolean;
+  /** Others that are already on the map. */
+  states: { slug: string; name: string }[];
 }
 export interface ImportFile {
   key: number;
@@ -274,9 +317,10 @@ export const freshSettings = (table: Table, content = guessContent(table)): File
   isCulture: false,
   since: 'occupied',
   shorten: true,
+  ...{ routeKinds: {}, ownStates: true, states: [] },
 });
 
-export type Kind = 'state' | 'culture' | 'region' | 'city' | 'site' | 'relation';
+export type Kind = 'state' | 'culture' | 'region' | 'city' | 'site' | 'route' | 'relation';
 /** A row that can be imported. */
 export interface Item {
   file: string;
@@ -337,7 +381,39 @@ export function readItems(
     }
   }
   const gaps = chain(items, common.hold, problems);
-  return { items, problems, gaps };
+  for (const { table, settings } of files) {
+    if (settings.content === 'routes') addStates(items, table.name, settings, problems);
+  }
+  const wrong = new Set(problems.map(({ file, row }) => `${file} ${row}`));
+  return {
+    // A route without its states cannot be saved.
+    items: items.filter(({ kind, file, row }) => kind !== 'route' || !wrong.has(`${file} ${row}`)),
+    ...{ problems, gaps },
+  };
+}
+
+/** The states of the routes that do not say them. */
+function addStates(
+  items: readonly Item[],
+  file: string,
+  { ownStates, states }: FileSettings,
+  problems: Problem[],
+) {
+  const lands = ownStates
+    ? items.filter(({ kind, geometry }) => kind !== 'region' && isLand(geometry))
+    : [];
+  for (const item of items) {
+    if (item.kind !== 'route' || item.file !== file || item.values.states) continue;
+    const then = lands.filter(({ from, to }) => from <= item.to && to >= item.from);
+    const all = new Set([
+      ...then.map(({ values }) => values.slug ?? values.name ?? ''),
+      ...states.map(({ slug }) => slug),
+    ]);
+    if (all.size) item.values.states = [...all].join('|');
+    else if (item.values.kind !== 'river') {
+      problems.push({ ...{ file, row: item.row }, field: 'states', trouble: 'missing' });
+    }
+  }
 }
 
 function readItem(
@@ -355,14 +431,15 @@ function readItem(
     if (!values[field]) values[field] = value;
     else if (LONG.includes(field)) values[field] += `. ${value}`;
   }
-  const isLand = content === 'stages' || content === 'states' || content === 'regions';
+  const hasBorders = content === 'stages' || content === 'states' || content === 'regions';
   const isPlace = content === 'cities' || content === 'sites';
   const own = values.kind?.toLowerCase();
-  let kind: Kind = { cities: 'city', sites: 'site', relations: 'relation' }[
+  let kind: Kind = { cities: 'city', sites: 'site', routes: 'route', relations: 'relation' }[
     content as 'cities'
   ] as Kind;
-  if (isLand) kind = content === 'regions' ? 'region' : settings.isCulture ? 'culture' : 'state';
-  if (own && isLand && ['state', 'culture', 'region'].includes(own)) kind = own as Kind;
+  if (hasBorders)
+    kind = content === 'regions' ? 'region' : settings.isCulture ? 'culture' : 'state';
+  if (own && hasBorders && ['state', 'culture', 'region'].includes(own)) kind = own as Kind;
   if (own && isPlace && ['city', 'site'].includes(own)) kind = own as Kind;
 
   if (content === 'stages') {
@@ -373,7 +450,11 @@ function readItem(
   for (const field of ['sourceTitle', 'sourceUrl', 'locator'] as const) {
     values[field] ||= common[field].trim();
   }
-  if (isLand) values.precision = (values.precision || common.precision).toLowerCase();
+  if (hasBorders) values.precision = (values.precision || common.precision).toLowerCase();
+  if (kind === 'route') {
+    const word = values.kind ?? '';
+    values.kind = settings.routeKinds[word] ?? guessRouteKind(word);
+  }
   if (isPlace) values.since = (values.since || settings.since).toLowerCase();
   if (values.stage) {
     if (settings.shorten) values.stage = values.stage.replace(YEARS_IN_BRACKETS, '');
@@ -401,8 +482,11 @@ function readItem(
   require(values, 'sourceTitle');
 
   let shape: Geometry | null = null;
-  if (isLand) {
+  if (hasBorders) {
     if (!geometry || !LAND.includes(geometry.type)) throw new Wrong('wrongShape');
+    shape = geometry as Geometry;
+  } else if (kind === 'route') {
+    if (!geometry || !LINES.includes(geometry.type)) throw new Wrong('wrongShape');
     shape = geometry as Geometry;
   } else if (isPlace) {
     const point = geometry
@@ -453,7 +537,7 @@ export interface Gap {
 function chain(items: Item[], hold: boolean, problems: Problem[]): Gap[] {
   const gaps: Gap[] = [];
   const byState = Map.groupBy(
-    items.filter(({ geometry }) => geometry && geometry.type !== 'Point'),
+    items.filter(({ geometry }) => isLand(geometry)),
     ({ key }) => key,
   );
   for (const borders of byState.values()) {
@@ -485,7 +569,7 @@ function isInRing([x = 0, y = 0]: Point, ring: Point[]): boolean {
   return inside;
 }
 function isInside(point: Point, geometry: Geometry): boolean {
-  if (geometry.type === 'Point') return false;
+  if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') return false;
   const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
   // Each ring after the first one is a hole.
   return polygons.some((rings) => rings.filter((ring) => isInRing(point, ring)).length % 2 === 1);
@@ -493,7 +577,7 @@ function isInside(point: Point, geometry: Geometry): boolean {
 
 /** The new places that, in some year, are out of the borders that come with them. */
 export function outsideBorders(items: readonly Item[]): Item[] {
-  const lands = items.filter(({ geometry }) => geometry && geometry.type !== 'Point');
+  const lands = items.filter(({ geometry }) => isLand(geometry));
   return items.filter(({ geometry, from, to }) => {
     if (geometry?.type !== 'Point') return false;
     const then = lands.filter((land) => land.from <= to && land.to >= from);
@@ -514,7 +598,8 @@ export function toGeoJson(items: readonly Item[]): string {
     const properties = Object.fromEntries(
       Object.entries({
         ...rest,
-        kind: kind === 'relation' ? undefined : kind,
+        // The one of a route says which one it is.
+        ...(kind !== 'route' && { kind: kind === 'relation' ? undefined : kind }),
         ...{ from: writeYear(from), to: writeYear(to) },
         ...(values.stage && { stageTo: writeYear(stageTo) }),
       }).filter(([, value]) => value),

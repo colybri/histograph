@@ -9,8 +9,11 @@ import {
   type FileSettings,
   freshSettings,
   guessMapping,
+  guessRouteKind,
   hasYearsInBrackets,
   type ImportFile,
+  ROUTE_KINDS,
+  type RouteKind,
 } from './import-rows.ts';
 
 const texts = t.import;
@@ -32,13 +35,21 @@ export function FileSection({ file: { table, settings }, onChange, onRemove }: P
   const contents = (Object.keys(FIELDS_OF) as Content[]).filter((one) =>
     LAND.includes(one)
       ? types.has('Polygon') || types.has('MultiPolygon')
-      : one === 'relations'
-        ? types.has(null)
-        : types.has('Point') || types.has(null),
+      : one === 'routes'
+        ? types.has('LineString') || types.has('MultiLineString')
+        : one === 'relations'
+          ? types.has(null)
+          : types.has('Point') || types.has(null),
   );
   const isPlace = content === 'cities' || content === 'sites';
   const has = (field: Column) => Object.values(mapping).includes(field);
   const count = Object.values(mapping).filter(Boolean).length;
+  const kindColumn = table.columns.find((column) => mapping[column] === 'kind');
+  const words = new Set(
+    content === 'routes'
+      ? table.rows.map(({ values }) => (kindColumn && values[kindColumn]?.trim()) || '')
+      : [],
+  );
   const stages = table.columns.filter((column) => mapping[column] === 'stage');
   const canShorten = table.rows.some(({ values }) =>
     stages.some((column) => hasYearsInBrackets(values[column] ?? '')),
@@ -124,6 +135,66 @@ export function FileSection({ file: { table, settings }, onChange, onRemove }: P
               />
               {content === 'stages' ? texts.isCulture : texts.areCultures}
             </label>
+          )}
+          {content === 'routes' && (
+            <>
+              {[...words].map((word) => (
+                <label key={word} className="field">
+                  {word ? `${texts.routeKindOf} «${word}»` : texts.routeKind}
+                  <select
+                    value={settings.routeKinds[word] ?? guessRouteKind(word)}
+                    onChange={({ target }) =>
+                      edit({
+                        routeKinds: { ...settings.routeKinds, [word]: target.value as RouteKind },
+                      })
+                    }
+                  >
+                    {ROUTE_KINDS.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {t.routeKinds[kind.toUpperCase() as keyof typeof t.routeKinds]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <fieldset>
+                <legend>{t.routeStates}</legend>
+                <small>{texts.routeStatesHint}</small>
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={settings.ownStates}
+                    onChange={({ target }) => edit({ ownStates: target.checked })}
+                  />
+                  {texts.ownStates}
+                </label>
+                {settings.states.map(({ slug, name }) => (
+                  <button
+                    key={slug}
+                    type="button"
+                    className="secondary"
+                    onClick={() =>
+                      edit({ states: settings.states.filter((one) => one.slug !== slug) })
+                    }
+                  >
+                    {texts.remove} {name}
+                  </button>
+                ))}
+                <EntityPicker
+                  kinds={['POLITY']}
+                  label={texts.orExisting}
+                  entity={null}
+                  onChoose={({ slug, name }) =>
+                    edit({
+                      states: [
+                        ...settings.states.filter((one) => one.slug !== slug),
+                        { slug, name },
+                      ],
+                    })
+                  }
+                />
+              </fieldset>
+            </>
           )}
           {isPlace && !has('since') && (
             <label className="field">

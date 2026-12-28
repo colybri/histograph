@@ -1,6 +1,11 @@
 import { toAstronomicalYear } from '@histograph/domain';
 import { parse } from 'csv-parse/sync';
-import type { CityChangeInput, RelationChangeInput, StateChangeInput } from './changes.ts';
+import type {
+  CityChangeInput,
+  RelationChangeInput,
+  RouteChangeInput,
+  StateChangeInput,
+} from './changes.ts';
 import type { StageInput } from './stages.ts';
 
 /** What is wrong with a row. The panel has a sentence for each one. */
@@ -31,7 +36,9 @@ export interface RowError {
 export type RowChange =
   | { row: number; kind: 'state'; input: StateChangeInput; stage: StageInput | null }
   | { row: number; kind: 'city'; input: CityChangeInput }
-  | { row: number; kind: 'relation'; input: RelationChangeInput };
+  | { row: number; kind: 'relation'; input: RelationChangeInput }
+  /** Its states can be the names of the ones that the same file adds. */
+  | { row: number; kind: 'route'; input: RouteChangeInput };
 
 export type Format = 'geojson' | 'csv';
 export const MAX_ROWS = 2000;
@@ -40,6 +47,7 @@ const COLUMNS = [
   ...['kind', 'slug', 'name', 'englishName', 'wikidataId', 'description', 'from', 'to'],
   ...['stage', 'stageEnglishName', 'stageDescription', 'stageFrom', 'stageTo'],
   ...['longitude', 'latitude', 'since', 'precision', 'type', 'object', 'holds'],
+  ...['states', 'resource'],
   ...['sourceTitle', 'sourceUrl', 'locator', 'note'],
 ] as const;
 type Column = (typeof COLUMNS)[number];
@@ -49,6 +57,7 @@ const IGNORED = ['id', 'fid'];
 const SINCE = ['founded', 'recorded', 'occupied', 'person', 'capital'] as const;
 const STATE_KINDS = ['state', 'culture', 'region'] as const;
 const PLACE_KINDS = ['city', 'site'] as const;
+const ROUTE_KINDS = ['road', 'river', 'trade'] as const;
 const PRECISIONS = ['approximate', 'moderate', 'legal'] as const;
 const YES = ['true', 'yes', 'sí', 'si', '1'];
 const NO = ['false', 'no', '0'];
@@ -222,6 +231,30 @@ function readRow({ row, values, geometry }: Row): RowChange {
     };
   }
 
+  if (geometry?.type === 'LineString' || geometry?.type === 'MultiLineString') {
+    if (values.slug) throw new Wrong('only_new', 'slug', 'A file only brings new routes');
+    const flat = withoutHeight(geometry.coordinates);
+    const lines = geometry.type === 'LineString' ? [flat] : Array.isArray(flat) ? flat : [];
+    return {
+      ...{ row, kind: 'route' },
+      input: {
+        ...common,
+        ...{ kind: option('kind', ROUTE_KINDS), name: required('name'), holds: true },
+        englishName: values.englishName ?? null,
+        description: values.description ?? null,
+        resource: values.resource ?? null,
+        legs: lines.map((coordinates) => ({
+          line: { type: 'LineString', coordinates },
+        })),
+        states: (values.states ?? '')
+          .split('|')
+          .map((state) => state.trim())
+          .filter(Boolean)
+          .map((slug) => ({ slug })),
+      },
+    };
+  }
+
   const { slug, fresh } = entity();
   const kindOf = <Kind extends string>(kinds: readonly [Kind, ...Kind[]]) =>
     values.kind ? option('kind', kinds) : kinds[0];
@@ -259,7 +292,7 @@ function readRow({ row, values, geometry }: Row): RowChange {
     throw new Wrong(
       'wrong_shape',
       null,
-      'A state is a Polygon or a MultiPolygon, and a city a Point',
+      'A state is a Polygon or a MultiPolygon, a city a Point, and a route a LineString',
     );
   }
   const point = Array.isArray(geometry?.coordinates) ? geometry.coordinates : [];

@@ -109,9 +109,9 @@ No se importa ninguno: se añaden desde el panel. Cada clase se publica en un ú
 
 ## Rutas
 
-Una ruta es una vía, un río o una ruta comercial. Tampoco es una entidad: `route_version` guarda su clase, su nombre y sus años. Sus tramos están en `route_leg`, cada uno con una línea y sus años, y sus estados, en `route_state`, también con años. Solo un río puede no tener estados. Si un estado se une a otro, el mapa y la API dan el que lo recibió.
+Una ruta es una vía, un río o una ruta comercial. Tampoco es una entidad: `route_version` guarda su clase, su nombre, sus años y, si se saben, su descripción y su recurso principal. Sus tramos están en `route_leg`, cada uno con una línea y sus años, y sus estados, en `route_state`, también con años. Solo un río puede no tener estados. Si un estado se une a otro, el mapa y la API dan el que lo recibió.
 
-No se importa ninguna: se añaden desde el panel, donde cada línea que se dibuja o se pega es un tramo. Se publican en un único fichero para todos los años, que el mapa solo pide al encender su capa. Un año sin tramos no muestra la ruta. La API las da en `routes` y `route`.
+No vienen de las fuentes importadas: se añaden desde el panel, donde cada línea que se dibuja o se pega es un tramo, o con un fichero. Se publican en un único fichero para todos los años, que el mapa solo pide al encender su capa. Un año sin tramos no muestra la ruta. La API las da en `routes` y `route`.
 
 ## Sucesos
 
@@ -217,7 +217,7 @@ El estado, la ciudad o el yacimiento es uno del mapa o uno nuevo, con sus nombre
 
 `api_key` guarda las claves de la API: quién las creó, qué permiten, cuándo caducan y su hash. Un cambio que llega con una clave apunta a ella, y su autor es quien la creó.
 
-`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila. Si un fichero trae un estado nuevo con varias fronteras o etapas, el primer cambio lo añade y los demás se refieren a él con el id de ese cambio, que será el del estado. Por eso se publican después y se deshacen antes. También agrupa los cambios de un [traspaso](#pasar-una-región-a-otro-estado) y de una [unión](#unir-estados).
+`change_batch` guarda los ficheros recibidos: su situación, los errores de cada fila y, hasta que se leen, su contenido. Cada cambio de un fichero apunta a él y a su fila. Si un fichero trae un estado nuevo con varias fronteras o etapas, el primer cambio lo añade y los demás se refieren a él con el id de ese cambio, que será el del estado. Por eso se publican después y se deshacen antes. Lo mismo hacen las rutas del fichero con sus estados, en `change_route_state`. También agrupa los cambios de un [traspaso](#pasar-una-región-a-otro-estado) y de una [unión](#unir-estados).
 
 `change_event` guarda el historial: cada paso, con quién lo dio, cuándo y su comentario.
 
