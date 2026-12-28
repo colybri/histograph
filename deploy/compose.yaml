@@ -19,6 +19,8 @@ services:
   db:
     <<: *service
     image: postgis/postgis:18-3.7
+    # Compiling a query takes longer than running it, with the ones that there are here.
+    command: ["postgres", "-c", "jit=off"]
     environment:
       POSTGRES_USER: histograph
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

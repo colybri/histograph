@@ -8,8 +8,10 @@ export default defineConfig({
   testMatch: ['map/**/*.spec.ts', 'panel/**/*.spec.ts'],
   forbidOnly: ci,
   retries: 0,
-  // Without a graphics card, several maps at once slow each other down.
-  workers: 2,
+  fullyParallel: true,
+  // Without a graphics card, several maps at once slow each other down. In continuous integration
+  // the site is already built, which leaves room for one more.
+  workers: ci ? 3 : 2,
   timeout: 60_000,
   expect: {
     timeout: 20_000,

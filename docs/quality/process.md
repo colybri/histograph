@@ -50,11 +50,12 @@ Lighthouse mide la página sin las teselas, que no existen en ese control. La ve
 
 El control del entorno local es el más lento, así que no repite lo que no ha cambiado:
 
-- **La base importada, con su mapa, se guarda entre ejecuciones.** Se rehace si cambia algo de lo que sale: los datos, el worker, las migraciones, las dependencias o las imágenes. La lista está en la clave `data-` de [`ci.yml`](../../.github/workflows/ci.yml), y hay que ampliarla si la importación empieza a depender de otra cosa.
+- **La base importada, con su mapa, se guarda entre ejecuciones.** Si cambia la importación (los datos, el código que los lee o las imágenes), se importa desde cero. Si solo cambian las migraciones, el resto del worker o las dependencias, se parte de la base guardada de `main`: se le aplican las migraciones nuevas y se vuelve a publicar el mapa. Las dos listas están en [`data-keys.sh`](../../docker/ci/data-keys.sh), y hay que ampliarlas si la importación empieza a depender de otra cosa.
 - **Un pull request solo de documentación se lo salta.** El ensayo de despliegue se hace cuando cambian las imágenes, las dependencias, las migraciones o el propio despliegue.
 - **En `main` se hace siempre todo**, y la importación, desde cero. Un fallo que un pull request no haya visto aparece ahí, antes de desplegar.
+- **Los recorridos usan la web y el panel compilados**, como los reciben los visitantes. `make test` comprueba antes que los de desarrollo responden.
 
-Objetivo: menos de 10 minutos en total. Si se supera, se reparte en paralelo antes que quitar pruebas.
+Objetivo: menos de 10 minutos en total. Las máquinas de GitHub no son todas iguales, y en las lentas las pruebas tardan un 50 % más, así que el límite está en 20. Si se supera el objetivo de forma habitual, se reparte en paralelo antes que quitar pruebas.
 
 ## Qué se prueba y dónde
 

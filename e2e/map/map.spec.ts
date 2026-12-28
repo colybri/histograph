@@ -94,15 +94,16 @@ test('finds a state, goes to its time and shows where its borders come from', as
 
 test('plays the history of a state, with the rest of the map behind', async ({ page }) => {
   await open(page, '/?year=1000');
-  await page.getByRole('searchbox').fill('aqueménida');
-  await page.getByRole('button', { name: /^Imperio aqueménida/ }).click();
+  await page.getByRole('searchbox').fill('reino de mari');
+  await page.getByRole('button', { name: /^Reino de Mari/ }).click();
   const start = page.getByRole('button', { name: 'Ver su evolución' });
   await start.click();
   await expect(page.getByRole('button', { name: 'Pausa' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Salir de la evolución' })).toBeVisible();
   await expectAccessible(page);
-  // It ends by itself in its last year, with its card still open.
-  await expect(year(page)).toHaveText('327 a. C.', { timeout: 40_000 });
+  // It has two borders, with centuries between them that are skipped. It ends by itself in its last
+  // year, with its card still open.
+  await expect(year(page)).toHaveText('1831 a. C.');
   await expect(start).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reproducir' })).toBeVisible();
 
