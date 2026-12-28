@@ -88,6 +88,34 @@ test('goes to the state that someone looks for, and asks before losing it', asyn
   await expect(page.getByRole('heading', { name: 'Cambios', exact: true })).toBeVisible();
 });
 
+test('does not change the years under the hands of whoever writes them', async ({ page }) => {
+  // The panel takes a while to know which years to propose.
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/graphql', async (route, request) => {
+    if (request.postData()?.includes('largest')) await asked;
+    await route.continue();
+  });
+  await open(page, 'Cambiar un estado');
+  await page.getByLabel('Buscar un estado').fill('reino de francia');
+  const question = page.waitForRequest((request) => !!request.postData()?.includes('largest'));
+  await page.getByRole('button', { name: /^Reino de Francia 990/ }).click();
+  await question;
+  const first = page.getByLabel('Primer año', { exact: true });
+  await first.selectText();
+  const answered = page.waitForResponse(
+    (response) => !!response.request().postData()?.includes('largest'),
+  );
+  answer();
+  await answered;
+  // It asks for the borders of the years that it would propose once it has them.
+  await page.waitForLoadState('networkidle');
+  await first.pressSequentially('1010');
+  await expect(first).toHaveValue('1010');
+});
+
 test('changes the borders and the relations of a state from its card', async ({ page }) => {
   await page.getByLabel('Buscar un estado, una región o una ciudad').fill('reino de francia');
   await page.getByRole('button', { name: /^Reino de Francia 990/ }).click();

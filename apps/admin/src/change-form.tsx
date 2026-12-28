@@ -1,5 +1,5 @@
 import type { SourceInput } from '@histograph/contracts/panel';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api.ts';
 import type { Change, ChangeOf } from './change.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
@@ -224,16 +224,21 @@ export function useYears(change: Change | null, start: Start = {}) {
   });
   // Not a state: the panel can propose some after someone has written others while it was asking.
   const touched = useRef(change !== null || start.from !== undefined);
+  const fields = useRef<HTMLFieldSetElement>(null);
   const write = (part: Partial<typeof years>) => {
     touched.current = true;
     setYears((all) => ({ ...all, ...part }));
   };
   return {
     ...years,
+    /** Where they are written. */
+    fields,
     setFrom: (from: number) => write({ from }),
     setTo: (to: number) => write({ to }),
     propose: (from: number, to: number) => {
-      if (!touched.current && from <= to) setYears({ from, to });
+      // Whoever is in one of them is about to write, and it would change under their hands.
+      const writing = fields.current?.contains(document.activeElement);
+      if (!touched.current && !writing && from <= to) setYears({ from, to });
     },
   };
 }
@@ -243,10 +248,11 @@ interface YearsFieldsProps {
   to: number;
   onFrom: (year: number) => void;
   onTo: (year: number) => void;
+  ref?: Ref<HTMLFieldSetElement>;
 }
-export function YearsFields({ from, to, onFrom, onTo }: YearsFieldsProps) {
+export function YearsFields({ from, to, onFrom, onTo, ref }: YearsFieldsProps) {
   return (
-    <fieldset>
+    <fieldset ref={ref}>
       <legend>{t.when}</legend>
       <div className="pair">
         <YearField label={t.from} value={from} onChange={onFrom} />

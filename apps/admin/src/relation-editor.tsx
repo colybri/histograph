@@ -121,7 +121,13 @@ export function RelationEditor({ change, start }: Props) {
           ))}
         </fieldset>
       )}
-      <YearsFields from={from} to={to} onFrom={years.setFrom} onTo={years.setTo} />
+      <YearsFields
+        ref={years.fields}
+        from={from}
+        to={to}
+        onFrom={years.setFrom}
+        onTo={years.setTo}
+      />
     </ChangeForm>
   );
 }
