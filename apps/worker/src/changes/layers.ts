@@ -112,6 +112,7 @@ const WHOLE = {
   route_version: sql`route_id`,
   event_version: sql`event_id`,
   war_version: sql`war_id`,
+  campaign_version: sql`campaign_id`,
   stage_version: sql`entity_id`,
 };
 

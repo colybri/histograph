@@ -53,17 +53,29 @@ function toDayNumber(year: number, month: number, day: number, calendar: Calenda
     : days - Math.floor(y / 100) + Math.floor(y / 400) - 32_045;
 }
 
-/** As PostgreSQL writes it, in the Gregorian calendar: `0216-07-29 BC`. */
-function toPostgresDay(dayNumber: number): string {
+/** The day that has a number on that scale. */
+export function dateOfDay(
+  dayNumber: number,
+  calendar: Calendar,
+): HistoricalDate & { month: number; day: number } {
+  const isJulian = calendar === 'julian';
   const a = dayNumber + 32_044;
-  const b = Math.floor((4 * a + 3) / 146_097);
-  const c = a - Math.floor((146_097 * b) / 4);
+  const b = isJulian ? 0 : Math.floor((4 * a + 3) / 146_097);
+  const c = isJulian ? dayNumber + 32_082 : a - Math.floor((146_097 * b) / 4);
   const d = Math.floor((4 * c + 3) / 1461);
   const e = c - Math.floor((1461 * d) / 4);
   const m = Math.floor((5 * e + 2) / 153);
-  const day = e - Math.floor((153 * m + 2) / 5) + 1;
-  const month = m + 3 - 12 * Math.floor(m / 10);
-  const { era, year } = toHistoricalYear(100 * b + d - 4800 + Math.floor(m / 10));
+  return {
+    year: 100 * b + d - 4800 + Math.floor(m / 10),
+    month: m + 3 - 12 * Math.floor(m / 10),
+    day: e - Math.floor((153 * m + 2) / 5) + 1,
+  };
+}
+
+/** As PostgreSQL writes it, in the Gregorian calendar: `0216-07-29 BC`. */
+function toPostgresDay(dayNumber: number): string {
+  const { month, day, ...date } = dateOfDay(dayNumber, 'gregorian');
+  const { era, year } = toHistoricalYear(date.year);
   const two = (value: number) => String(value).padStart(2, '0');
   return `${String(year).padStart(4, '0')}-${two(month)}-${two(day)}${era === 'BC' ? ' BC' : ''}`;
 }
@@ -78,11 +90,18 @@ function limitsOf({ year, month, day }: HistoricalDate, calendar: Calendar): [nu
   return [toDayNumber(year, month, day ?? 1, calendar), toDayNumber(year, month, last, calendar)];
 }
 
-/** The days in which it can have happened, as a `daterange`, which excludes its end. */
-export function toPostgresDays({ first, last, calendar }: Dating): string {
+/** The first and the last day in which it can have happened, on a scale without calendars. */
+export function daysOf({ first, last, calendar }: Dating): [first: number, last: number] {
   if (!isDate(first, calendar) || !isDate(last, calendar)) throw new RangeError('Not a date');
   const [start, end] = [limitsOf(first, calendar)[0], limitsOf(last, calendar)[1]];
   if (end < start || isBefore(last, first)) throw new RangeError('It ends before it starts');
+  return [start, end];
+}
+
+/** The days in which it can have happened, as a `daterange`, which excludes its end. */
+export function toPostgresDays(dating: Dating): string {
+  const [start, end] = daysOf(dating);
+  const { first, last } = dating;
   if (first.month === null && last.month === null) return toPostgresRange(first.year, last.year);
   return `[${toPostgresDay(start)},${toPostgresDay(end + 1)})`;
 }

@@ -39,6 +39,51 @@ export type BorderPrecision = 'APPROXIMATE' | 'LEGAL' | 'MODERATE';
 
 export type Calendar = 'GREGORIAN' | 'JULIAN';
 
+/** All that the map will have of the campaign. */
+export type CampaignChangeInput = {
+  /** It was around that date. */
+  approximate: boolean;
+  /** Whose army it was, in Spanish. Required without a war. */
+  army: string | null | undefined;
+  /** The one of the source. */
+  calendar: Calendar;
+  englishName: string | null | undefined;
+  /** The slugs of its battles and sieges. */
+  events: Array<string>;
+  first: EventDateInput;
+  /** False to take it from the map. */
+  holds: boolean;
+  /** Nothing if it is the same date. */
+  last: EventDateInput | null | undefined;
+  leaders: string | null | undefined;
+  /** In order: each one leaves after the one before has arrived. */
+  movements: Array<CampaignMovementInput>;
+  /** In Spanish. */
+  name: string;
+  note: string | null | undefined;
+  /** In Spanish. */
+  result: string | null | undefined;
+  /** The id of one of the sides of its war. Required with a war. */
+  side: string | number | null | undefined;
+  /** Nothing for a new one. */
+  slug: string | null | undefined;
+  source: SourceInput;
+  /** The slug of the war that it was part of. */
+  war: string | null | undefined;
+};
+
+export type CampaignMovementInput = {
+  /** Nothing if it was the same date. */
+  arrived: EventDateInput | null | undefined;
+  departed: EventDateInput;
+  /** In the direction of the army. */
+  line: { type: 'LineString'; coordinates: number[][] };
+  /** In Spanish. */
+  name: string | null | undefined;
+  /** Nothing if it is the one of the campaign. */
+  source: SourceInput | null | undefined;
+};
+
 /** Why a published change is not on the map. */
 export type ChangeProblem =
   | 'FAILED'
@@ -488,6 +533,8 @@ export type WarMemberInput = {
 };
 
 export type WarSideInput = {
+  /** Nothing for a new one. Its campaigns know it by this. */
+  id: string | number | null | undefined;
   /** At least one. */
   members: Array<WarMemberInput>;
   /** In Spanish. */
@@ -581,12 +628,82 @@ export type BordersQuery = {
   entity: { borders: { type: 'MultiPolygon'; coordinates: number[][][][] } | null } | null;
 };
 
+export type CampaignQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type CampaignQuery = {
+  campaign: {
+    name: string;
+    englishName: string | null;
+    approximate: boolean;
+    calendar: Calendar;
+    ofWarSlug: string | null;
+    ofWarName: string | null;
+    sideId: string | null;
+    sideName: string;
+    leaders: string | null;
+    result: string | null;
+    first: { year: number; month: number | null; day: number | null };
+    last: { year: number; month: number | null; day: number | null };
+    movements: Array<{
+      name: string | null;
+      line: { type: 'LineString'; coordinates: number[][] };
+      departed: { year: number; month: number | null; day: number | null };
+      arrived: { year: number; month: number | null; day: number | null };
+      source: { title: string; url: string | null; locator: string } | null;
+    }>;
+    events: Array<{ slug: string; name: string; first: { year: number } }>;
+  } | null;
+};
+
+export type CampaignsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type CampaignsQuery = {
+  campaigns: Array<{ slug: string; name: string; first: { year: number }; last: { year: number } }>;
+};
+
 export type ChangeQueryVariables = Exact<{
   id: string | number;
 }>;
 
 export type ChangeQuery = {
   proposedChange:
+    | {
+        __typename: 'CampaignChange';
+        campaignName: string;
+        campaignEnglishName: string | null;
+        holds: boolean;
+        approximate: boolean;
+        calendar: Calendar;
+        ofWarSlug: string | null;
+        ofWarName: string | null;
+        sideId: string | null;
+        sideName: string;
+        leaders: string | null;
+        result: string | null;
+        id: string;
+        editable: boolean;
+        batchId: string | null;
+        slug: string | null;
+        name: string;
+        from: number;
+        to: number;
+        sourceTitle: string;
+        sourceUrl: string | null;
+        locator: string;
+        note: string;
+        first: { year: number; month: number | null; day: number | null };
+        last: { year: number; month: number | null; day: number | null };
+        movements: Array<{
+          name: string | null;
+          line: { type: 'LineString'; coordinates: number[][] };
+          departed: { year: number; month: number | null; day: number | null };
+          arrived: { year: number; month: number | null; day: number | null };
+          source: { title: string; url: string | null; locator: string } | null;
+        }>;
+        events: Array<{ slug: string; name: string; first: { year: number } }>;
+      }
     | {
         __typename: 'CityChange';
         englishName: string | null;
@@ -864,6 +981,7 @@ export type ChangeQuery = {
         first: { year: number; month: number | null; day: number | null };
         last: { year: number; month: number | null; day: number | null };
         sides: Array<{
+          id: string;
           name: string;
           won: boolean;
           members: Array<{
@@ -885,6 +1003,25 @@ export type ChangesQueryVariables = Exact<{
 
 export type ChangesQuery = {
   proposedChanges: Array<
+    | {
+        __typename: 'CampaignChange';
+        sideName: string;
+        holds: boolean;
+        id: string;
+        status: ChangeStatus;
+        author: string;
+        apiKey: string | null;
+        updatedAt: string;
+        editable: boolean;
+        deletable: boolean;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        name: string;
+        slug: string | null;
+        batchRow: number | null;
+        from: number;
+        to: number;
+      }
     | {
         __typename: 'CityChange';
         id: string;
@@ -1327,6 +1464,15 @@ export type ReviewQueryVariables = Exact<{
 export type ReviewQuery = {
   proposedChange:
     | {
+        __typename: 'CampaignChange';
+        status: ChangeStatus;
+        steps: Array<ChangeStep>;
+        updating: boolean;
+        problem: ChangeProblem | null;
+        laterChanges: number;
+        history: Array<{ step: ChangeStep; author: string; note: string; at: string }>;
+      }
+    | {
         __typename: 'CityChange';
         status: ChangeStatus;
         steps: Array<ChangeStep>;
@@ -1479,6 +1625,13 @@ export type RoutesQueryVariables = Exact<{ [key: string]: never }>;
 export type RoutesQuery = {
   routes: Array<{ slug: string; kind: RouteKind; name: string; from: number; to: number }>;
 };
+
+export type SaveCampaignChangeMutationVariables = Exact<{
+  id: string | number | null | undefined;
+  change: CampaignChangeInput;
+}>;
+
+export type SaveCampaignChangeMutation = { saveCampaignChange: { id: string } };
 
 export type SaveCityChangeMutationVariables = Exact<{
   id: string | number | null | undefined;
@@ -1648,6 +1801,7 @@ export type WarQuery = {
     first: { year: number; month: number | null; day: number | null };
     last: { year: number; month: number | null; day: number | null };
     sides: Array<{
+      id: string;
       name: string;
       won: boolean;
       members: Array<{
@@ -1706,13 +1860,22 @@ export const operations = {
       BordersQuery,
       BordersQueryVariables
     >,
+  Campaign:
+    'query Campaign($slug:String!){campaign(slug:$slug){name englishName first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}}' as Operation<
+      CampaignQuery,
+      CampaignQueryVariables
+    >,
+  Campaigns: 'query Campaigns{campaigns{slug name first{year}last{year}}}' as Operation<
+    CampaignsQuery,
+    CampaignsQueryVariables
+  >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{name won members{name slug joined{year month day}withdrew{year month day}}}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion englishName wikidataId borderPrecision borders}...on CityChange{englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName holds legs{line from to}states{slug name from to}}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on KindChange{isRegion}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
   Changes:
-    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on RelationChange{typeName holds objectName}}}' as Operation<
+    'query Changes($first:Int!$skip:Int$batch:ID){proposedChanges(first:$first skip:$skip batch:$batch){__typename id status author apiKey updatedAt editable deletable updating problem name slug batchRow from to ...on StateChange{isRegion}...on KindChange{isRegion}...on MergeChange{intoName}...on NameChange{newName newEnglishName isGeneral}...on DisputeChange{holds}...on PlaceNameChange{placeKind holds}...on RouteChange{routeKind holds}...on EventChange{eventKind holds}...on WarChange{warKind holds}...on CampaignChange{sideName holds}...on RelationChange{typeName holds objectName}}}' as Operation<
       ChangesQuery,
       ChangesQueryVariables
     >,
@@ -1812,6 +1975,11 @@ export const operations = {
     RoutesQuery,
     RoutesQueryVariables
   >,
+  SaveCampaignChange:
+    'mutation SaveCampaignChange($id:ID$change:CampaignChangeInput!){saveCampaignChange(id:$id change:$change){id}}' as Operation<
+      SaveCampaignChangeMutation,
+      SaveCampaignChangeMutationVariables
+    >,
   SaveCityChange:
     'mutation SaveCityChange($id:ID$change:CityChangeInput!){saveCityChange(id:$id change:$change){id}}' as Operation<
       SaveCityChangeMutation,
@@ -1911,7 +2079,7 @@ export const operations = {
     ViewerQuery,
     ViewerQueryVariables
   >,
-  War: 'query War($slug:String!){war(slug:$slug){kind name englishName first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{name won members{name slug joined{year month day}withdrew{year month day}}}}}' as Operation<
+  War: 'query War($slug:String!){war(slug:$slug){kind name englishName first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}}' as Operation<
     WarQuery,
     WarQueryVariables
   >,

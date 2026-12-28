@@ -1,0 +1,50 @@
+query Campaign($slug: String!) {
+  campaign(slug: $slug) {
+    name
+    englishName
+    first {
+      year
+      month
+      day
+    }
+    last {
+      year
+      month
+      day
+    }
+    approximate
+    calendar
+    ofWarSlug
+    ofWarName
+    sideId
+    sideName
+    leaders
+    result
+    movements {
+      name
+      line
+      departed {
+        year
+        month
+        day
+      }
+      arrived {
+        year
+        month
+        day
+      }
+      source {
+        title
+        url
+        locator
+      }
+    }
+    events {
+      slug
+      name
+      first {
+        year
+      }
+    }
+  }
+}

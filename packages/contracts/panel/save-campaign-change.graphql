@@ -1,0 +1,5 @@
+mutation SaveCampaignChange($id: ID, $change: CampaignChangeInput!) {
+  saveCampaignChange(id: $id, change: $change) {
+    id
+  }
+}

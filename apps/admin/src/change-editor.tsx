@@ -1,6 +1,7 @@
 import { operations } from '@histograph/contracts/panel';
 import { useEffect, useState } from 'react';
 import { ask } from './api.ts';
+import { CampaignEditor } from './campaign-editor.tsx';
 import type { Change } from './change-form.tsx';
 import { CityEditor } from './city-editor.tsx';
 import { ColourEditor } from './colour-editor.tsx';
@@ -31,6 +32,7 @@ const NEW = {
   ruta: { title: t.newChanges.ruta, Editor: RouteEditor },
   suceso: { title: t.newChanges.suceso, Editor: EventEditor },
   guerra: { title: t.newChanges.guerra, Editor: WarEditor },
+  campana: { title: t.newChanges.campana, Editor: CampaignEditor },
   disputa: { title: t.newChanges.disputa, Editor: DisputeEditor },
 };
 
@@ -68,6 +70,7 @@ export default function ChangeEditor({ page }: { page: string }) {
       {change?.__typename === 'RouteChange' && <RouteEditor change={change} />}
       {change?.__typename === 'EventChange' && <EventEditor change={change} />}
       {change?.__typename === 'WarChange' && <WarEditor change={change} />}
+      {change?.__typename === 'CampaignChange' && <CampaignEditor change={change} />}
       {change?.__typename === 'KindChange' && <KindEditor change={change} />}
       {change?.__typename === 'MergeChange' && <MergeEditor change={change} />}
       {change?.__typename === 'ColourChange' && <ColourEditor change={change} />}

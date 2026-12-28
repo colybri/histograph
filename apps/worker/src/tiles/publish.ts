@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Database } from '@histograph/db';
 import { type BaseFiles, buildBase } from './base.ts';
+import { buildCampaigns } from './campaigns.ts';
 import { buildCities } from './cities.ts';
 import { buildDisputes } from './disputes.ts';
 import { overlap, type Period, planEpochs } from './epochs.ts';
@@ -22,6 +23,7 @@ export interface Manifest {
   routes: string;
   events: string;
   wars: string;
+  campaigns: string;
   /** In order, and without gaps. Without files, there is no data for those years. */
   epochs: { from: number; to: number; files: { tiles: string; index: string } | null }[];
   sources: { title: string; url: string; license: string; attribution: string }[];
@@ -79,6 +81,7 @@ async function publish(
   const routes = await upload.json('routes', await buildRoutes(database));
   const events = await upload.json('events', await buildEvents(database));
   const wars = await upload.json('wars', await buildWars(database));
+  const campaigns = await upload.json('campaigns', await buildCampaigns(database));
 
   // One connection, because the prepared territories live in a temporary table. Tippecanoe
   // already uses every processor, so building several epochs at once would not be faster.
@@ -121,7 +124,7 @@ async function publish(
     .orderBy('code')
     .execute();
   await upload.manifest({
-    ...{ base, cities, disputes, toponyms, ethnonyms, routes, events, wars },
+    ...{ base, cities, disputes, toponyms, ethnonyms, routes, events, wars, campaigns },
     ...{ epochs, sources },
   });
   return { epochs: built, bytes: upload.bytes, heaviestTile: upload.heaviestTile };

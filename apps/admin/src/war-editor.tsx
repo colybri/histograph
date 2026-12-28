@@ -16,6 +16,8 @@ type Found = Pick<NonNullable<WarQuery['war']>, 'sides' | 'parentSlug' | 'parent
 /** With a key because they come and go, like the next one. */
 interface Side {
   key: number;
+  /** Nothing for a new one. Its campaigns know it by this. */
+  id: string | null;
   name: string;
   won: boolean;
   members: Member[];
@@ -34,10 +36,12 @@ let lastKey = 0;
 const newMember = (): Member => ({
   ...{ key: ++lastKey, name: '', slug: null, joined: null, withdrew: null },
 });
-const newSide = (): Side => ({ key: ++lastKey, name: '', won: false, members: [newMember()] });
+const newSide = (): Side => ({
+  ...{ key: ++lastKey, id: null, name: '', won: false, members: [newMember()] },
+});
 const readSides = ({ sides }: Found): Side[] =>
-  sides.map(({ name, won, members }) => ({
-    ...{ key: ++lastKey, name, won },
+  sides.map(({ id, name, won, members }) => ({
+    ...{ key: ++lastKey, id, name, won },
     members: members.map(({ name, slug, joined, withdrew }) => ({
       ...{ key: ++lastKey, name, slug },
       joined: joined && readDate(joined),
@@ -113,8 +117,8 @@ export function WarEditor({ change }: { change: ChangeOf<'WarChange'> | null }) 
         const input = {
           ...{ source, note, slug: war?.slug ?? null, kind, name, englishName, holds, result },
           ...{ ...dates, parent: parent?.slug ?? null },
-          sides: sides.map(({ name, won, members }) => ({
-            ...{ name, won, members: members.map(({ key, ...member }) => member) },
+          sides: sides.map(({ id, name, won, members }) => ({
+            ...{ id, name, won, members: members.map(({ key, ...member }) => member) },
           })),
         };
         return (await ask(operations.SaveWarChange, { id, change: input })).saveWarChange.id;

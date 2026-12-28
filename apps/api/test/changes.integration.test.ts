@@ -903,6 +903,31 @@ it('keeps a war, with its sides and when each member was in them', async () => {
   const inside = (await send({ ...war, parent: 'isle-part' })).data.saveWarChange;
   expect(inside).toMatchObject({ slug: null, parentSlug: 'isle-part' });
 
+  // Its campaigns know a side by its id, so an edit has to keep the ones that there are.
+  const [allies, axis] = (
+    await panel.ask(
+      'query ($id: ID!) { proposedChange(id: $id) { ... on WarChange { sides { id name } } } }',
+      people.emma.cookie,
+      {},
+      { id },
+    )
+  ).data.proposedChange.sides;
+  const known = [
+    { ...sides[1], id: axis.id },
+    { ...sides[0], id: allies.id },
+  ];
+  await sql`
+    INSERT INTO war_side (version_id, position, side_id, name, won)
+    SELECT change_id, position, side_id, name, won FROM change_war_side WHERE change_id = ${id}
+  `.execute(panel.database);
+  const swapped = (await send({ ...war, slug: 'isle-war', sides: known })).data.saveWarChange;
+  const { rows } = await sql`
+    SELECT side_id AS id FROM change_war_side WHERE change_id = ${swapped.id} ORDER BY position
+  `.execute(panel.database);
+  expect(rows).toEqual([{ id: axis.id }, { id: allies.id }]);
+  const twice = known.map((side) => ({ ...side, id: axis.id }));
+  expect(code(await send({ ...war, sides: twice }))).toBe('BAD_INPUT');
+
   // A battle says its war.
   const battle = await panel.ask(
     `mutation ($change: EventChangeInput!) {
@@ -919,7 +944,127 @@ it('keeps a war, with its sides and when each member was in them', async () => {
     },
   );
   expect(battle.data.saveEventChange).toEqual({ ofWarSlug: 'isle-war', ofWarName: 'isle-war' });
+
+  await keepsCampaigns(allies);
 });
+
+/** Of a side of the war on the isle, which is on the map. */
+async function keepsCampaigns(side: { id: string; name: string }) {
+  const send = (change: object, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: CampaignChangeInput!) {
+        saveCampaignChange(id: $id, change: $change) {
+          id slug name from to
+          ... on CampaignChange {
+            campaignName holds ofWarSlug sideId sideName leaders result
+            first { year month } last { year month }
+            movements {
+              name line departed { year month day } arrived { year month day }
+              source { title url locator }
+            }
+            events { slug }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change },
+    );
+  const line = {
+    type: 'LineString',
+    coordinates: [
+      [1, 1],
+      [2, 2],
+    ],
+  };
+  const may = { year: 1043, month: 5, day: null };
+  const june = { year: 1043, month: 6, day: 3 };
+  const letters = { title: 'Letters', url: null, locator: '7' };
+  const campaign = {
+    ...{ name: 'Desembarco en la isla', holds: true, approximate: false, calendar: 'JULIAN' },
+    ...{ first: { year: 1043 }, last: { year: 1044 }, war: 'isle-war', side: side.id },
+    ...{ leaders: 'Ana', source: draft.source, events: [] as string[] },
+    movements: [
+      { line, departed: may },
+      { name: 'Asalto', line, departed: may, arrived: june, source: letters },
+    ],
+  };
+  const { id, ...saved } = (await send(campaign)).data.saveCampaignChange;
+  expect(saved).toEqual({
+    ...{ slug: null, name: 'Desembarco en la isla', from: 1043, to: 1044 },
+    ...{ campaignName: 'Desembarco en la isla', holds: true, ofWarSlug: 'isle-war' },
+    ...{ sideId: side.id, sideName: side.name, leaders: 'Ana', result: null, events: [] },
+    ...{ first: { year: 1043, month: null }, last: { year: 1044, month: null } },
+    movements: [
+      { name: null, line, departed: may, arrived: may, source: null },
+      { name: 'Asalto', line, departed: may, arrived: june, source: letters },
+    ],
+  });
+  const [first, second] = campaign.movements;
+  for (const wrong of [
+    { movements: [] },
+    { movements: [second, first] },
+    { movements: [{ line, departed: { year: 1045 } }] },
+    { movements: [{ line: { type: 'Point' }, departed: may }] },
+    { side: null },
+    { side: people.emma.id },
+    { war: 'nowhere' },
+    { war: null },
+    { events: ['nowhere'] },
+    { slug: 'nowhere' },
+  ]) {
+    expect(code(await send({ ...campaign, ...wrong }))).toBe('BAD_INPUT');
+  }
+  const alone = { ...campaign, war: null, side: null, army: 'Los de Ana' };
+  expect((await send(alone, id)).data.saveCampaignChange).toMatchObject({
+    ...{ id, ofWarSlug: null, sideId: null, sideName: 'Los de Ana' },
+  });
+
+  // The worker does this, with a battle.
+  const battle = '00000000-0000-4000-8000-0000000000b1';
+  await send(campaign, id);
+  await step('emma', id, 'SUBMIT');
+  await step('admin', id, 'PUBLISH');
+  await sql`
+    INSERT INTO event_version (id, event_id, slug, kind, name_es, valid, dated, calendar, location,
+      layer, current, holds, change_id)
+    SELECT change_id, ${battle}::uuid, 'isle-battle', 'battle', 'Batalla de la isla', valid, dated,
+      calendar, ST_SetSRID(ST_Point(1, 1), 4326), 1, true, true, change_id
+    FROM change_campaign WHERE change_id = ${id}
+  `.execute(panel.database);
+  await sql`
+    INSERT INTO campaign_version (id, campaign_id, slug, name_es, valid, dated, calendar, war_id,
+      side_id, side_name, layer, current, holds, change_id)
+    SELECT change_id, change_id, 'isle-landing', name_es, valid, dated, calendar, war_id, side_id,
+      'Antes', 1, true, true, change_id
+    FROM change_campaign WHERE change_id = ${id}
+  `.execute(panel.database);
+  await sql`
+    INSERT INTO campaign_movement (version_id, position, geom, departed, arrived, source_title, locator)
+    SELECT change_id, position, geom, departed, arrived, 'Annals', ''
+    FROM change_campaign_movement WHERE change_id = ${id}
+  `.execute(panel.database);
+  await sql`INSERT INTO campaign_event VALUES (${id}, ${battle})`.execute(panel.database);
+  const { data } = await panel.ask(`{
+    campaigns { slug }
+    campaign(slug: "isle-landing") {
+      sideName ofWarSlug movements { line source { title } } events { slug name first { year } }
+    }
+  }`);
+  expect(data).toEqual({
+    campaigns: [{ slug: 'isle-landing' }],
+    campaign: {
+      // As the war calls it now.
+      ...{ sideName: side.name, ofWarSlug: 'isle-war' },
+      movements: Array(2).fill({ line, source: { title: 'Annals' } }),
+      events: [{ slug: 'isle-battle', name: 'Batalla de la isla', first: { year: 1043 } }],
+    },
+  });
+  const again = { ...campaign, slug: 'isle-landing', events: ['isle-battle', 'isle-battle'] };
+  expect((await send(again)).data.saveCampaignChange).toMatchObject({
+    ...{ slug: 'isle-landing', events: [{ slug: 'isle-battle' }] },
+  });
+}
 
 it('keeps the stages of a state', async () => {
   const send = (stages: object[], id?: string) =>

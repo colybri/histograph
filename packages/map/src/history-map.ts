@@ -1,3 +1,4 @@
+import { daysOf } from '@histograph/domain';
 import {
   addProtocol,
   type ExpressionSpecification,
@@ -12,10 +13,12 @@ import { Protocol } from 'pmtiles';
 import { LAYERS, type Layer, OFF_AT_FIRST } from './address.ts';
 import { citiesInYear, toCityFeatures } from './cities.ts';
 import {
+  type Campaign,
   type City,
   type Dispute,
   type Disputes,
   type Epoch,
+  fetchCampaigns,
   fetchCities,
   fetchDisputes,
   fetchEvents,
@@ -36,13 +39,15 @@ import {
   territoriesIn,
   type War,
 } from './data.ts';
-import { EVENT_KINDS, eventIcon } from './event-icons.ts';
+import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
+import { advance, doneBy } from './march.ts';
 import {
   EVENT_INK,
   FONT,
   INK,
   LAND,
+  MAX_SIDES,
   NAME_INK,
   PAPER,
   RELIEF,
@@ -50,6 +55,7 @@ import {
   SEA,
   shownColour,
   WATER,
+  wayColour,
   whenExact,
   whenOn,
 } from './style.ts';
@@ -75,7 +81,7 @@ const DRAWN: Record<Layer, string[]> = {
   toponyms: ['toponyms'],
   ethnonyms: ['ethnonyms'],
   routes: ['routes-casing', ...ROUTE_LAYERS, 'routes-names'],
-  events: ['events'],
+  events: ['campaigns-casing', 'campaigns', 'campaigns-heads', 'events'],
   relief: ['relief'],
 };
 const PLACE_NAMES: readonly PlaceNameKind[] = ['toponyms', 'ethnonyms'];
@@ -109,11 +115,12 @@ export interface HistoryMapOptions {
   onSelectPlaceName?: (kind: PlaceNameKind, placeName: PlaceName) => void;
   onSelectRoute?: (route: Route) => void;
   onSelectEvent?: (event: HistoricalEvent) => void;
+  onSelectCampaign?: (campaign: Campaign) => void;
   /** They have arrived: all of them, of any year. */
   onDisputes?: (disputes: Dispute[]) => void;
   onPlaceNames?: (kind: PlaceNameKind, placeNames: PlaceName[]) => void;
   onRoutes?: (routes: Route[]) => void;
-  onEvents?: (events: HistoricalEvent[], wars: War[]) => void;
+  onEvents?: (events: HistoricalEvent[], wars: War[], campaigns: Campaign[]) => void;
   /** The relief has arrived, and its source has to be named. */
   onRelief?: (relief: Relief) => void;
   /** The layers that start off. */
@@ -146,6 +153,14 @@ export class HistoryMap {
   #routesShown = '';
   #events: HistoricalEvent[] | undefined;
   #eventsShown = '';
+  /** The first day of each event. */
+  #eventDays: number[] = [];
+  #campaigns: Campaign[] = [];
+  #campaignsShown = '';
+  /** The campaigns to draw, by their address, with their side in the war that is seen. */
+  #ways: ReadonlyMap<string, number> = new Map();
+  /** While someone plays a war or a campaign: the day, and the events that are part of it. */
+  #march: { day: number; events: ReadonlySet<string> } | null = null;
   #year = 0;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
@@ -188,6 +203,11 @@ export class HistoryMap {
       const kind = PLACE_NAMES.find((one) => one === named?.layer.id);
       const placeName = kind && this.#placeNames.get(kind)?.[Number(named?.id)];
       if (kind && placeName && onSelectPlaceName) return onSelectPlaceName(kind, placeName);
+      const [way] = map.getLayer('campaigns')
+        ? map.queryRenderedFeatures(around, { layers: ['campaigns-heads', 'campaigns'] })
+        : [];
+      const campaign = way && this.#campaigns[Number(way.properties.campaign)];
+      if (campaign && options.onSelectCampaign) return options.onSelectCampaign(campaign);
       const [line] = map.queryRenderedFeatures(around, {
         layers: ROUTE_LAYERS.filter((id) => map.getLayer(id)),
       });
@@ -336,6 +356,9 @@ export class HistoryMap {
     map.addImage('city', cityIcon(3, false), { pixelRatio: 2 });
     map.addImage('capital', cityIcon(4.5, true), { pixelRatio: 2 });
     for (const kind of EVENT_KINDS) map.addImage(kind, eventIcon(kind), { pixelRatio: 2 });
+    for (let side = 0; side <= MAX_SIDES; side++) {
+      map.addImage(`arrow-${side}`, arrowIcon(side), { pixelRatio: 2 });
+    }
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     await new Promise<void>((resolve, reject) => {
@@ -485,6 +508,7 @@ export class HistoryMap {
     for (const kind of PLACE_NAMES) this.#showPlaceNames(kind);
     this.#showRoutes();
     this.#showEvents();
+    this.#showCampaigns();
     return this.#showTerritories(index, epoch);
   }
 
@@ -700,9 +724,10 @@ export class HistoryMap {
 
   async #addEvents(): Promise<void> {
     const { tilesUrl, manifest, onEvents } = this.#options;
-    const [events, wars] = await Promise.all([
+    const [events, wars, campaigns] = await Promise.all([
       fetchEvents(tilesUrl, manifest),
       fetchWars(tilesUrl, manifest),
+      fetchCampaigns(tilesUrl, manifest),
     ]);
     if (this.#removed) return;
     this.#map.addSource('events', {
@@ -737,17 +762,25 @@ export class HistoryMap {
       },
       'labels',
     );
+    this.#addCampaigns();
     this.#events = events;
+    this.#eventDays = events.map((event) => daysOf(event)[0]);
+    this.#campaigns = campaigns;
     this.#showEvents();
-    onEvents?.(events, wars);
+    this.#showCampaigns();
+    onEvents?.(events, wars, campaigns);
   }
 
   #showEvents(): void {
     if (!this.#events) return;
-    const features = inYear(
-      this.#events.map((event, id) => ({ ...event, id })),
-      this.#year,
-    );
+    const all = this.#events.map((event, id) => ({ ...event, id }));
+    const march = this.#march;
+    // The ones that have already happened stay until it ends.
+    const features = march
+      ? all.filter(
+          ({ slug, id }) => march.events.has(slug) && (this.#eventDays[id] ?? 0) <= march.day,
+        )
+      : inYear(all, this.#year);
     const shown = features.map(({ id }) => id).join();
     if (shown === this.#eventsShown) return;
     this.#eventsShown = shown;
@@ -761,6 +794,94 @@ export class HistoryMap {
         properties: { name, kind },
       })),
     });
+  }
+
+  #addCampaigns(): void {
+    this.#map.addSource('campaigns', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+    const layout = { 'line-join': 'round', 'line-cap': 'round' } as const;
+    // Wide enough to be seen over a state with the colour of the same side.
+    for (const [id, colour, width] of [
+      ['campaigns-casing', PAPER, 3.6],
+      ['campaigns', ['get', 'colour'], 2],
+    ] as const) {
+      this.#map.addLayer(
+        {
+          ...{ id, type: 'line', source: 'campaigns', layout },
+          filter: ['==', ['geometry-type'], 'LineString'],
+          paint: {
+            'line-color': colour as ExpressionSpecification | string,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 2, width, 8, width * 2.5],
+          },
+        },
+        'cities',
+      );
+    }
+    this.#map.addLayer(
+      {
+        id: 'campaigns-heads',
+        type: 'symbol',
+        source: 'campaigns',
+        filter: ['==', ['geometry-type'], 'Point'],
+        layout: {
+          'icon-image': ['concat', 'arrow-', ['get', 'side']],
+          'icon-rotate': ['get', 'bearing'],
+          'icon-rotation-alignment': 'map',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.6, 8, 1.2],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      },
+      'cities',
+    );
+  }
+
+  /** What each army has done: all of the movements of the year or, while it plays, until its day. */
+  #showCampaigns(): void {
+    if (!this.#map.getSource('campaigns')) return;
+    const day = this.#march?.day;
+    const ways = this.#campaigns.flatMap(({ slug, movements }, campaign) => {
+      const side = this.#ways.get(slug);
+      if (side === undefined) return [];
+      return movements.flatMap((movement, i) => {
+        const { departed, arrived } = movement;
+        const isInYear = departed.year <= this.#year && this.#year <= arrived.year;
+        const part = day === undefined ? Number(isInYear) : doneBy(movement, day);
+        return part > 0 ? [{ campaign, side, part, line: movement.line, key: `${slug}.${i}` }] : [];
+      });
+    });
+    const shown = ways.map(({ key, side, part }) => `${key}.${side}.${part}`).join();
+    if (shown === this.#campaignsShown) return;
+    this.#campaignsShown = shown;
+    this.#setBusy(true);
+    this.#map.getSource<GeoJSONSource>('campaigns')?.setData({
+      type: 'FeatureCollection',
+      features: ways.flatMap(({ campaign, side, part, line }) => {
+        const way = advance(line, part);
+        if (!way) return [];
+        const properties = { campaign, side, colour: wayColour(side), bearing: way.bearing };
+        return [
+          { type: 'LineString' as const, coordinates: way.line },
+          { type: 'Point' as const, coordinates: way.line.at(-1) ?? [] },
+        ].map((geometry) => ({ type: 'Feature' as const, geometry, properties }));
+      }),
+    });
+  }
+
+  /** Which campaigns are drawn in their years, by their address, and the side of each one. */
+  showWays(ways: ReadonlyMap<string, number>): void {
+    this.#ways = ways;
+    this.#showCampaigns();
+  }
+
+  /** Shows what had happened until a day, or the whole year again with null. */
+  goToDay(march: { day: number; events: ReadonlySet<string> } | null): void {
+    if (this.#removed) return;
+    this.#march = march;
+    this.#showEvents();
+    this.#showCampaigns();
   }
 
   /** Moves the map to see all of these points. */

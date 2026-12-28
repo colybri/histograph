@@ -19,6 +19,8 @@ export interface War extends Dating {
 }
 
 export interface WarSide {
+  /** The same one after someone edits the war. */
+  id: string;
   /** In Spanish. */
   name: string;
   won: boolean;
@@ -63,8 +65,8 @@ export async function sidesOf(
   id: string,
 ): Promise<WarSide[]> {
   const owner = sql.ref(of === 'war' ? 'version_id' : 'change_id');
-  const { rows } = await sql<{ name: string; won: boolean; members: MemberRow[] }>`
-    SELECT s.name, s.won, (
+  const { rows } = await sql<{ id: string; name: string; won: boolean; members: MemberRow[] }>`
+    SELECT s.side_id AS id, s.name, s.won, (
       SELECT coalesce(json_agg(json_build_object(
         'name', m.name, 'joined', joined, 'withdrew', withdrew,
         'slug', (SELECT slug FROM entity WHERE id = current_entity(m.entity_id))

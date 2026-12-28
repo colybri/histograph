@@ -1,0 +1,12 @@
+query Campaigns {
+  campaigns {
+    slug
+    name
+    first {
+      year
+    }
+    last {
+      year
+    }
+  }
+}

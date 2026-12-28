@@ -308,7 +308,14 @@ export interface Schema {
     /** False when it says that it never happened. */
     holds: boolean;
   };
-  war_side: { version_id: string; position: number; name: string; won: boolean };
+  war_side: {
+    version_id: string;
+    position: number;
+    /** The same one in all the versions of the war. */
+    side_id: string;
+    name: string;
+    won: boolean;
+  };
   war_member: {
     version_id: string;
     side: number;
@@ -330,6 +337,60 @@ export interface Schema {
     dated: GeneratedAlways<string>;
     calendar: GeneratedAlways<'julian' | 'gregorian'>;
     parent_id: GeneratedAlways<string | null>;
+    result: GeneratedAlways<string | null>;
+  };
+  /** The way of an army of one side of a war, which is not an entity. */
+  campaign_version: {
+    id: string;
+    campaign_id: string;
+    slug: string;
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    /** The date as its source gives it, in EDTF. */
+    dated: string;
+    /** The one of the source. */
+    calendar: 'julian' | 'gregorian';
+    /** The `war_id` and the `side_id` of its side, which may no longer be on the map. */
+    war_id: string | null;
+    side_id: string | null;
+    side_name: string;
+    leaders: string | null;
+    result: string | null;
+    change_id: string;
+    layer: string;
+    /** The one that counts: each campaign has one. */
+    current: boolean;
+    /** False when it says that it never happened. */
+    holds: boolean;
+  };
+  campaign_movement: {
+    version_id: string;
+    position: number;
+    name: string | null;
+    geom: string;
+    /** In EDTF, like the next one. */
+    departed: string;
+    arrived: string;
+    source_title: string;
+    source_url: string | null;
+    locator: string;
+  };
+  campaign_event: { version_id: string; event_id: string };
+  /** A view: the current version of each campaign. */
+  campaign: {
+    id: GeneratedAlways<string>;
+    version_id: GeneratedAlways<string>;
+    slug: GeneratedAlways<string>;
+    name_es: GeneratedAlways<string>;
+    name_en: GeneratedAlways<string | null>;
+    valid: GeneratedAlways<string>;
+    dated: GeneratedAlways<string>;
+    calendar: GeneratedAlways<'julian' | 'gregorian'>;
+    war_id: GeneratedAlways<string | null>;
+    side_id: GeneratedAlways<string | null>;
+    side_name: GeneratedAlways<string>;
+    leaders: GeneratedAlways<string | null>;
     result: GeneratedAlways<string | null>;
   };
   relation_type: {
@@ -376,6 +437,7 @@ export interface Schema {
     route_version_id: string | null;
     event_version_id: string | null;
     war_version_id: string | null;
+    campaign_version_id: string | null;
     locator: string;
   };
   member: {
@@ -593,7 +655,13 @@ export interface Schema {
     result: string | null;
     holds: boolean;
   };
-  change_war_side: { change_id: string; position: number; name: string; won: boolean };
+  change_war_side: {
+    change_id: string;
+    position: number;
+    side_id: string;
+    name: string;
+    won: boolean;
+  };
   change_war_member: {
     change_id: string;
     side: number;
@@ -603,6 +671,33 @@ export interface Schema {
     joined: string | null;
     withdrew: string | null;
   };
+  change_campaign: {
+    change_id: string;
+    name_es: string;
+    name_en: string | null;
+    valid: string;
+    dated: string;
+    calendar: 'julian' | 'gregorian';
+    war_id: string | null;
+    side_id: string | null;
+    side_name: string;
+    leaders: string | null;
+    result: string | null;
+    holds: boolean;
+  };
+  change_campaign_movement: {
+    change_id: string;
+    position: number;
+    name: string | null;
+    geom: string;
+    departed: string;
+    arrived: string;
+    /** Nothing for the source of the change. */
+    source_title: string | null;
+    source_url: string | null;
+    locator: string | null;
+  };
+  change_campaign_event: { change_id: string; event_id: string };
   change_kind: { change_id: string; valid: string; kind: 'polity' | 'region' };
   change_colour: { change_id: string; valid: string; hue: number; shade: number };
   /** Better Auth writes this table and the next one. */
