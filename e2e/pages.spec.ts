@@ -123,6 +123,18 @@ test('the panel asks who you are and is accessible', async ({ page }) => {
   await expectAccessible(page);
 });
 
+test('the panel has the same two themes as the site', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('http://127.0.0.1:5173');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('form', { name: 'Entrar' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Pasar al tema claro' }).click();
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+});
+
 test('the panel says when the API does not answer, and lets try again', async ({ page }) => {
   await page.route('**/graphql', (route) => route.abort());
   await page.goto('http://127.0.0.1:5173');

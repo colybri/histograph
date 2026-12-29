@@ -263,9 +263,6 @@ importers:
 
   apps/admin:
     dependencies:
-      '@fontsource/alegreya-sans':
-        specifier: 6.0.0
-        version: 6.0.0
       '@histograph/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -1311,9 +1308,6 @@ packages:
 
   '@fontsource-variable/public-sans@6.0.0':
     resolution: {integrity: sha512-5G+7BS+mDoOMOZycpelFS2Q9K0sSOyS67Gurt6yg8aZi94zMfwxhoh1VPQCoEdRjrGpVzWBZhefovgE5bViOLA==}
-
-  '@fontsource/alegreya-sans@6.0.0':
-    resolution: {integrity: sha512-+HagFmZWHBMlJZOAxfVX1iSoqzj+ihSvZwKOr2+qo1Z3rkgBPQ4HJwW1TSflBWZ9kkaTl3C6byodlB/zKXk5eA==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -6647,8 +6641,6 @@ snapshots:
   '@fontsource-variable/newsreader@6.0.0': {}
 
   '@fontsource-variable/public-sans@6.0.0': {}
-
-  '@fontsource/alegreya-sans@6.0.0': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 

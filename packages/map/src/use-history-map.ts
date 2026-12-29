@@ -2,6 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type City, fetchManifest, type Territory } from './data.ts';
 import { HistoryMap } from './history-map.ts';
+import { readTheme, useTheme } from './theme.ts';
 import { Timeline } from './timeline.ts';
 
 export interface MapProps {
@@ -38,6 +39,7 @@ export function useHistoryMap(
         manifest,
         timeline: new Timeline(manifest.epochs),
         hash: false,
+        theme: readTheme(),
         onSelect: (territory) => territory && latest.current.onSelect?.(territory),
         ...(onSelectCity && { onSelectCity: (city) => latest.current.onSelectCity?.(city) }),
       });
@@ -55,6 +57,9 @@ export function useHistoryMap(
   useEffect(() => {
     map?.show(year).catch((error) => latest.current.onError(error));
   }, [map, year]);
+
+  const theme = useTheme();
+  useEffect(() => map?.setTheme(theme), [map, theme]);
 
   return [container, map];
 }

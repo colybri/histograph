@@ -6,6 +6,8 @@
   "password": "Contraseña",
   "signIn": "Entrar",
   "signOut": "Salir",
+  "toDark": "Pasar al tema oscuro",
+  "toLight": "Pasar al tema claro",
   "forgotten": "¿Has olvidado tu contraseña? Pide un enlace nuevo a un administrador.",
   "sections": "Secciones",
   "home": "Inicio",

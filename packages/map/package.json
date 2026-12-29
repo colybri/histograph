@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./battle": "./src/battle-page.tsx",
     "./editor": "./src/editor.ts",
+    "./icons": "./src/icons.tsx",
     "./text": "./src/text.ts",
     "./theme": "./src/theme.ts"
   },
