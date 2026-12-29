@@ -1,4 +1,4 @@
-import type { Database, RouteKind } from '@histograph/db';
+import type { Database, MigrationCause, RouteKind } from '@histograph/db';
 import {
   type Calendar,
   fromEdtf,
@@ -31,8 +31,19 @@ type Row = Years & {
   /** Of the dates of its legs and its stops. */
   calendar: Calendar;
   description: string | null;
-  /** The main thing that was taken along it. */
-  resource: string | null;
+  /** The address of the larger one. */
+  parent: string | null;
+  war: { slug: string; name: string } | null;
+  /** Why the people of a migration left. */
+  causes: MigrationCause[];
+  goods: {
+    name: string;
+    /** From where the route starts to where it ends, or the other way. */
+    direction: LegShape['direction'];
+    /** Its place in `legs`, if it only went along one. */
+    leg: number | null;
+  }[];
+  figures: (Years & { quantity: number; unit: string; source: LegShape['source'] })[];
   legs: (LegShape & { departed: string | null; arrived: string | null })[];
   /** Who had it, made it or suffered it. The ones that are not a state have no address. */
   states: (Years & {
@@ -77,7 +88,12 @@ const TOLERANCE = 0.003;
 export async function buildRoutes(database: Database): Promise<RoutesFile> {
   const { rows } = await sql<Row>`
     SELECT r.slug, name_es AS name, kind, subtype_name AS subtype, other_kinds AS "otherKinds",
-      journey, calendar, description, resource,
+      journey, calendar, description, causes,
+      (SELECT slug FROM route larger WHERE larger.id = r.parent_id) AS parent,
+      (
+        SELECT json_build_object('slug', war.slug, 'name', war.name_es) FROM war
+        WHERE war.id = r.war_id
+      ) AS war,
       extract(year FROM lower(r.valid))::int AS "from",
       extract(year FROM upper(r.valid) - 1)::int AS "to",
       (
@@ -115,6 +131,28 @@ export async function buildRoutes(database: Database): Promise<RoutesFile> {
         -- One whose city has left the map is nowhere.
         WHERE o.version_id = r.version_id AND place.location IS NOT NULL
       ) AS stops,
+      (
+        SELECT coalesce(json_agg(json_build_object(
+          'name', name, 'direction', direction,
+          -- Some legs can be missing, after the end of the map.
+          'leg', (
+            SELECT CASE WHEN bool_or(l.position = g.leg)
+              THEN count(*) FILTER (WHERE l.position < g.leg) END
+            FROM route_leg l WHERE l.version_id = g.version_id
+          )
+        ) ORDER BY position), '[]')
+        FROM route_good g WHERE g.version_id = r.version_id
+      ) AS goods,
+      (
+        SELECT coalesce(json_agg(json_build_object(
+          'quantity', quantity, 'unit', unit,
+          'source', CASE WHEN source_title IS NOT NULL THEN json_build_object(
+            'title', source_title, 'url', source_url, 'locator', f.locator) END,
+          'from', extract(year FROM lower(f.valid))::int,
+          'to', extract(year FROM upper(f.valid) - 1)::int
+        ) ORDER BY position), '[]')
+        FROM route_figure f WHERE f.version_id = r.version_id
+      ) AS figures,
       s.title AS source, nullif(s.url, '') AS reference
     FROM route r
     JOIN citation c ON c.route_version_id = r.version_id JOIN source s ON s.id = c.source_id
@@ -127,6 +165,7 @@ export async function buildRoutes(database: Database): Promise<RoutesFile> {
       ...route,
       legs: addTrips(route),
       states: row.states.map(withYears),
+      figures: row.figures.map(withYears),
       stops: row.stops.map(({ dated, ...stop }) => ({ ...stop, date: dated ? read(dated) : null })),
     };
   });

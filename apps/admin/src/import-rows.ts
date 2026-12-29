@@ -5,7 +5,7 @@ import { parse } from 'csv-parse/browser/esm/sync';
 export const FIELDS = [
   ...['kind', 'slug', 'name', 'englishName', 'wikidataId', 'description', 'from', 'to'],
   ...['stage', 'stageEnglishName', 'stageDescription', 'latitude', 'longitude', 'since'],
-  ...['precision', 'type', 'object', 'holds', 'states', 'participants', 'resource'],
+  ...['precision', 'type', 'object', 'holds', 'states', 'participants', 'resource', 'causes'],
   ...['subtype', 'otherKinds', 'medium', 'certainty', 'direction', 'importance'],
   ...['sourceTitle', 'sourceUrl', 'locator', 'note'],
 ] as const;
@@ -34,6 +34,7 @@ export const FIELDS_OF: Record<Content, readonly Field[]> = {
       'subtype',
       'otherKinds',
       'resource',
+      'causes',
       'from',
       'to',
       'states',
@@ -162,6 +163,7 @@ const ALSO: Partial<Record<Field, string[]>> = {
   locator: ['pagina', 'page'],
   resource: ['recurso', 'recursoprincipal', 'recursos', 'mercancia', 'producto', 'goods'],
   states: ['estado', 'estados', 'state'],
+  causes: ['causas', 'causa', 'motivo', 'motivos'],
   participants: ['participantes', 'pueblo', 'pueblos', 'persona', 'personas', 'people'],
   note: ['nota', 'notas', 'notes', 'comentarios', 'municipio'],
 };

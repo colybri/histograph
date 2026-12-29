@@ -84,7 +84,27 @@ query Change($id: ID!) {
       routeName
       routeEnglishName
       routeDescription
-      resource
+      goods {
+        name
+        direction
+        leg
+      }
+      figures {
+        quantity
+        unit
+        from
+        to
+        source {
+          title
+          url
+          locator
+        }
+      }
+      causes
+      parentSlug
+      parentName
+      ofWarSlug
+      ofWarName
       holds
       legs {
         line

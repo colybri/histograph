@@ -49,11 +49,57 @@ export function marchOfRoute({ slug, calendar, legs }: Route): March | null {
   const [first] = trips.toSorted((a, b) => a.start - b.start);
   const last = trips.toSorted((a, b) => a.end - b.end).at(-1);
   if (!first || !last) return null;
+  const whole = { ...{ first: first.departed, last: last.arrived }, approximate: false, calendar };
+  const [start, end] = daysOf(whole);
   return {
     ...{ slug, events: new Set<string>(), isRoute: true },
-    dating: { first: first.departed, last: last.arrived, approximate: false, calendar },
+    // The routes that are part of it can have another calendar.
+    dating:
+      start <= first.start && last.end <= end
+        ? whole
+        : {
+            ...whole,
+            first: dateOfDay(first.start, calendar),
+            last: dateOfDay(last.end, calendar),
+          },
     grain: grainOf(trips.flatMap(({ departed, arrived }) => [departed, arrived])),
   };
+}
+
+/** The routes that are part of this one, and the ones that are part of them. */
+export function routePartsOf({ slug }: Pick<Route, 'slug'>, routes: readonly Route[]): Route[] {
+  const found = new Map<string, Route>();
+  const add = (larger: string) => {
+    for (const route of routes) {
+      if (route.parent !== larger || route.slug === slug || found.has(route.slug)) continue;
+      found.set(route.slug, route);
+      add(route.slug);
+    }
+  };
+  add(slug);
+  return [...found.values()];
+}
+
+/** A route with the legs and the stops of its parts. It plays if any of them advances. */
+export function wholeOf(route: Route, routes: readonly Route[]): Route {
+  const parts = routePartsOf(route, routes);
+  if (!parts.length) return route;
+  return {
+    ...route,
+    journey: route.journey || parts.some(({ journey }) => journey),
+    legs: [route, ...parts].flatMap(({ legs }) => legs),
+    stops: [route, ...parts].flatMap(({ stops }) => stops),
+  };
+}
+
+/** The colour of each part of a route, from 1: the one of the part of this one that it is in. */
+export function coloursOf(route: Route, routes: readonly Route[]): Map<string, number> {
+  const own = routes.filter(({ parent, slug }) => parent === route.slug && slug !== route.slug);
+  return new Map(
+    own.flatMap((part, i) =>
+      [part, ...routePartsOf(part, routes)].map(({ slug }) => [slug, i + 1] as const),
+    ),
+  );
 }
 
 /** What the colours of a route tell apart while it is open. */

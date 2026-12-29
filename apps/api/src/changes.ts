@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Database } from '@histograph/db';
+import type { Database, MigrationCause } from '@histograph/db';
 import {
   type Calendar,
   type Dating,
@@ -164,6 +164,12 @@ export interface RouteChange extends Common {
   journey: boolean;
   routeCalendar: Calendar;
   routeHolds: boolean;
+  /** The larger one. */
+  parentSlug: string | null;
+  parentName: string | null;
+  ofWarSlug: string | null;
+  ofWarName: string | null;
+  causes: MigrationCause[];
 }
 /** It happened on that date, or it never did. */
 export interface EventChange extends Common, Dating {
@@ -332,8 +338,34 @@ export interface RouteChangeInput extends CommonInput {
   name: string;
   englishName?: Text;
   description?: Text;
-  /** The main thing that was taken along it. */
+  /** The only thing that was taken along it, for the programs of before the goods. */
   resource?: Text;
+  goods?:
+    | {
+        name: string;
+        direction?: LegDetails['direction'] | null | undefined;
+        /** The place of the only leg that it went along, from 1. */
+        leg?: number | null | undefined;
+      }[]
+    | null
+    | undefined;
+  figures?:
+    | (SomeYears & {
+        quantity: number;
+        unit: string;
+        /** Nothing for the one of the route. */
+        source?: CommonInput['source'] | null | undefined;
+      })[]
+    | null
+    | undefined;
+  /** The address of the larger one. */
+  parent?: Text;
+  /** Only in a military one. */
+  war?: Text;
+  /** Only in a migration. */
+  causes?: MigrationCause[] | null | undefined;
+  /** It has no legs, because it only puts other routes together. */
+  gathers?: boolean | null | undefined;
   holds: boolean;
   /** Whether it advances. Then each leg has its dates, and not some years. */
   journey?: boolean | null | undefined;
@@ -572,7 +604,8 @@ const select = sql`
     w.kind AS "routeKind", w.subtype AS "routeSubtype", ws.name AS "routeSubtypeName",
     w.other_kinds AS "otherKinds", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
     w.holds AS "routeHolds", w.description AS "routeDescription", w.resource,
-    w.journey, w.calendar AS "routeCalendar",
+    w.journey, w.calendar AS "routeCalendar", w.causes,
+    wp.slug AS "parentSlug", wp.name_es AS "parentName",
     v.kind AS "eventKind", v.forms, v.name_es AS "eventName", v.name_en AS "eventEnglishName",
     coalesce(v.dated, z.dated, a.dated) AS dated, coalesce(v.calendar, z.calendar, a.calendar) AS calendar,
     coalesce(v.result, z.result, a.result) AS result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
@@ -600,7 +633,8 @@ const select = sql`
   LEFT JOIN route_subtype ws ON ws.code = w.subtype
   LEFT JOIN change_dated_event v ON v.change_id = c.id
   LEFT JOIN change_campaign a ON a.change_id = c.id
-  LEFT JOIN war q ON q.id = coalesce(v.war_id, a.war_id)
+  LEFT JOIN war q ON q.id = coalesce(v.war_id, a.war_id, w.war_id)
+  LEFT JOIN route wp ON wp.id = w.parent_id
   LEFT JOIN event qs ON qs.id = v.siege_id
   LEFT JOIN change_war z ON z.change_id = c.id
   LEFT JOIN war zp ON zp.id = z.parent_id
@@ -991,6 +1025,8 @@ const readImportance = (importance: number | null | undefined) => {
 const MAX_LEGS = 100;
 const MAX_ROUTE_STATES = 30;
 const MAX_STOPS = 100;
+const MAX_GOODS = 30;
+const MAX_FIGURES = 50;
 
 /** Of a part that can have another source than the whole. */
 const toOwnSource = (source: CommonInput['source'] | null | undefined) => ({
@@ -1013,16 +1049,30 @@ export async function saveRouteChange(
       ...{ column: 'otherKinds', problem: 'not_an_option' },
     });
   }
+  const own = input.slug ? await findRouteId(database, input.slug) : null;
+  const is = (one: RouteKind) => kind === one || others.includes(one);
+  const causes = [...new Set(input.causes ?? [])];
+  if (causes.length && !is('migration')) throw badInput('Only a migration has causes');
+  if (input.war?.trim() && !is('military')) throw badInput('Only a military route is of a war');
+  if (input.parent?.trim() && kind === 'river') throw badInput('A river is not part of a route');
+  const goods = toGoods(input);
   const row = {
     ...{ kind, holds, name_es: text('name', input.name, 1, 200) },
+    parent_id: input.parent?.trim() ? await findRouteId(database, input.parent, 'parent') : null,
+    ...{ war_id: input.war?.trim() ? await findWarId(database, input.war, 'war') : null, causes },
     ...{ subtype: await findSubtype(database, kind, input.subtype), other_kinds: others },
     name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
     description: text('description', input.description ?? '', 0, MAX_DESCRIPTION) || null,
-    resource: text('resource', input.resource ?? '', 0, 300) || null,
+    resource: goods[0]?.name ?? null,
     ...{ journey: input.journey ?? false, calendar: input.calendar ?? 'gregorian' },
   };
   if (row.journey && kind === 'river') throw badInput('A river is not a journey');
-  if (!input.legs.length || input.legs.length > MAX_LEGS) {
+  if (own && row.parent_id) await requireNotPart(database, row.parent_id, own);
+  if (input.gathers) {
+    if (input.legs.length || row.journey || kind === 'river') {
+      throw badInput('What only puts other routes together has no legs of its own');
+    }
+  } else if (!input.legs.length || input.legs.length > MAX_LEGS) {
     throw badInput(`A route has from 1 to ${MAX_LEGS} legs`);
   }
   // A river can be of nobody.
@@ -1077,8 +1127,9 @@ export async function saveRouteChange(
       return { ...common, entity_id: null, ...own };
     }),
   );
-  const entity = input.slug
-    ? { ...NOT_NEW, entity_id: await findRouteId(database, input.slug) }
+  const figures = toFigures(input);
+  const entity = own
+    ? { ...NOT_NEW, entity_id: own }
     : { ...NOT_NEW, entity_id: null, new_name_es: row.name_es, new_name_en: row.name_en };
   return save(
     database,
@@ -1097,13 +1148,28 @@ export async function saveRouteChange(
         .execute();
       for (const table of [
         ...(['change_route_leg', 'change_route_state', 'change_route_stop'] as const),
+        ...(['change_route_good', 'change_route_figure'] as const),
       ]) {
         await transaction.deleteFrom(table).where('change_id', '=', change_id).execute();
       }
-      await transaction
-        .insertInto('change_route_leg')
-        .values(legs.map((leg) => ({ change_id, ...leg })))
-        .execute();
+      if (legs.length) {
+        await transaction
+          .insertInto('change_route_leg')
+          .values(legs.map((leg) => ({ change_id, ...leg })))
+          .execute();
+      }
+      if (goods.length) {
+        await transaction
+          .insertInto('change_route_good')
+          .values(goods.map((good) => ({ change_id, ...good })))
+          .execute();
+      }
+      if (figures.length) {
+        await transaction
+          .insertInto('change_route_figure')
+          .values(figures.map((figure) => ({ change_id, ...figure })))
+          .execute();
+      }
       if (places.length) {
         await transaction
           .insertInto('change_route_stop')
@@ -1117,6 +1183,35 @@ export async function saveRouteChange(
         .execute();
     },
   );
+}
+
+/** Without them, the only thing that the programs of before say. */
+function toGoods({ goods, resource, legs }: RouteChangeInput) {
+  const all = goods ?? (resource?.trim() ? [{ name: resource }] : []);
+  if (all.length > MAX_GOODS) throw badInput(`A route has up to ${MAX_GOODS} goods`);
+  return all.map(({ name, direction, leg }: NonNullable<typeof goods>[number], position) => {
+    if (leg != null && !(leg >= 1 && leg <= legs.length)) {
+      throw badInput('What was taken goes along one of the legs', { column: 'goods' });
+    }
+    return {
+      ...{ position, name: text('good.name', name, 1, 300), direction: direction ?? 'none' },
+      leg: leg == null ? null : leg - 1,
+    };
+  });
+}
+
+function toFigures(input: RouteChangeInput) {
+  const all = input.figures ?? [];
+  if (all.length > MAX_FIGURES) throw badInput(`A route has up to ${MAX_FIGURES} figures`);
+  return all.map(({ quantity, unit, source, from, to }, position) => {
+    if (!(quantity > 0 && quantity < 1e15)) {
+      throw badInput('A figure is more than nothing', { column: 'figures' });
+    }
+    return {
+      ...{ position, quantity, unit: text('figure.unit', unit, 1, 100) },
+      ...{ valid: toPart(input, { from, to }), ...toOwnSource(source) },
+    };
+  });
 }
 
 /** It fails if there is no such day. */
@@ -1497,6 +1592,18 @@ async function requireNotInside(database: Database, war: string, own: string): P
   if (rows.length) throw badInput('A war cannot be part of itself');
 }
 
+/** A route cannot be part of itself, nor of one that is part of it. */
+async function requireNotPart(database: Database, route: string, own: string): Promise<void> {
+  const { rows } = await sql`
+    WITH RECURSIVE larger AS (
+      SELECT id, parent_id FROM route WHERE id = ${route}
+      UNION SELECT r.id, r.parent_id FROM route r JOIN larger ON r.id = larger.parent_id
+    )
+    SELECT FROM larger WHERE id = ${own}
+  `.execute(database);
+  if (rows.length) throw badInput('A route cannot be part of itself', { column: 'parent' });
+}
+
 async function findSiegeId(database: Database, slug: string): Promise<string> {
   const found = await database
     .selectFrom('event')
@@ -1545,14 +1652,14 @@ async function findEventId(database: Database, slug: string, column = 'slug'): P
   return found.id;
 }
 
-async function findRouteId(database: Database, slug: string): Promise<string> {
+async function findRouteId(database: Database, slug: string, column = 'slug'): Promise<string> {
   const found = await database
     .selectFrom('route')
     .select('id')
     .where('slug', '=', slug)
     .executeTakeFirst();
   if (!found) {
-    throw badInput(`There is no route "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+    throw badInput(`There is no route "${slug}"`, { column, problem: 'not_on_map' });
   }
   return found.id;
 }

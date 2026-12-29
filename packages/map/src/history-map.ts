@@ -48,7 +48,16 @@ import {
 import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { changeFrom } from './evolution.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
-import { advance, doneBy, groupsOf, headsOf, lengthOf, type March } from './march.ts';
+import {
+  advance,
+  coloursOf,
+  doneBy,
+  groupsOf,
+  headsOf,
+  lengthOf,
+  type March,
+  wholeOf,
+} from './march.ts';
 import { ROUTE_KINDS, routeIcon } from './route-icons.ts';
 import type { Bounds } from './silhouettes.ts';
 import {
@@ -1038,7 +1047,8 @@ export class HistoryMap {
     if (slug === this.#openRoute || this.#removed) return;
     this.#openRoute = slug;
     this.#showRoutes();
-    const all = this.#routes?.find((route) => route.slug === slug)?.stops ?? [];
+    const route = this.#routes?.find((one) => one.slug === slug);
+    const all = route ? wholeOf(route, this.#routes ?? []).stops : [];
     // The same place can be where it starts and where it ends.
     const stops = new Map(all.toReversed().map((stop) => [stop.point.join(), stop])).values();
     this.#map.getSource<GeoJSONSource>('route-stops')?.setData({
@@ -1056,11 +1066,15 @@ export class HistoryMap {
     const isOn = (kind: RouteKind) => !this.#hidden.has(layerOfRoute(kind));
     const march = this.#march?.isRoute ? this.#march : null;
     const open = this.#routes.findIndex(({ slug }) => slug === this.#openRoute);
-    const groups = this.#routes[open] && groupsOf(this.#routes[open]);
+    const openRoute = this.#routes[open];
+    /** With parts, each one has its colour. Without them, its branches or its stages do. */
+    const parts = openRoute ? coloursOf(openRoute, this.#routes) : new Map<string, number>();
+    const groups = openRoute && !parts.size ? groupsOf(openRoute) : null;
+    const isOpen = (slug: string) => slug === openRoute?.slug || parts.has(slug);
     const legs = this.#routes.flatMap(({ slug, name, kind, otherKinds, legs }, route) => {
-      if (![kind, ...otherKinds].some(isOn)) return [];
+      if (![kind, ...otherKinds].some(isOn) && !isOpen(slug)) return [];
       return legs.flatMap((leg, i) => {
-        const isPlayed = march?.slug === slug && leg.trip !== null;
+        const isPlayed = isOpen(slug) && leg.trip !== null;
         const part =
           march && isPlayed && leg.trip
             ? doneBy(leg.trip, march.day)
@@ -1068,10 +1082,12 @@ export class HistoryMap {
         const way = leg.direction === 'backward' && leg.trip ? leg.line.toReversed() : leg.line;
         const line = part < 1 ? advance(way, part)?.line : way;
         if (!line) return [];
-        const place = route === open && groups ? groups.names.indexOf(leg[groups.by] ?? '') + 1 : 0;
+        const group = route === open && groups ? leg[groups.by] : null;
+        const place = parts.get(slug) ?? (group ? (groups?.names.indexOf(group) ?? -1) + 1 : 0);
         return [
           {
             ...{ ...leg, line, part, name, kind, route, key: `${route}.${i}` },
+            behind: openRoute !== undefined && !isOpen(slug),
             // A journey goes one way, which is the one of its line.
             direction: leg.trip ? ('forward' as const) : leg.direction,
             side: place && ((place - 1) % MAX_SIDES) + 1,
@@ -1086,12 +1102,11 @@ export class HistoryMap {
     const marked = longestOfEach(legs);
     this.#map.getSource<GeoJSONSource>('routes')?.setData({
       type: 'FeatureCollection',
-      features: legs.flatMap(({ line, name, kind, route, key, side, ...leg }) => {
+      features: legs.flatMap(({ line, name, kind, route, key, side, behind, ...leg }) => {
         const properties = {
-          ...{ name, kind, route, side, width: LEG_WIDTHS[leg.importance] ?? 2.2 },
+          ...{ name, kind, route, side, behind, width: LEG_WIDTHS[leg.importance] ?? 2.2 },
           marked: marked.has(key),
           vague: leg.certainty !== 'known',
-          behind: open >= 0 && route !== open,
           // A river is itself, and nobody crosses the land along it.
           water: kind !== 'river' && isWater(leg.medium),
         };

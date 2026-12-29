@@ -918,6 +918,97 @@ it('keeps a journey, with its dates, its stops and who made it', async () => {
   expect(await step('admin', id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
 });
 
+it('keeps what was taken along a route, its figures, its causes, its war and what it is part of', async () => {
+  const send = (change: object) =>
+    panel.ask(
+      `mutation ($change: RouteChangeInput!) {
+        saveRouteChange(change: $change) {
+          id
+          ... on RouteChange {
+            resource goods { name direction leg } causes parentSlug ofWarSlug legs { from }
+            figures { quantity unit from to source { title url locator } }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { change },
+    );
+  const line = {
+    type: 'LineString',
+    coordinates: [
+      [0, 0],
+      [1, 1],
+    ],
+  };
+  const register = { title: 'Un registro', url: null, locator: 'p. 7' };
+  const trade = {
+    ...{ kind: 'MIGRATION', otherKinds: ['TRADE'], name: 'Trata', holds: true },
+    ...{ from: 10, to: 40, source: draft.source, states: [{ name: 'Mercaderes' }] },
+    legs: [{ line }, { line }],
+    goods: [{ name: ' Oro ', direction: 'BACKWARD', leg: 2 }, { name: 'Sal' }],
+    figures: [
+      { quantity: 12500000, unit: 'personas' },
+      { quantity: 0.5, unit: 'toneladas', from: 20, to: 30, source: register },
+    ],
+    causes: ['FORCED', 'ECONOMIC', 'FORCED'],
+  };
+  const saved = await send(trade);
+  expect(saved.errors).toBeUndefined();
+  expect(saved.data.saveRouteChange).toMatchObject({
+    ...{ resource: 'Oro', causes: ['FORCED', 'ECONOMIC'], parentSlug: null, ofWarSlug: null },
+    goods: [
+      { name: 'Oro', direction: 'BACKWARD', leg: 2 },
+      { name: 'Sal', direction: 'NONE', leg: null },
+    ],
+    figures: [
+      { quantity: 12500000, unit: 'personas', from: 10, to: 40, source: null },
+      { quantity: 0.5, unit: 'toneladas', from: 20, to: 30, source: register },
+    ],
+  });
+  // The programs of before the goods.
+  const { goods: _, ...before } = trade;
+  expect((await send({ ...before, resource: 'Cobre' })).data.saveRouteChange).toMatchObject({
+    goods: [{ name: 'Cobre', direction: 'NONE', leg: null }],
+  });
+  const group = { ...trade, legs: [], goods: [], gathers: true };
+  expect((await send(group)).data.saveRouteChange).toMatchObject({ legs: [], resource: null });
+  for (const wrong of [
+    { legs: [] },
+    { gathers: true },
+    { legs: [], goods: [], gathers: true, journey: true },
+    { goods: [{ name: ' ' }] },
+    { goods: [{ name: 'Oro', leg: 3 }] },
+    { figures: [{ quantity: 0, unit: 'personas' }] },
+    { figures: [{ quantity: 1, unit: '' }] },
+    { figures: [{ quantity: 1, unit: 'personas', to: 41 }] },
+    { kind: 'TRADE', otherKinds: [] },
+    { war: 'nothing' },
+    { otherKinds: ['MILITARY'], war: 'nothing' },
+    { parent: 'nothing' },
+  ]) {
+    expect(code(await send({ ...trade, ...wrong })), JSON.stringify(wrong)).toBe('BAD_INPUT');
+  }
+
+  // The worker does this.
+  const add = async (slug: string, parent: string | null) => {
+    const { id } = (await send({ ...group, name: slug, parent })).data.saveRouteChange;
+    await step('emma', id, 'SUBMIT');
+    expect(await step('admin', id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
+    await sql`
+      INSERT INTO route_version (id, route_id, slug, kind, name_es, valid, layer, current, holds, change_id, parent_id)
+      SELECT change_id, change_id, ${slug}, kind, name_es, valid, 1, true, holds, change_id, parent_id
+      FROM change_route WHERE change_id = ${id}
+    `.execute(panel.database);
+  };
+  await add('larger', null);
+  await add('smaller', 'larger');
+  const { data } = await panel.ask('{ route(slug: "smaller") { parentSlug parentName } }');
+  expect(data.route).toEqual({ parentSlug: 'larger', parentName: 'larger' });
+  expect(code(await send({ ...group, slug: 'larger', parent: 'larger' }))).toBe('BAD_INPUT');
+  expect(code(await send({ ...group, slug: 'larger', parent: 'smaller' }))).toBe('BAD_INPUT');
+});
+
 it('lets an administrator add a subtype of route, and take it away while nobody uses it', async () => {
   const add = (name: string, cookie: string | undefined, kind = 'TRADE') =>
     panel.ask(

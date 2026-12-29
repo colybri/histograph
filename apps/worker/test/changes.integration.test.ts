@@ -897,7 +897,9 @@ it('adds a road, changes it, takes it away, and gives back each version', async 
   const first = {
     ...{ slug: 'via-alta', name: 'Vía Alta', kind: 'road', from: 150, to: 200 },
     ...{ subtype: 'Calzada', otherKinds: ['trade'] },
-    ...{ description: 'Por la costa.', resource: 'Sal' },
+    // From a program of before the goods, which only says the main one.
+    ...{ description: 'Por la costa.', goods: [{ name: 'Sal', direction: 'none', leg: null }] },
+    ...{ figures: [], causes: [], parent: null, war: null },
     ...{ journey: false, calendar: 'gregorian', stops: [] },
     legs: [
       {
@@ -994,6 +996,62 @@ it('gives the days of a journey, its stops, and who made it', async () => {
   ]);
   await undo(id);
   expect(await everything()).toEqual(before);
+});
+
+it('gives the goods and the figures of a route, and the larger one while it is on the map', async () => {
+  const empire = await idOf('empire');
+  const larger = await publishRoute('Los caminos del norte', empire);
+  const id = await publishRoute('Camino', empire, { years: [150, 160] });
+  await database
+    .updateTable('change_route')
+    .set({ parent_id: larger, causes: ['war', 'climatic'] })
+    .where('change_id', '=', id)
+    .execute();
+  // Only the second leg is left, which then has another place in the file.
+  await database
+    .deleteFrom('change_route_leg')
+    .where('change_id', '=', id)
+    .where('position', '=', 0)
+    .execute();
+  await database
+    .updateTable('change_route_leg')
+    .set({ valid: null })
+    .where('change_id', '=', id)
+    .where('position', '=', 1)
+    .execute();
+  await database
+    .insertInto('change_route_good')
+    .values(
+      [1, 2, null].map((leg, position) => ({
+        ...{ change_id: id, position, name: `Oro ${position}`, direction: 'forward' as const, leg },
+      })),
+    )
+    .execute();
+  await database
+    .insertInto('change_route_figure')
+    .values({
+      ...{ change_id: id, position: 0, quantity: 1200.5, unit: 'personas', valid: null },
+      ...{ source_title: 'A log', source_url: null, locator: 'f. 3' },
+    })
+    .execute();
+  await updateMap(database, storage);
+  const road = async () => (await buildRoutes(database)).find(({ slug }) => slug === 'camino');
+  const good = (place: number, leg: number | null) => ({
+    ...{ name: `Oro ${place}`, direction: 'forward', leg },
+  });
+  expect(await road()).toMatchObject({
+    ...{ parent: 'los-caminos-del-norte', causes: ['war', 'climatic'], war: null },
+    goods: [good(0, 0), good(1, null), good(2, null)],
+    figures: [
+      {
+        ...{ quantity: 1200.5, unit: 'personas', from: 150, to: 160 },
+        source: { title: 'A log', url: null, locator: 'f. 3' },
+      },
+    ],
+  });
+  await undo(larger);
+  expect(await road()).toMatchObject({ parent: null });
+  await undo(id);
 });
 
 it('waits for the state of a road', async () => {

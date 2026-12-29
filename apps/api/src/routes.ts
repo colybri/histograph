@@ -1,4 +1,4 @@
-import type { Database, RouteKind } from '@histograph/db';
+import type { Database, MigrationCause, RouteKind } from '@histograph/db';
 import { type Calendar, fromEdtf, type HistoricalDate } from '@histograph/domain';
 import { type RawBuilder, sql } from 'kysely';
 import { isPoint } from './borders.ts';
@@ -20,7 +20,14 @@ export interface Route extends Period {
   name: string;
   englishName: string | null;
   description: string | null;
+  /** The first of its goods. */
   resource: string | null;
+  /** The address and the name of the larger one, if it is on the map. */
+  parentSlug: string | null;
+  parentName: string | null;
+  warSlug: string | null;
+  warName: string | null;
+  causes: MigrationCause[];
   /** Whether it advances, like a voyage, instead of being in use for some years. */
   journey: boolean;
   /** Of the dates of its legs and its stops. */
@@ -89,21 +96,47 @@ export interface RouteStop {
   date: HistoricalDate | null;
 }
 
+export interface RouteGood {
+  /** In Spanish. */
+  name: string;
+  /** From where the route starts to where it ends, or the other way. */
+  direction: LegDetails['direction'];
+  /** The place of the only leg that it went along, from 1. */
+  leg: number | null;
+}
+export interface RouteFigure extends Period {
+  quantity: number;
+  /** In Spanish. */
+  unit: string;
+  /** Nothing for the one of the route. */
+  source: OwnSource | null;
+}
+export const CAUSES = [
+  ...(['climatic', 'economic', 'war', 'forced'] as const),
+] satisfies MigrationCause[];
+
 const select = sql`
-  SELECT version_id AS id, slug, kind, subtype, subtype_name AS "subtypeName",
+  SELECT version_id AS id, route.slug, kind, subtype, subtype_name AS "subtypeName",
     other_kinds AS "otherKinds", name_es AS name, name_en AS "englishName", description, resource,
-    journey, calendar,
+    journey, calendar, causes, larger.slug AS "parentSlug", larger.name AS "parentName",
+    fought.slug AS "warSlug", fought.name AS "warName",
     ${years(sql`valid`)}
   FROM route
+  LEFT JOIN LATERAL (
+    SELECT r.slug, r.name_es AS name FROM route r WHERE r.id = route.parent_id
+  ) AS larger ON true
+  LEFT JOIN LATERAL (
+    SELECT w.slug, w.name_es AS name FROM war w WHERE w.id = route.war_id
+  ) AS fought ON true
 `;
 
 export async function listRoutes(database: Database): Promise<Route[]> {
-  const { rows } = await sql<Route>`${select} ORDER BY name_es, slug`.execute(database);
+  const { rows } = await sql<Route>`${select} ORDER BY name_es, route.slug`.execute(database);
   return rows.map(toPeriod);
 }
 
 export async function findRoute(database: Database, slug: string): Promise<Route | null> {
-  const { rows } = await sql<Route>`${select} WHERE slug = ${slug}`.execute(database);
+  const { rows } = await sql<Route>`${select} WHERE route.slug = ${slug}`.execute(database);
   return rows[0] ? toPeriod(rows[0]) : null;
 }
 
@@ -198,6 +231,41 @@ async function stops(database: Database, from: RawBuilder<unknown>): Promise<Rou
     ORDER BY position
   `.execute(database);
   return rows.map(({ dated, ...stop }) => ({ ...stop, date: readDate(dated) }));
+}
+
+export const goodsOfRoute = (database: Database, version: string) =>
+  goods(database, sql`route_good WHERE version_id = ${version}`);
+export const goodsOfRouteChange = (database: Database, change: string) =>
+  goods(database, sql`change_route_good WHERE change_id = ${change}`);
+
+async function goods(database: Database, from: RawBuilder<unknown>): Promise<RouteGood[]> {
+  const { rows } = await sql<RouteGood>`
+    SELECT name, direction, leg + 1 AS leg FROM ${from} ORDER BY position
+  `.execute(database);
+  return rows;
+}
+
+export const figuresOfRoute = (database: Database, version: string) =>
+  figures(database, sql`f.valid`, sql`route_figure f WHERE version_id = ${version}`);
+export const figuresOfRouteChange = (database: Database, change: string) =>
+  figures(
+    database,
+    sql`coalesce(f.valid, r.valid)`,
+    sql`change_route_figure f JOIN change_route r USING (change_id) WHERE change_id = ${change}`,
+  );
+
+async function figures(
+  database: Database,
+  valid: RawBuilder<unknown>,
+  from: RawBuilder<unknown>,
+): Promise<RouteFigure[]> {
+  const { rows } = await sql<RouteFigure>`
+    SELECT quantity::float8 AS quantity, unit, CASE WHEN source_title IS NOT NULL THEN
+        json_build_object('title', source_title, 'url', source_url, 'locator', locator) END AS source,
+      ${years(valid)}
+    FROM ${from} ORDER BY position
+  `.execute(database);
+  return rows.map(toPeriod);
 }
 
 /** For each leg. The longest river of the map of today has fewer. */

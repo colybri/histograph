@@ -11,10 +11,22 @@ import { ApiError, ask } from './api.ts';
 import { useBefore } from './before.ts';
 import type { ChangeOf } from './change.ts';
 import { ChangeForm, DescriptionField, TILES_URL, YearsFields } from './change-form.tsx';
-import { EntityPicker } from './entity-picker.tsx';
+import { type Entity, EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { toPlace } from './point-fields.tsx';
+import {
+  CAUSES,
+  type Cause,
+  type Figure,
+  FiguresFields,
+  type Good,
+  GoodsFields,
+  ParentPicker,
+  readFigures,
+  readGoods,
+  writeGoods,
+} from './route-details.tsx';
 import {
   alike,
   type Leg,
@@ -32,6 +44,7 @@ import {
 import { ROUTE_CLASSES } from './route-subtypes.tsx';
 import { PasteGeojson } from './shape-fields.tsx';
 import { isOut, type Years } from './some-years.tsx';
+import { useWars, WarDates, WarPicker } from './war-picker.tsx';
 import { formatYear } from './years.ts';
 
 const KINDS: RouteKind[] = [...ROUTE_CLASSES, 'RIVER'];
@@ -43,6 +56,11 @@ const readCalendar = (calendar: 'JULIAN' | 'GREGORIAN'): Calendar =>
   calendar === 'JULIAN' ? 'julian' : 'gregorian';
 /** What a city or a site says by itself. */
 const NO_PLACE = { name: null, longitude: null, latitude: null };
+type Links = Pick<ChangeOf<'RouteChange'>, 'parentSlug' | 'parentName' | 'ofWarSlug' | 'ofWarName'>;
+const readParent = ({ parentSlug, parentName }: Links): Entity | null =>
+  parentSlug ? { slug: parentSlug, name: parentName ?? '' } : null;
+const readWar = ({ ofWarSlug, ofWarName }: Links): Entity | null =>
+  ofWarSlug ? { slug: ofWarSlug, name: ofWarName ?? '' } : null;
 const toYears = (years: Years | null) => years ?? { from: null, to: null };
 const used = (names: string[]) => [...new Set(names.filter(Boolean))];
 
@@ -60,12 +78,20 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
   const [name, setName] = useState(change?.routeName ?? '');
   const [englishName, setEnglishName] = useState(change?.routeEnglishName ?? '');
   const [description, setDescription] = useState(change?.routeDescription ?? '');
-  const [resource, setResource] = useState(change?.resource ?? '');
   const [holds, setHolds] = useState(change?.holds ?? true);
   const [from, setFrom] = useState(change?.from ?? 1);
   const [to, setTo] = useState(change?.to ?? 100);
   const [legs, setLegs] = useState<Leg[]>(() => (change ? readLegs(change) : []));
   const [journey, setJourney] = useState(change?.journey ?? false);
+  /** It only puts other routes together, so it has no legs of its own. */
+  const [gathers, setGathers] = useState(change !== null && !change.legs.length);
+  const [goods, setGoods] = useState<Good[]>(() => (change ? readGoods(change, legs) : []));
+  const [figures, setFigures] = useState<Figure[]>(() => (change ? readFigures(change) : []));
+  const [causes, setCauses] = useState<Cause[]>(change?.causes ?? []);
+  const [parent, setParent] = useState<Entity | null>(() => (change ? readParent(change) : null));
+  const { wars } = useWars();
+  const [war, setWar] = useState<Entity | null>(() => (change ? readWar(change) : null));
+  const is = (one: RouteKind) => kind === one || otherKinds.includes(one);
   /** Nothing for the one that sources use at that time. */
   const [chosenCalendar, setCalendar] = useState<Calendar | null>(
     change && readCalendar(change.routeCalendar),
@@ -79,8 +105,12 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
   const [mapError, setMapError] = useState('');
   const { error, run } = useAction();
   const lines = useMemo(() => legs.map(({ line }) => line), [legs]);
-  const drawn = useMemo(() => ({ legs, participants, stops }), [legs, participants, stops]);
+  const drawn = useMemo(
+    () => ({ legs, participants, stops, goods, figures }),
+    [legs, participants, stops, goods, figures],
+  );
   const whole = { from, to };
+  const how = gathers ? 'gathers' : journey ? 'isJourney' : 'isInUse';
   const calendar =
     chosenCalendar ?? usualCalendar(legs[0]?.departed ?? { year: from, month: null, day: null });
   const start = { year: from, month: null, day: null };
@@ -118,10 +148,16 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
       setName(route.name);
       setEnglishName(route.englishName ?? '');
       setDescription(route.description ?? '');
-      setResource(route.resource ?? '');
       setFrom(route.from);
       setTo(route.to);
-      setLegs(readLegs(route));
+      const found = readLegs(route);
+      setLegs(found);
+      setGathers(!found.length);
+      setGoods(readGoods(route, found));
+      setFigures(readFigures(route));
+      setCauses(route.causes);
+      setParent(readParent(route));
+      setWar(readWar(route));
       setParticipants(readParticipants(route));
       setStops(readStops(route));
       setJourney(route.journey);
@@ -167,8 +203,10 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
     setSubtype('');
     setOtherKinds((all) => (chosen === 'RIVER' ? [] : all.filter((one) => one !== chosen)));
     // What someone has already drawn stays as it is.
-    if (chosen === 'RIVER') setJourney(false);
-    else if (!legs.length) setJourney(JOURNEYS.includes(chosen));
+    if (chosen === 'RIVER') {
+      setJourney(false);
+      setGathers(false);
+    } else if (!legs.length) setJourney(JOURNEYS.includes(chosen));
   };
 
   return (
@@ -180,21 +218,31 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
         to={to}
         drawn={drawn}
         onSave={async (id, common) => {
-          if (!legs.length) throw new ApiError('NO_LEGS', 'No legs');
+          if (!gathers && !legs.length) throw new ApiError('NO_LEGS', 'No legs');
           if (!participants.length && kind !== 'RIVER')
             throw new ApiError('NO_ROUTE_STATES', 'No participants');
-          const parts = [...(journey ? [] : legs), ...participants];
+          const parts = [...(journey || gathers ? [] : legs), ...participants, ...figures];
           if (parts.some(({ years }) => isOut(years, whole)))
             throw new ApiError('ROUTE_YEARS', 'Years out of the route');
           if (journey) requireTrips(whole, trips, calendar);
+          const kept = gathers ? [] : legs;
           if (stops.some(({ date }) => date && (date.year < from || date.year > to)))
             throw new ApiError('STOP_DATE', 'A stop out of the route');
           const input = {
             ...common,
-            ...{ slug: slug || null, kind, name, englishName, description, resource, holds },
+            ...{ slug: slug || null, kind, name, englishName, description, holds },
             ...{ subtype: subtype || null, otherKinds, journey },
             calendar: calendar === 'julian' ? ('JULIAN' as const) : ('GREGORIAN' as const),
-            legs: legs.map(({ key, years, departed, arrived, direction, ...leg }, i) => ({
+            // The goods have taken the place of `resource`.
+            ...{ gathers, goods: writeGoods(goods, kept), resource: null },
+            figures: figures.map(({ quantity, unit, years, source }) => ({
+              ...{ quantity: Number(quantity), unit, source, ...toYears(years) },
+            })),
+            // What the class does not have stays out, although someone filled it in before.
+            causes: is('MIGRATION') ? causes : [],
+            war: is('MILITARY') ? (war?.slug ?? null) : null,
+            parent: kind === 'RIVER' ? null : (parent?.slug ?? null),
+            legs: kept.map(({ key, years, departed, arrived, direction, ...leg }, i) => ({
               ...leg,
               ...(journey
                 ? {
@@ -276,18 +324,21 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
               </label>
               <fieldset>
                 <legend>{t.howItWas}</legend>
-                {[false, true].map((value) => (
-                  <label key={String(value)} className="choice">
+                {(['isInUse', 'isJourney', 'gathers'] as const).map((value) => (
+                  <label key={value} className="choice">
                     <input
                       type="radio"
                       name="journey"
-                      checked={journey === value}
-                      onChange={() => setJourney(value)}
+                      checked={how === value}
+                      onChange={() => {
+                        setJourney(value === 'isJourney');
+                        setGathers(value === 'gathers');
+                      }}
                     />
-                    {value ? t.isJourney : t.isInUse}
+                    {t[value]}
                   </label>
                 ))}
-                <small>{journey ? t.isJourneyHint : t.isInUseHint}</small>
+                <small>{t[`${how}Hint`]}</small>
               </fieldset>
               <Fold
                 title={t.otherKinds}
@@ -328,20 +379,46 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
             value={englishName}
             onChange={({ target }) => setEnglishName(target.value)}
           />
-          <Field
-            label={t.optionalResource}
-            name="resource"
-            maxLength={300}
-            required={false}
-            value={resource}
-            onChange={({ target }) => setResource(target.value)}
-          />
           <DescriptionField
             value={description}
             onChange={({ target }) => setDescription(target.value)}
           />
         </fieldset>
         <YearsFields from={from} to={to} onFrom={setFrom} onTo={setTo} />
+        {is('MIGRATION') && (
+          <fieldset>
+            <legend>{t.causesOfRoute}</legend>
+            {CAUSES.map((one) => (
+              <label key={one} className="choice">
+                <input
+                  type="checkbox"
+                  checked={causes.includes(one)}
+                  onChange={({ target }) =>
+                    setCauses((all) =>
+                      CAUSES.filter((other) =>
+                        other === one ? target.checked : all.includes(other),
+                      ),
+                    )
+                  }
+                />
+                {t.causes[one]}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {is('MILITARY') && (
+          <>
+            <WarPicker label={t.routeWar} none={t.noWar} wars={wars} war={war} onChoose={setWar} />
+            <WarDates wars={wars} war={war} from={from} to={to} />
+          </>
+        )}
+        {kind !== 'RIVER' && (
+          <>
+            <ParentPicker routes={routes} own={slug} parent={parent} onChoose={setParent} />
+            <GoodsFields goods={goods} legs={gathers ? [] : legs} onGoods={setGoods} />
+            <FiguresFields figures={figures} whole={whole} onFigures={setFigures} />
+          </>
+        )}
         {hasMonth && (
           <label className="field">
             {t.calendar}
@@ -398,42 +475,46 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
             onRemove={() => setParticipants((all) => all.filter(({ key }) => key !== one.key))}
           />
         ))}
-        <fieldset>
-          <legend>{t.legs}</legend>
-          <small>{journey ? t.journeyLegsHint : t.legsHint}</small>
-          <p role="status">{legs.length ? `${t.legsDrawn} ${legs.length}.` : t.noLegs}</p>
-          <PasteGeojson read={readLines} onPaste={addLines} wrong={t.wrongLines} />
-        </fieldset>
-        {legs.map((leg, i) => (
-          <LegFields
-            key={leg.key}
-            place={i + 1}
-            leg={leg}
-            whole={whole}
-            isRiver={kind === 'RIVER'}
-            journey={journey}
-            branches={used(legs.map(({ branch }) => branch))}
-            stages={used(legs.map(({ stage }) => stage))}
-            onEdit={(edited) => editLeg(leg.key, edited)}
-            onCopy={
-              legs.length > 1
-                ? () =>
-                    setLegs((all) =>
-                      // Each one is of its own branch and stage.
-                      all.map((one) => ({
-                        ...{ ...one, ...alike(leg), branch: one.branch, stage: one.stage },
-                      })),
-                    )
-                : null
-            }
-            onEarlier={
-              journey && i > 0
-                ? () => setLegs((all) => all.toSpliced(i - 1, 2, leg, all[i - 1] ?? leg))
-                : null
-            }
-            onRemove={() => setLegs((all) => all.filter(({ key }) => key !== leg.key))}
-          />
-        ))}
+        {gathers ? null : (
+          <>
+            <fieldset>
+              <legend>{t.legs}</legend>
+              <small>{journey ? t.journeyLegsHint : t.legsHint}</small>
+              <p role="status">{legs.length ? `${t.legsDrawn} ${legs.length}.` : t.noLegs}</p>
+              <PasteGeojson read={readLines} onPaste={addLines} wrong={t.wrongLines} />
+            </fieldset>
+            {legs.map((leg, i) => (
+              <LegFields
+                key={leg.key}
+                place={i + 1}
+                leg={leg}
+                whole={whole}
+                isRiver={kind === 'RIVER'}
+                journey={journey}
+                branches={used(legs.map(({ branch }) => branch))}
+                stages={used(legs.map(({ stage }) => stage))}
+                onEdit={(edited) => editLeg(leg.key, edited)}
+                onCopy={
+                  legs.length > 1
+                    ? () =>
+                        setLegs((all) =>
+                          // Each one is of its own branch and stage.
+                          all.map((one) => ({
+                            ...{ ...one, ...alike(leg), branch: one.branch, stage: one.stage },
+                          })),
+                        )
+                    : null
+                }
+                onEarlier={
+                  journey && i > 0
+                    ? () => setLegs((all) => all.toSpliced(i - 1, 2, leg, all[i - 1] ?? leg))
+                    : null
+                }
+                onRemove={() => setLegs((all) => all.filter(({ key }) => key !== leg.key))}
+              />
+            ))}
+          </>
+        )}
         {kind !== 'RIVER' && (
           <>
             <fieldset>

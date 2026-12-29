@@ -1,4 +1,11 @@
-import { type Generated, type GeneratedAlways, Kysely, PostgresDialect, sql } from 'kysely';
+import {
+  type ColumnType,
+  type Generated,
+  type GeneratedAlways,
+  Kysely,
+  PostgresDialect,
+  sql,
+} from 'kysely';
 import pg from 'pg';
 
 type Status = 'draft' | 'review' | 'published';
@@ -51,8 +58,35 @@ interface LegDetails {
   source_url: Generated<string | null>;
   locator: Generated<string | null>;
 }
-/** How a route happens in time. */
+/** What was taken along a route. */
+interface RouteGood {
+  position: number;
+  /** In Spanish. */
+  name: string;
+  /** From where the route starts to where it ends, or the other way. */
+  direction: Generated<'forward' | 'backward' | 'both' | 'none'>;
+  /** The position of the only leg that it went along. Null for all of them. */
+  leg: number | null;
+}
+/** How many went along a route, or how much. */
+interface RouteFigure {
+  position: number;
+  quantity: ColumnType<string, number, number>;
+  /** In Spanish. */
+  unit: string;
+  /** Nothing for the source of the route. */
+  source_title: string | null;
+  source_url: string | null;
+  locator: string | null;
+}
+/** Why the people of a migration left. */
+export type MigrationCause = 'climatic' | 'economic' | 'war' | 'forced';
+/** How a route happens in time, why, and what it is part of. */
 interface JourneyDetails {
+  /** The larger route. */
+  parent_id: Generated<string | null>;
+  war_id: Generated<string | null>;
+  causes: Generated<MigrationCause[]>;
   /** False if it was in use for some years. */
   journey: Generated<boolean>;
   /** The one of the dates of its legs and its stops. */
@@ -302,7 +336,7 @@ export interface Schema {
     holds: boolean;
     /** In Spanish. */
     description: string | null;
-    /** The main thing that was taken along it, in Spanish. */
+    /** The first of its goods, for the programs of before them. */
     resource: string | null;
     subtype: string | null;
     other_kinds: Generated<RouteKind[]>;
@@ -325,10 +359,15 @@ export interface Schema {
     other_kinds: GeneratedAlways<RouteKind[]>;
     journey: GeneratedAlways<boolean>;
     calendar: GeneratedAlways<'julian' | 'gregorian'>;
+    parent_id: GeneratedAlways<string | null>;
+    war_id: GeneratedAlways<string | null>;
+    causes: GeneratedAlways<MigrationCause[]>;
   };
   route_leg: LegDetails & { version_id: string; position: number; geom: string; valid: string };
   route_state: RouteParticipant & { version_id: string; valid: string };
   route_stop: RouteStop & { version_id: string };
+  route_good: RouteGood & { version_id: string };
+  route_figure: RouteFigure & { version_id: string; valid: string };
   /** A video, an article, a monograph or a 3D reconstruction, which is not an entity. */
   resource_version: ResourceDetails & {
     id: string;
@@ -750,6 +789,8 @@ export interface Schema {
   };
   change_route_state: RouteParticipant & { change_id: string; valid: string | null };
   change_route_stop: RouteStop & { change_id: string };
+  change_route_good: RouteGood & { change_id: string };
+  change_route_figure: RouteFigure & { change_id: string; valid: string | null };
   change_resource: ResourceDetails & {
     change_id: string;
     /** The years that it is about or, without them, the ones of its cards. */

@@ -1360,6 +1360,13 @@ input MergeChangeInput {
   source: SourceInput!
 }
 
+enum MigrationCause {
+  CLIMATIC
+  ECONOMIC
+  FORCED
+  WAR
+}
+
 enum MismatchProblem {
   """The state has the region, but not all its land."""
   LEFT_OUT
@@ -2258,10 +2265,19 @@ type Route {
   """The one of the dates of its legs and its stops."""
   calendar: Calendar!
 
+  """Why its people left. Only in a migration."""
+  causes: [MigrationCause!]!
+
   """In Spanish."""
   description: String
   englishName: String
+
+  """In order."""
+  figures: [RouteFigure!]!
   from: Int!
+
+  """In order."""
+  goods: [RouteGood!]!
 
   """
   Whether it advances, like a voyage, instead of being in use for some years. Then its legs have dates.
@@ -2273,11 +2289,23 @@ type Route {
   """In Spanish."""
   name: String!
 
+  """In Spanish."""
+  ofWarName: String
+
+  """The war that it was part of. Only in a military route."""
+  ofWarSlug: String
+
   """The other classes that it also belongs to. A river has none."""
   otherKinds: [RouteKind!]!
 
+  """In Spanish."""
+  parentName: String
+
+  """The larger route that it is part of. A river has none."""
+  parentSlug: String
+
   """The main thing that was taken along it, in Spanish."""
-  resource: String
+  resource: String @deprecated(reason: "It is the first of its `goods`.")
   slug: String!
   states: [RouteState!]!
 
@@ -2308,11 +2336,20 @@ type RouteChange implements Change {
   """The file or the transfer that it came in."""
   batchId: ID
   batchRow: Int
+
+  """Why its people left. Only in a migration."""
+  causes: [MigrationCause!]!
   deletable: Boolean!
 
   """Whether the one who asks can edit it."""
   editable: Boolean!
+
+  """In order."""
+  figures: [RouteFigure!]!
   from: Int!
+
+  """In order."""
+  goods: [RouteGood!]!
   history: [ChangeEvent!]!
 
   """False to take the route from the map."""
@@ -2335,12 +2372,24 @@ type RouteChange implements Change {
   name: String!
   note: String!
 
+  """In Spanish."""
+  ofWarName: String
+
+  """The war that it was part of. Only in a military route."""
+  ofWarSlug: String
+
   """The other classes that it also belongs to. A river has none."""
   otherKinds: [RouteKind!]!
+
+  """In Spanish."""
+  parentName: String
+
+  """The larger route that it is part of. A river has none."""
+  parentSlug: String
   problem: ChangeProblem
 
   """The main thing that was taken along it, in Spanish."""
-  resource: String
+  resource: String @deprecated(reason: "It is the first of its `goods`.")
 
   """The one of the dates of its legs and its stops."""
   routeCalendar: Calendar!
@@ -2385,10 +2434,22 @@ input RouteChangeInput {
   """The one of the dates of its legs and its stops. Gregorian without it."""
   calendar: Calendar
 
+  """Why its people left. Only in a migration."""
+  causes: [MigrationCause!]
+
   """In Spanish."""
   description: String
   englishName: String
+
+  """In order."""
+  figures: [RouteFigureInput!]
   from: Int!
+
+  """It only puts other routes together, so it has no legs of its own."""
+  gathers: Boolean
+
+  """In order."""
+  goods: [RouteGoodInput!]
 
   """False to take it from the map."""
   holds: Boolean!
@@ -2407,8 +2468,11 @@ input RouteChangeInput {
   """The other classes that it also belongs to. A river has none."""
   otherKinds: [RouteKind!]
 
+  """The larger route that it is part of. A river has none. Its slug."""
+  parent: String
+
   """The main thing that was taken along it, in Spanish."""
-  resource: String
+  resource: String @deprecated(reason: "It is the first of its `goods`.")
 
   """Nothing for a new one."""
   slug: String
@@ -2425,6 +2489,70 @@ input RouteChangeInput {
   """
   subtype: String
   to: Int!
+
+  """The war that it was part of. Only in a military route. Its slug."""
+  war: String
+}
+
+"""How many went along the route, or how much, in those years."""
+type RouteFigure {
+  from: Int!
+  quantity: Float!
+
+  """Nothing for the one of the route."""
+  source: MovementSource
+  to: Int!
+
+  """In Spanish, like «personas»."""
+  unit: String!
+}
+
+input RouteFigureInput {
+  """Nothing for the first year of the route."""
+  from: Int
+
+  """More than 0."""
+  quantity: Float!
+
+  """Nothing for the one of the route."""
+  source: SourceInput
+
+  """Nothing for the last one."""
+  to: Int
+
+  """In Spanish, like «personas»."""
+  unit: String!
+}
+
+"""Something that was taken along the route."""
+type RouteGood {
+  """
+  From where the route starts to where it ends, or the other way. None if nobody has said it.
+  """
+  direction: LegDirection!
+
+  """
+  The place of the only leg that it went along, from 1. Nothing for all of them.
+  """
+  leg: Int
+
+  """In Spanish."""
+  name: String!
+}
+
+input RouteGoodInput {
+  """
+  From where the route starts to where it ends, or the other way. None if nobody has said it.
+  """
+  direction: LegDirection
+
+  """
+  The place of the only leg that it went along, from 1. Nothing for all of them.
+  """
+  leg: Int
+
+  """In Spanish."""
+  name: String!
 }
 
 enum RouteKind {

@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
-import { inYear, type Leg, type Route, type RouteParticipant, type RouteStop } from './data.ts';
-import { groupsOf } from './march.ts';
+import {
+  inYear,
+  type Leg,
+  type Route,
+  type RouteGood,
+  type RouteParticipant,
+  type RouteStop,
+} from './data.ts';
+import { coloursOf, groupsOf } from './march.ts';
 import { MAX_SIDES, PALETTES, sideColour } from './style.ts';
 import { formatDate, formatDating, formatPeriod, t } from './text.ts';
 
@@ -27,34 +34,50 @@ function byRole(all: readonly RouteParticipant[]) {
 /** What a route was, when, who took part in it, and its parts. */
 export function RouteCard({
   route,
+  whole,
+  routes,
   year,
   states,
   onGo,
   onGoToPlace,
+  onGoToRoute,
+  onGoToWar,
   children,
 }: {
   route: Route;
+  /** With the legs of the ones that are part of it. */
+  whole: Route;
+  /** All of them, for the larger one and for the ones that are part of it. */
+  routes: readonly Route[];
   year: number;
   /** The ones of this year: only what is there leads to its card. */
   states: readonly { slug: string }[];
   onGo: (slug: string, year: number) => void;
   /** To the city or the site of a stop. */
   onGoToPlace: (stop: RouteStop) => void;
+  onGoToRoute: (route: Route) => void;
+  /** Nothing if the wars are not on the map. */
+  onGoToWar: ((slug: string) => void) | undefined;
   /** What plays it, if it advances. */
   children?: ReactNode;
 }) {
-  const { name, kind, description, resource, from, to, source, reference } = route;
-  const { subtype, otherKinds, journey, calendar, stops } = route;
+  const { name, kind, description, goods, figures, causes, war, from, to } = route;
+  const { subtype, otherKinds, calendar, stops, source, reference } = route;
+  const { journey } = whole;
+  const larger = routes.find(({ slug }) => slug === route.parent);
+  const parts = routes.filter(({ parent }) => parent === route.slug);
+  const colours = coloursOf(route, routes);
   // A journey is seen whole, because each year only has a part of it.
   const participants = byRole(journey ? route.states : inYear(route.states, year));
-  const legs = journey ? route.legs : inYear(route.legs, year);
+  const legs = journey ? whole.legs : inYear(whole.legs, year);
+  const trips = route.legs.filter(({ trip }) => trip);
   const media = [...new Set(legs.map(({ medium }) => t.medium[medium]))].join(', ');
-  const groups = kind === 'river' ? null : groupsOf(route);
+  const groups = kind === 'river' || parts.length ? null : groupsOf(route);
   const hasDay = legs.some(
     ({ trip }) => (trip?.departed.day ?? trip?.arrived.day ?? null) !== null,
   );
   const sources = new Map(
-    legs.flatMap((leg) => (leg.source ? [[leg.source.title, leg.source]] : [])),
+    [...legs, ...figures].flatMap((leg) => (leg.source ? [[leg.source.title, leg.source]] : [])),
   );
   return (
     <>
@@ -63,9 +86,17 @@ export function RouteCard({
         {t.routeKind[kind]}
         {subtype && ` · ${subtype}`}, {formatPeriod(from, to)}
       </p>
+      {larger && (
+        <p>
+          {t.partOf}{' '}
+          <button type="button" className="atlas-link" onClick={() => onGoToRoute(larger)}>
+            {larger.name}
+          </button>
+        </p>
+      )}
       {description && <p className="atlas-description">{description}</p>}
       {children}
-      {(participants.length > 0 || resource || kind !== 'river') && (
+      {(participants.length > 0 || goods.length > 0 || kind !== 'river') && (
         <dl>
           {otherKinds.length > 0 && (
             <div>
@@ -98,10 +129,68 @@ export function RouteCard({
               <dd>{media}</dd>
             </div>
           )}
-          {resource && (
+          {causes.length > 0 && (
             <div>
-              <dt>{t.routeResource}</dt>
-              <dd>{resource}</dd>
+              <dt>{t.causes}</dt>
+              <dd>{causes.map((cause) => t.cause[cause]).join(', ')}</dd>
+            </div>
+          )}
+          {war && (
+            <div>
+              <dt>{t.ofWar}</dt>
+              <dd>
+                {onGoToWar ? (
+                  <button type="button" className="atlas-link" onClick={() => onGoToWar(war.slug)}>
+                    {war.name}
+                  </button>
+                ) : (
+                  war.name
+                )}
+              </dd>
+            </div>
+          )}
+          {goods.length > 0 && (
+            <div>
+              <dt>{t.goods}</dt>
+              {goods.map((good, i) => (
+                <dd key={`${i} ${good.name}`}>
+                  {good.name} <small>{wayOfGood(good, route)}</small>
+                </dd>
+              ))}
+            </div>
+          )}
+          {figures.length > 0 && (
+            <div>
+              <dt>{t.figures}</dt>
+              {figures.map((figure, i) => (
+                <dd key={`${i} ${figure.unit}`}>
+                  {`${amounts.format(figure.quantity)} ${figure.unit} `}
+                  <small>
+                    {[formatPeriod(figure.from, figure.to), figure.source?.title]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </small>
+                </dd>
+              ))}
+            </div>
+          )}
+          {parts.length > 0 && (
+            <div>
+              <dt>{t.routeParts}</dt>
+              {parts.map((part) => (
+                <dd key={part.slug}>
+                  <span
+                    className="atlas-side"
+                    style={{
+                      background: sideColour((((colours.get(part.slug) ?? 1) - 1) % MAX_SIDES) + 1),
+                    }}
+                  />
+                  <button type="button" className="atlas-link" onClick={() => onGoToRoute(part)}>
+                    {part.name}
+                  </button>{' '}
+                  <small>{formatPeriod(part.from, part.to)}</small>
+                </dd>
+              ))}
             </div>
           )}
           {groups && (
@@ -162,12 +251,12 @@ export function RouteCard({
               </dd>
             </div>
           )}
-          {journey && (
+          {trips.length > 0 && (
             <div>
               <dt>{t.trips}</dt>
               <dd>
                 <ol className="atlas-movements">
-                  {legs.map(({ trip, branch, stage, medium }, i) => (
+                  {trips.map(({ trip, branch, stage, medium }, i) => (
                     <li key={i}>
                       {[branch, stage].filter(Boolean).map((part) => `${part}, `)}
                       {trip &&
@@ -196,13 +285,32 @@ export function RouteCard({
         </dl>
       )}
       <p>
-        {certaintyOf(legs)} {hasDay && calendar === 'julian' && t.julian}
+        {legs.length > 0 && certaintyOf(legs)} {hasDay && calendar === 'julian' && t.julian}
       </p>
       <p>
         {t.editedSource} {reference ? <a href={reference}>{source}</a> : source}.
       </p>
     </>
   );
+}
+
+const amounts = new Intl.NumberFormat('es', { maximumFractionDigits: 2, useGrouping: 'always' });
+
+/** Where something was taken, by the ends of the route if they are known, and along which leg. */
+function wayOfGood({ direction, leg }: RouteGood, { legs, stops }: Route): string {
+  const part = leg === null ? undefined : legs[leg];
+  const end = (role: RouteStop['role']) => {
+    const all = stops.filter((stop) => stop.role === role);
+    return leg === null && all.length === 1 ? all[0]?.name : undefined;
+  };
+  const place =
+    direction === 'forward' ? end('destination') : direction === 'backward' && end('origin');
+  return [
+    part && (part.stage ?? part.branch ?? `${t.trip} ${(leg ?? 0) + 1}`),
+    place ? `${t.towards} ${place}` : direction !== 'none' && t.goodDirection[direction],
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 const periodOf = (legs: readonly Leg[]) =>

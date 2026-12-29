@@ -165,8 +165,16 @@ export interface Route {
   otherKinds: RouteKind[];
   /** Not in the files of before it existed. */
   description?: string | null;
-  /** The main thing that was taken along it. */
+  /** Only in the files of before the goods: the main thing that was taken along it. */
   resource?: string | null;
+  /** What was taken along it. */
+  goods: RouteGood[];
+  figures: { quantity: number; unit: string; from: number; to: number; source: Leg['source'] }[];
+  /** The address of the larger one that it is part of. */
+  parent: string | null;
+  war: { slug: string; name: string } | null;
+  /** Why the people of a migration left. */
+  causes: ('climatic' | 'economic' | 'war' | 'forced')[];
   from: number;
   to: number;
   /** Whether it advances, like a voyage, instead of being in use for some years. */
@@ -202,6 +210,13 @@ export interface Leg {
   /** Its own, or null for the one of the route. */
   source: { title: string; url: string | null; locator: string } | null;
 }
+export interface RouteGood {
+  name: string;
+  /** From where the route starts to where it ends, or the other way. */
+  direction: Leg['direction'];
+  /** Its place in `legs`, if it only went along one. */
+  leg: number | null;
+}
 export interface RouteParticipant {
   /** Null if it is not a state of the map. */
   slug: string | null;
@@ -219,9 +234,9 @@ export interface RouteStop {
   point: [longitude: number, latitude: number];
   date: HistoricalDate | null;
 }
-/** What the files of before the classes or the journeys do not say. */
+/** What the files of before the classes, the journeys or the goods do not say. */
 const OLD_ROUTE = {
-  ...{ subtype: null, journey: false, calendar: 'gregorian' },
+  ...{ subtype: null, journey: false, calendar: 'gregorian', parent: null, war: null },
 } as const;
 const OLD_LEG = {
   ...{ medium: 'land', certainty: 'approximate', direction: 'none', importance: 2 },
@@ -411,6 +426,10 @@ export async function fetchRoutes(tilesUrl: string, { routes }: Manifest): Promi
   return found.map((route) => ({
     ...{ ...OLD_ROUTE, ...route },
     ...{ otherKinds: route.otherKinds ?? [], stops: route.stops ?? [] },
+    ...{ causes: route.causes ?? [], figures: route.figures ?? [] },
+    goods:
+      route.goods ??
+      (route.resource ? [{ name: route.resource, direction: 'none', leg: null }] : []),
     states: route.states.map((state) => ({ ...state, role: state.role ?? null })),
     legs: route.legs.map((leg) => ({ ...OLD_LEG, ...leg })),
   }));
