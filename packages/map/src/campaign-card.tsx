@@ -67,6 +67,9 @@ export function CampaignCard({
                 <li key={movement.start}>
                   {name && `${name}, `}
                   {formatDating({ first: departed, last: arrived, approximate: false, calendar })}
+                  {movement.medium &&
+                    movement.medium !== 'land' &&
+                    `, ${t.medium[movement.medium]}`}
                   <small>
                     <br />
                     {movement.reference ? (

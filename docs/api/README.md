@@ -107,7 +107,8 @@ Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cad
 | `stageDescription`, `stageFrom`, `stageTo` | Su descripción y sus años. Son opcionales, y sin años valen los de la fila |
 | `latitude`, `longitude`, `since` | Para una ciudad o un yacimiento. `since` es `founded`, `recorded`, `occupied`, `person` o `capital` |
 | `precision` | Para unas fronteras: `approximate`, `moderate` o `legal` |
-| `states`, `resource` | Para una ruta: los `slug` de sus estados, separados por `\|`, y lo que más se llevaba por ella. Si un estado es nuevo y viene en el mismo fichero, va su `name`. Solo un río puede no tener estados |
+| `states`, `resource` | Para una ruta: los `slug` de sus estados, separados por `\|`, y lo que más se llevaba por ella. Si un estado es nuevo y viene en el mismo fichero, va su `name` |
+| `participants` | Para una ruta: quién más tuvo que ver con ella y no es un estado del mapa, por su nombre en español, separados por `\|`. Una ruta necesita al menos un estado o un participante, salvo un río |
 | `subtype`, `otherKinds` | Para una ruta, opcionales: el código o el nombre de uno de los `routeSubtypes` de su clase, y las otras clases a las que pertenece, separadas por `\|` |
 | `medium`, `certainty`, `direction`, `importance` | Para una ruta, opcionales e iguales en todas sus líneas: por dónde va (`land`, `sea`, `river` o `rail`), cuánto se sabe del trazado (`known`, `approximate` o `supposed`), el sentido respecto al orden de los puntos (`forward`, `backward`, `both` o `none`) y el grosor, de `1` a `3`. Si faltan: `land`, `approximate`, `none` y `2` |
 | `type`, `object`, `holds` | Para una relación: el código de su tipo, que da la consulta `relationTypes`, el `slug` del otro extremo y `false` si no existió |

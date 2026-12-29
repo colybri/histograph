@@ -158,7 +158,7 @@ export function FileSection({ file: { table, settings }, onChange, onRemove }: P
                 </label>
               ))}
               <fieldset>
-                <legend>{t.routeStates}</legend>
+                <legend>{texts.fields.states}</legend>
                 <small>{texts.routeStatesHint}</small>
                 <label className="choice">
                   <input

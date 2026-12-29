@@ -824,6 +824,100 @@ it('keeps a route, with its legs and its states', async () => {
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
 });
 
+it('keeps a journey, with its dates, its stops and who made it', async () => {
+  const send = (change: object) =>
+    panel.ask(
+      `mutation ($change: RouteChangeInput!) {
+        saveRouteChange(change: $change) {
+          id
+          ... on RouteChange {
+            journey routeCalendar
+            legs {
+              from to direction branch stage
+              departed { year month day } arrived { year month day } source { title url locator }
+            }
+            states { slug name isNamed role }
+            stops { role slug name isNamed longitude latitude date { year month day } }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { change },
+    );
+  const line = (...coordinates: number[][]) => ({ type: 'LineString', coordinates });
+  const date = (year: number, month: number | null = null, day: number | null = null) => ({
+    ...{ year, month, day },
+  });
+  const log = { title: 'El cuaderno de bitácora', url: null, locator: 'f. 3' };
+  const voyage = {
+    ...{ kind: 'EXPLORATION', name: 'Viaje', holds: true, journey: true, calendar: 'JULIAN' },
+    ...{ from: 10, to: 12, source: draft.source },
+    states: [
+      { slug: 'rome', role: 'PROMOTED' },
+      { name: ' Elcano ', role: 'TRAVELLED' },
+    ],
+    legs: [
+      { line: line([0, 0], [1, 1]), departed: date(10, 9, 20), stage: 'Ida', source: log },
+      {
+        ...{ line: line([1, 1], [2, 2]), departed: date(11), arrived: date(12, 5) },
+        ...{ branch: 'La Trinidad', direction: 'BACKWARD' },
+      },
+    ],
+    stops: [
+      { role: 'ORIGIN', slug: 'rome-city', date: date(10, 9, 20) },
+      { role: 'DESTINATION', name: 'Tidore', longitude: 127.4, latitude: 0.7 },
+    ],
+  };
+  const answer = await send(voyage);
+  expect(answer.errors).toBeUndefined();
+  expect(answer.data.saveRouteChange).toMatchObject({
+    ...{ journey: true, routeCalendar: 'JULIAN' },
+    legs: [
+      {
+        ...{ from: 10, to: 10, direction: 'FORWARD', branch: null, stage: 'Ida', source: log },
+        ...{ departed: date(10, 9, 20), arrived: date(10, 9, 20) },
+      },
+      {
+        ...{ from: 11, to: 12, direction: 'BACKWARD', branch: 'La Trinidad', stage: null },
+        ...{ departed: date(11), arrived: date(12, 5), source: null },
+      },
+    ],
+    states: [
+      { slug: 'rome', isNamed: false, role: 'PROMOTED' },
+      { slug: null, name: 'Elcano', isNamed: true, role: 'TRAVELLED' },
+    ],
+    stops: [
+      { role: 'ORIGIN', slug: 'rome-city', isNamed: false, date: date(10, 9, 20) },
+      {
+        ...{ role: 'DESTINATION', slug: null, name: 'Tidore', isNamed: true, date: null },
+        ...{ longitude: 127.4, latitude: 0.7 },
+      },
+    ],
+  });
+  const [first, second] = voyage.legs;
+  for (const wrong of [
+    { kind: 'RIVER' },
+    { legs: [{ line: first?.line }] },
+    // Before the route, and arriving before leaving.
+    { legs: [{ ...first, departed: date(9) }] },
+    { legs: [{ ...second, arrived: date(10) }] },
+    // The second one leaves before the first one.
+    { legs: [{ ...second, branch: null }, first] },
+    { states: [{ slug: 'rome', name: 'Roma' }] },
+    { states: [{ role: 'TRAVELLED' }] },
+    { stops: [{ role: 'STOP', slug: 'rome' }] },
+    { stops: [{ role: 'STOP', name: 'Sin punto' }] },
+    { stops: [{ role: 'STOP', slug: 'rome-city', date: date(13) }] },
+  ]) {
+    expect(code(await send({ ...voyage, ...wrong })), JSON.stringify(wrong)).toBe('BAD_INPUT');
+  }
+  // Also with a participant and a stop that are not on the map.
+  const { id } = answer.data.saveRouteChange;
+  await step('emma', id, 'SUBMIT');
+  expect(await step('admin', id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
+});
+
 it('lets an administrator add a subtype of route, and take it away while nobody uses it', async () => {
   const add = (name: string, cookie: string | undefined, kind = 'TRADE') =>
     panel.ask(

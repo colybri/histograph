@@ -266,6 +266,7 @@ type CampaignMovement {
 
   """In the direction of the army."""
   line: LineString!
+  medium: LegMedium!
 
   """In Spanish."""
   name: String
@@ -281,6 +282,9 @@ input CampaignMovementInput {
 
   """In the direction of the army."""
   line: LineString!
+
+  """By land without it."""
+  medium: LegMedium
 
   """In Spanish."""
   name: String
@@ -1670,6 +1674,21 @@ input NewState {
   wikidataId: String
 }
 
+"""What someone had to do with a route."""
+enum ParticipantRole {
+  BUILT
+  CONTROLLED
+
+  """Paid for it, or ordered it."""
+  PROMOTED
+
+  """Taken along it by force."""
+  SUFFERED
+
+  """Went along it, or led the ones who did."""
+  TRAVELLED
+}
+
 """
 A name in an approximate point, without borders. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
@@ -2236,10 +2255,18 @@ enum ResourceKind {
 A route of one of the six classes, or a river. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 type Route {
+  """The one of the dates of its legs and its stops."""
+  calendar: Calendar!
+
   """In Spanish."""
   description: String
   englishName: String
   from: Int!
+
+  """
+  Whether it advances, like a voyage, instead of being in use for some years. Then its legs have dates.
+  """
+  journey: Boolean!
   kind: RouteKind!
   legs: [RouteLeg!]!
 
@@ -2253,6 +2280,9 @@ type Route {
   resource: String
   slug: String!
   states: [RouteState!]!
+
+  """In order."""
+  stops: [RouteStop!]!
 
   """One of the codes in `routeSubtypes`, of its class."""
   subtype: String
@@ -2290,6 +2320,11 @@ type RouteChange implements Change {
   id: ID!
 
   """
+  Whether it advances, like a voyage, instead of being in use for some years. Then its legs have dates.
+  """
+  journey: Boolean!
+
+  """
   How many later published changes say something else about the same. Undoing this one leaves them as they are.
   """
   laterChanges: Int!
@@ -2306,6 +2341,9 @@ type RouteChange implements Change {
 
   """The main thing that was taken along it, in Spanish."""
   resource: String
+
+  """The one of the dates of its legs and its stops."""
+  routeCalendar: Calendar!
 
   """In Spanish."""
   routeDescription: String
@@ -2330,6 +2368,9 @@ type RouteChange implements Change {
 
   """What the one who asks can do with it now."""
   steps: [ChangeStep!]!
+
+  """In order."""
+  stops: [RouteStop!]!
   to: Int!
   updatedAt: String!
 
@@ -2341,6 +2382,9 @@ type RouteChange implements Change {
 All that the map will have of the route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 input RouteChangeInput {
+  """The one of the dates of its legs and its stops. Gregorian without it."""
+  calendar: Calendar
+
   """In Spanish."""
   description: String
   englishName: String
@@ -2348,6 +2392,11 @@ input RouteChangeInput {
 
   """False to take it from the map."""
   holds: Boolean!
+
+  """
+  Whether it advances, like a voyage, instead of being in use for some years. Then its legs have dates. A river cannot.
+  """
+  journey: Boolean
   kind: RouteKind!
   legs: [RouteLegInput!]!
 
@@ -2365,10 +2414,11 @@ input RouteChangeInput {
   slug: String
   source: SourceInput!
 
-  """
-  The ones that it belonged to, or that used it. Only a river can have none.
-  """
+  """Who took part in it. Only a river can have none."""
   states: [RouteStateInput!]!
+
+  """In order."""
+  stops: [RouteStopInput!]
 
   """
   One of the codes in `routeSubtypes`, of its class. Its name also works.
@@ -2406,7 +2456,17 @@ enum RouteKind {
 A part of the route, in some of its years. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 type RouteLeg {
+  """Only in a journey."""
+  arrived: EventDate
+
+  """
+  In Spanish. The legs with the same one go together, like the ways of a pilgrimage.
+  """
+  branch: String
   certainty: LegCertainty!
+
+  """Only in a journey."""
+  departed: EventDate
   direction: LegDirection!
   from: Int!
 
@@ -2414,14 +2474,31 @@ type RouteLeg {
   importance: Int!
   line: LineString!
   medium: LegMedium!
+
+  """Nothing if it is the one of the route."""
+  source: MovementSource
+
+  """The part of the route that it is of, in Spanish: "Regreso"."""
+  stage: String
   to: Int!
 }
 
 input RouteLegInput {
+  """Nothing if it was the same date."""
+  arrived: EventDateInput
+
+  """
+  In Spanish. The legs with the same one go together, like the ways of a pilgrimage.
+  """
+  branch: String
+
   """Approximate without it."""
   certainty: LegCertainty
 
-  """None without it."""
+  """Required in a journey, where it goes instead of the years."""
+  departed: EventDateInput
+
+  """Without it, forward in a journey and none in the rest."""
   direction: LegDirection
 
   """Nothing for the first year of the route."""
@@ -2434,12 +2511,18 @@ input RouteLegInput {
   """By land without it, and a river by itself."""
   medium: LegMedium
 
+  """Nothing if it is the one of the route."""
+  source: SourceInput
+
+  """The part of the route that it is of, in Spanish: "Regreso"."""
+  stage: String
+
   """Nothing for the last one."""
   to: Int
 }
 
 """
-A state that the route belonged to, or that used it. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+Who took part in the route: a state, or a person or a people by their name. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 type RouteState {
   """
@@ -2448,10 +2531,16 @@ type RouteState {
   addedBy: ID
   from: Int!
 
+  """It is only a name, and not a state."""
+  isNamed: Boolean!
+
   """In Spanish."""
   name: String!
 
-  """Nothing if it is no longer on the map."""
+  """Nothing if nobody has said it: it had the route, or used it."""
+  role: ParticipantRole
+
+  """Nothing if it is not a state, or if it is no longer on the map."""
   slug: String
   to: Int!
 }
@@ -2459,10 +2548,51 @@ type RouteState {
 input RouteStateInput {
   """Nothing for the first year of the route."""
   from: Int
-  slug: String!
+
+  """In Spanish: a person or a people that is not a state on the map."""
+  name: String
+  role: ParticipantRole
+
+  """The one of a state. Without it, a name."""
+  slug: String
 
   """Nothing for the last one."""
   to: Int
+}
+
+"""A place where the route starts, stops or ends."""
+type RouteStop {
+  """The change that adds its city, if it is not on the map yet."""
+  addedBy: ID
+  date: EventDate
+
+  """It is only a name with a point, and not a city or a site."""
+  isNamed: Boolean!
+  latitude: Float
+
+  """Nothing if its city is no longer on the map."""
+  longitude: Float
+
+  """In Spanish."""
+  name: String!
+  role: StopRole!
+
+  """The one of its city or its site. Nothing if it is only a name."""
+  slug: String
+}
+
+"""A city or a site of the map, or a name with its point."""
+input RouteStopInput {
+  date: EventDateInput
+  latitude: Float
+  longitude: Float
+
+  """In Spanish."""
+  name: String
+  role: StopRole!
+
+  """The one of a city or a site. Without it, a name."""
+  slug: String
 }
 
 """What a route can be inside its class."""
@@ -2728,6 +2858,12 @@ input StateMergeInput {
 
   """The slug of the one that stays."""
   state: String!
+}
+
+enum StopRole {
+  DESTINATION
+  ORIGIN
+  STOP
 }
 
 """

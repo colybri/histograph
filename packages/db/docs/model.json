@@ -26,14 +26,38 @@
     "shade": "Tono del color, para distinguir a los miembros de un imperio."
   },
   "groups": [
-    { "id": "estados", "name": "Estados y regiones" },
-    { "id": "lugares", "name": "Ciudades, yacimientos, nombres y disputas" },
-    { "id": "rutas", "name": "Rutas" },
-    { "id": "recursos", "name": "Recursos" },
-    { "id": "guerras", "name": "Guerras, campañas y sucesos" },
-    { "id": "fuentes", "name": "Fuentes" },
-    { "id": "cambios", "name": "Cambios del panel" },
-    { "id": "acceso", "name": "Personas y acceso" }
+    {
+      "id": "estados",
+      "name": "Estados y regiones"
+    },
+    {
+      "id": "lugares",
+      "name": "Ciudades, yacimientos, nombres y disputas"
+    },
+    {
+      "id": "rutas",
+      "name": "Rutas"
+    },
+    {
+      "id": "recursos",
+      "name": "Recursos"
+    },
+    {
+      "id": "guerras",
+      "name": "Guerras, campañas y sucesos"
+    },
+    {
+      "id": "fuentes",
+      "name": "Fuentes"
+    },
+    {
+      "id": "cambios",
+      "name": "Cambios del panel"
+    },
+    {
+      "id": "acceso",
+      "name": "Personas y acceso"
+    }
   ],
   "tables": {
     "entity": {
@@ -66,7 +90,10 @@
     "name_version": {
       "group": "estados",
       "text": "Cómo se llamó una entidad durante unos años.",
-      "columns": { "lang": "Idioma: `es` o `en`.", "name": "El nombre." }
+      "columns": {
+        "lang": "Idioma: `es` o `en`.",
+        "name": "El nombre."
+      }
     },
     "general_name_version": {
       "group": "estados",
@@ -79,12 +106,17 @@
     "kind_version": {
       "group": "estados",
       "text": "Cada vez que una entidad ha pasado de estado a región, o al revés, o a ser una cultura arqueológica.",
-      "columns": { "kind": "En qué se convirtió.", "is_culture": "Si es una cultura arqueológica." }
+      "columns": {
+        "kind": "En qué se convirtió.",
+        "is_culture": "Si es una cultura arqueológica."
+      }
     },
     "description_version": {
       "group": "estados",
       "text": "Cada descripción que ha tenido una entidad. La que cuenta está en `entity`, y su fuente es la del cambio.",
-      "columns": { "description": "El texto, en español. Vacío si la quita." }
+      "columns": {
+        "description": "El texto, en español. Vacío si la quita."
+      }
     },
     "stage_version": {
       "group": "estados",
@@ -127,7 +159,10 @@
     "entity_name": {
       "group": "estados",
       "text": "Los nombres que se ven, sin los años que tapa otro.",
-      "columns": { "lang": "Idioma.", "name": "El nombre." }
+      "columns": {
+        "lang": "Idioma.",
+        "name": "El nombre."
+      }
     },
     "state_territory": {
       "group": "estados",
@@ -171,7 +206,10 @@
     "city": {
       "group": "lugares",
       "text": "La versión actual de cada ciudad y de cada yacimiento.",
-      "columns": { "since": "Qué se sabe de su primer año.", "prominence": "Importancia." }
+      "columns": {
+        "since": "Qué se sabe de su primer año.",
+        "prominence": "Importancia."
+      }
     },
     "place_name_version": {
       "group": "lugares",
@@ -212,9 +250,14 @@
     "dispute": {
       "group": "lugares",
       "text": "La versión actual de cada disputa.",
-      "columns": { "reference_url": "Dónde se explican las fechas y las partes." }
+      "columns": {
+        "reference_url": "Dónde se explican las fechas y las partes."
+      }
     },
-    "sea": { "group": "lugares", "text": "El mar, para recortar lo que se dibuja en el panel." },
+    "sea": {
+      "group": "lugares",
+      "text": "El mar, para recortar lo que se dibuja en el panel."
+    },
     "route_version": {
       "group": "rutas",
       "text": "Una ruta de una de las seis clases, o un río.",
@@ -224,7 +267,9 @@
         "subtype": "Qué es dentro de su clase, como una calzada.",
         "other_kinds": "Las otras clases a las que también pertenece. Un río no tiene.",
         "description": "Lo que dice su ficha, en español.",
-        "resource": "Lo que más se llevaba por ella, en español."
+        "resource": "Lo que más se llevaba por ella, en español.",
+        "journey": "Si es un recorrido que avanza, como un viaje, en vez de estar en uso durante unos años. Un río no puede serlo.",
+        "calendar": "El calendario de las fechas de sus tramos y de sus paradas."
       }
     },
     "route_subtype": {
@@ -244,12 +289,34 @@
         "medium": "Por dónde va: por tierra, por mar, por río o en ferrocarril.",
         "certainty": "Si su trazado es conocido, aproximado o supuesto.",
         "direction": "Hacia dónde va: como se dibujó la línea, al revés, los dos sentidos o ninguno.",
-        "importance": "Su grosor en el mapa: 1, el menor, y 3, el mayor."
+        "importance": "Su grosor en el mapa: 1, el menor, y 3, el mayor.",
+        "branch": "Nombre de su ramal, en español. Los tramos con el mismo van juntos.",
+        "stage": "Nombre de su etapa, en español.",
+        "departed": "Cuándo salió, en EDTF y en el calendario de la ruta. Solo en un recorrido.",
+        "arrived": "Cuándo llegó, igual que la salida.",
+        "source_title": "Título de su fuente. Vacío si es la de la ruta.",
+        "source_url": "Dirección web de su fuente."
       }
     },
     "route_state": {
       "group": "rutas",
-      "text": "Un estado o una región asociados a una ruta. Solo un río puede no tener ninguno."
+      "text": "Quién tuvo que ver con una ruta: un estado, una región o solo un nombre. Solo un río puede no tener ninguno.",
+      "columns": {
+        "entity_id": "El estado o la región. Vacío si solo tiene un nombre.",
+        "name": "Cómo se llama, en español, si no es un estado del mapa: una persona o un pueblo.",
+        "role": "Qué hizo: la controló, la construyó, la promovió, la recorrió o la sufrió. Vacío si no se ha dicho."
+      }
+    },
+    "route_stop": {
+      "group": "rutas",
+      "text": "Una parada de una ruta, en orden.",
+      "columns": {
+        "role": "Si es el origen, una escala o el destino.",
+        "entity_id": "Su ciudad o su yacimiento, si está en el mapa.",
+        "name": "Cómo se llama, en español, si no está en el mapa.",
+        "location": "Dónde está, si no está en el mapa.",
+        "dated": "Cuándo pasó por allí, en EDTF y en el calendario de la ruta."
+      }
     },
     "route": {
       "group": "rutas",
@@ -260,7 +327,9 @@
         "subtype_name": "El nombre de ese subtipo, en español.",
         "other_kinds": "Las otras clases a las que también pertenece.",
         "description": "Lo que dice su ficha.",
-        "resource": "Lo que más se llevaba por ella."
+        "resource": "Lo que más se llevaba por ella.",
+        "journey": "Si es un recorrido que avanza, como un viaje, en vez de estar en uso durante unos años. Un río no puede serlo.",
+        "calendar": "El calendario de las fechas de sus tramos y de sus paradas."
       }
     },
     "resource_version": {
@@ -286,7 +355,9 @@
     "resource_entity": {
       "group": "recursos",
       "text": "Las fichas en las que sale un recurso.",
-      "columns": { "position": "Orden en que se añadieron." }
+      "columns": {
+        "position": "Orden en que se añadieron."
+      }
     },
     "resource": {
       "group": "recursos",
@@ -339,7 +410,10 @@
     "war": {
       "group": "guerras",
       "text": "La versión actual de cada guerra.",
-      "columns": { "kind": "Qué es.", "parent_id": "Guerra mayor de la que es parte." }
+      "columns": {
+        "kind": "Qué es.",
+        "parent_id": "Guerra mayor de la que es parte."
+      }
     },
     "campaign_version": {
       "group": "guerras",
@@ -360,13 +434,16 @@
         "departed": "Cuándo salió, en EDTF y en el calendario de la campaña.",
         "arrived": "Cuándo llegó, igual que la salida.",
         "source_title": "Título de su fuente. Es la de la campaña si nadie ha dado otra.",
-        "source_url": "Dirección web de su fuente."
+        "source_url": "Dirección web de su fuente.",
+        "medium": "Por dónde fue: por tierra, por mar, por río o en ferrocarril."
       }
     },
     "campaign_event": {
       "group": "guerras",
       "text": "Las batallas, los asedios y los demás sucesos de una campaña. Uno puede estar en varias.",
-      "columns": { "event_id": "El suceso. Si sale del mapa, la campaña se queda sin él." }
+      "columns": {
+        "event_id": "El suceso. Si sale del mapa, la campaña se queda sin él."
+      }
     },
     "campaign": {
       "group": "guerras",
@@ -522,25 +599,40 @@
     "change_name": {
       "group": "cambios",
       "text": "Cómo se llamó una entidad.",
-      "columns": { "is_general": "Si es el nombre general, y no el de unos años." }
+      "columns": {
+        "is_general": "Si es el nombre general, y no el de unos años."
+      }
     },
-    "change_colour": { "group": "cambios", "text": "El color de un estado y su tono." },
+    "change_colour": {
+      "group": "cambios",
+      "text": "El color de un estado y su tono."
+    },
     "change_kind": {
       "group": "cambios",
       "text": "Pasar una entidad de estado a región, o al revés, o decir que es una cultura arqueológica.",
-      "columns": { "kind": "En qué se convierte.", "is_culture": "Si es una cultura arqueológica." }
+      "columns": {
+        "kind": "En qué se convierte.",
+        "is_culture": "Si es una cultura arqueológica."
+      }
     },
     "change_description": {
       "group": "cambios",
       "text": "Lo que dice la ficha de una entidad.",
-      "columns": { "description": "El texto, en español. Vacío para quitarla." }
+      "columns": {
+        "description": "El texto, en español. Vacío para quitarla."
+      }
     },
     "change_merge": {
       "group": "cambios",
       "text": "Unir un estado o una región a otro.",
-      "columns": { "into_id": "El que se queda." }
+      "columns": {
+        "into_id": "El que se queda."
+      }
     },
-    "change_stages": { "group": "cambios", "text": "Todas las etapas que tendrá un estado." },
+    "change_stages": {
+      "group": "cambios",
+      "text": "Todas las etapas que tendrá un estado."
+    },
     "change_stage": {
       "group": "cambios",
       "text": "Cada una de esas etapas.",
@@ -552,12 +644,17 @@
     "change_relation": {
       "group": "cambios",
       "text": "Que una entidad tuvo una relación con otra, o que no la tuvo.",
-      "columns": { "type": "Tipo de relación.", "object_id": "Con quién." }
+      "columns": {
+        "type": "Tipo de relación.",
+        "object_id": "Con quién."
+      }
     },
     "change_city": {
       "group": "cambios",
       "text": "El punto de una ciudad o de un yacimiento y sus años.",
-      "columns": { "since": "Qué se sabe de su primer año." }
+      "columns": {
+        "since": "Qué se sabe de su primer año."
+      }
     },
     "change_place_name": {
       "group": "cambios",
@@ -589,7 +686,9 @@
         "subtype": "Qué es dentro de su clase.",
         "other_kinds": "Las otras clases a las que también pertenece.",
         "description": "Lo que dirá su ficha.",
-        "resource": "Lo que más se llevaba por ella."
+        "resource": "Lo que más se llevaba por ella.",
+        "journey": "Si es un recorrido que avanza, como un viaje, en vez de estar en uso durante unos años. Un río no puede serlo.",
+        "calendar": "El calendario de las fechas de sus tramos y de sus paradas."
       }
     },
     "change_route_leg": {
@@ -600,13 +699,35 @@
         "medium": "Por dónde va.",
         "certainty": "Cuánto se sabe de su trazado.",
         "direction": "Hacia dónde va.",
-        "importance": "Su grosor en el mapa, de 1 a 3."
+        "importance": "Su grosor en el mapa, de 1 a 3.",
+        "branch": "Nombre de su ramal, en español. Los tramos con el mismo van juntos.",
+        "stage": "Nombre de su etapa, en español.",
+        "departed": "Cuándo salió, en EDTF y en el calendario de la ruta. Solo en un recorrido.",
+        "arrived": "Cuándo llegó, igual que la salida.",
+        "source_title": "Título de su fuente. Vacío si es la del cambio.",
+        "source_url": "Dirección web de su fuente."
       }
     },
     "change_route_state": {
       "group": "cambios",
-      "text": "Sus estados y sus regiones.",
-      "columns": { "valid": "Sus años. Vacío para todos los de la ruta." }
+      "text": "Sus participantes.",
+      "columns": {
+        "valid": "Sus años. Vacío para todos los de la ruta.",
+        "entity_id": "El estado o la región. Vacío si solo tiene un nombre.",
+        "name": "Cómo se llama, en español, si no es un estado del mapa: una persona o un pueblo.",
+        "role": "Qué hizo: la controló, la construyó, la promovió, la recorrió o la sufrió. Vacío si no se ha dicho."
+      }
+    },
+    "change_route_stop": {
+      "group": "cambios",
+      "text": "Sus paradas, en orden.",
+      "columns": {
+        "role": "Si es el origen, una escala o el destino.",
+        "entity_id": "Su ciudad o su yacimiento, si está en el mapa.",
+        "name": "Cómo se llama, en español, si no está en el mapa.",
+        "location": "Dónde está, si no está en el mapa.",
+        "dated": "Cuándo pasó por allí, en EDTF y en el calendario de la ruta."
+      }
     },
     "change_resource": {
       "group": "cambios",
@@ -631,7 +752,9 @@
     "change_resource_entity": {
       "group": "cambios",
       "text": "Las fichas en las que saldrá.",
-      "columns": { "position": "Orden en que se añadieron." }
+      "columns": {
+        "position": "Orden en que se añadieron."
+      }
     },
     "change_war": {
       "group": "cambios",
@@ -678,13 +801,16 @@
         "departed": "Cuándo salió, en EDTF y en el calendario de la campaña.",
         "arrived": "Cuándo llegó, igual que la salida.",
         "source_title": "Título de su fuente. Vacío si es la del cambio.",
-        "source_url": "Dirección web de su fuente."
+        "source_url": "Dirección web de su fuente.",
+        "medium": "Por dónde fue: por tierra, por mar, por río o en ferrocarril."
       }
     },
     "change_campaign_event": {
       "group": "cambios",
       "text": "Sus batallas y asedios.",
-      "columns": { "event_id": "El suceso." }
+      "columns": {
+        "event_id": "El suceso."
+      }
     },
     "change_dated_event": {
       "group": "cambios",
@@ -792,7 +918,8 @@
     "campaign_event.event_id": "event_version.event_id",
     "change_campaign.war_id": "war_version.war_id",
     "change_campaign.side_id": "war_side.side_id",
-    "change_campaign_event.event_id": "event_version.event_id"
+    "change_campaign_event.event_id": "event_version.event_id",
+    "change_route_stop.entity_id": "entity.id"
   },
   "diagrams": [
     {
@@ -837,8 +964,13 @@
     {
       "id": "rutas",
       "title": "Rutas",
-      "text": "Una ruta tiene una clase y, si se sabe, un subtipo. Se compone de tramos, y tanto los tramos como los estados pueden tener sus propios años.",
-      "columns": [["route_leg", "route_subtype"], ["route_version"], ["route_state"], ["entity"]]
+      "text": "Una ruta tiene una clase y, si se sabe, un subtipo. Se compone de tramos, con sus años o con sus fechas si es un recorrido que avanza. Sus participantes y sus paradas pueden ser entidades del mapa o solo un nombre.",
+      "columns": [
+        ["route_leg", "route_subtype"],
+        ["route_version"],
+        ["route_state", "route_stop"],
+        ["entity"]
+      ]
     },
     {
       "id": "recursos",
@@ -964,8 +1096,8 @@
     },
     {
       "editor": "Ruta",
-      "change": ["change_route", "change_route_leg", "change_route_state"],
-      "version": ["route_version", "route_leg", "route_state"],
+      "change": ["change_route", "change_route_leg", "change_route_state", "change_route_stop"],
+      "version": ["route_version", "route_leg", "route_state", "route_stop"],
       "view": ["route"],
       "map": "Rutas y ríos"
     },

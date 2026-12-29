@@ -1,4 +1,4 @@
-import type { Dating, HistoricalDate, Span } from '@histograph/domain';
+import type { Calendar, Dating, HistoricalDate, Span } from '@histograph/domain';
 
 /** Mirrors what the worker publishes in apps/worker/src/tiles. Years are astronomical. */
 export interface Epoch {
@@ -169,10 +169,16 @@ export interface Route {
   resource?: string | null;
   from: number;
   to: number;
+  /** Whether it advances, like a voyage, instead of being in use for some years. */
+  journey: boolean;
+  /** Of the dates of its legs and its stops. */
+  calendar: Calendar;
   /** Lines with their own years. */
   legs: Leg[];
-  /** The ones that it belonged to, or that used it. */
-  states: { slug: string; name: string; from: number; to: number }[];
+  /** Who had it, made it or suffered it. */
+  states: RouteParticipant[];
+  /** In order. */
+  stops: RouteStop[];
   source: string;
   reference: string | null;
 }
@@ -188,11 +194,38 @@ export interface Leg {
   direction: 'forward' | 'backward' | 'both' | 'none';
   /** From 1 to 3. */
   importance: number;
+  /** The legs with the same one go together. */
+  branch: string | null;
+  stage: string | null;
+  /** Only in a journey, with the days in which it is drawn, counted as `daysOf` does. */
+  trip: (Span & { departed: HistoricalDate; arrived: HistoricalDate }) | null;
+  /** Its own, or null for the one of the route. */
+  source: { title: string; url: string | null; locator: string } | null;
 }
-/** What the files of before the classes do not say. */
-const OLD_ROUTE = { subtype: null, otherKinds: [] };
+export interface RouteParticipant {
+  /** Null if it is not a state of the map. */
+  slug: string | null;
+  name: string;
+  role: 'controlled' | 'built' | 'promoted' | 'travelled' | 'suffered' | null;
+  from: number;
+  to: number;
+}
+export interface RouteStop {
+  role: 'origin' | 'stop' | 'destination';
+  /** Of its city or its site, if it is one of the map. */
+  slug: string | null;
+  isSite: boolean;
+  name: string;
+  point: [longitude: number, latitude: number];
+  date: HistoricalDate | null;
+}
+/** What the files of before the classes or the journeys do not say. */
+const OLD_ROUTE = {
+  ...{ subtype: null, journey: false, calendar: 'gregorian' },
+} as const;
 const OLD_LEG = {
   ...{ medium: 'land', certainty: 'approximate', direction: 'none', importance: 2 },
+  ...{ branch: null, stage: null, trip: null, source: null },
 } as const;
 
 /** What happened in an approximate point, on a date as exact as its source. */
@@ -280,6 +313,8 @@ export interface CampaignMovement extends Span {
   name: string | null;
   /** In the direction of the army. */
   line: [longitude: number, latitude: number][];
+  /** Not in the files of before it existed. */
+  medium?: Leg['medium'];
   departed: HistoricalDate;
   arrived: HistoricalDate;
   source: string;
@@ -375,6 +410,8 @@ export async function fetchRoutes(tilesUrl: string, { routes }: Manifest): Promi
   const found: Route[] = routes ? await fetchJson(`${tilesUrl}/${routes}`) : [];
   return found.map((route) => ({
     ...{ ...OLD_ROUTE, ...route },
+    ...{ otherKinds: route.otherKinds ?? [], stops: route.stops ?? [] },
+    states: route.states.map((state) => ({ ...state, role: state.role ?? null })),
     legs: route.legs.map((leg) => ({ ...OLD_LEG, ...leg })),
   }));
 }

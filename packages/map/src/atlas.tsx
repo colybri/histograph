@@ -45,7 +45,7 @@ import { EventCard } from './event-card.tsx';
 import { changeFrom, Evolution, type Period } from './evolution.ts';
 import type { HistoryMap } from './history-map.ts';
 import { CLOSE, Icon, TARGET } from './icons.tsx';
-import { campaignsOf, eventsOf, type March, marchOf, sideOf } from './march.ts';
+import { campaignsOf, eventsOf, type March, marchOf, marchOfRoute, sideOf } from './march.ts';
 import { MarchBar } from './march-bar.tsx';
 import { PlaceNameCard } from './place-name-card.tsx';
 import { RouteCard } from './route-card.tsx';
@@ -78,6 +78,12 @@ if (typeof window !== 'undefined') loadEngine().catch(() => undefined);
 
 /** Playing goes through all of history in two and a half minutes. */
 const EPOCHS_PER_SECOND = 0.25;
+
+const isRouteOn = ({ kind, otherKinds }: Route, hidden: readonly Layer[]) =>
+  [kind, ...otherKinds].some((one) => !hidden.includes(layerOfRoute(one)));
+/** The ones that took part in it then, with their own colours. */
+const statesIn = ({ states }: Route, year: number) =>
+  new Map(inYear(states, year).flatMap(({ slug }) => (slug ? [[slug, 0] as const] : [])));
 
 export function Atlas({
   tilesUrl,
@@ -436,13 +442,26 @@ export function Atlas({
         : campaigns;
     map.current?.showWays(new Map(seen.map((one) => [one.slug, sideOf(one, wars, seenWar)])));
   }, [ready, campaigns, wars, campaignSlug, seenWar]);
+  /** The route that is open. A river is only part of the land. */
+  const seenRoute = useMemo(
+    () =>
+      routes.find(
+        (route) => route.slug === routeSlug && route.kind !== 'river' && isRouteOn(route, hidden),
+      ),
+    [routes, routeSlug, hidden],
+  );
   useEffect(() => {
     if (!ready) return;
     const sides = seenWar && inYear([seenWar], year).length ? sidesIn(seenWar, year) : null;
     // Without any of them on the map, everything would be dim.
     if (evolving) map.current?.highlight(new Map([[evolving, 0]]), true);
-    else map.current?.highlight(sides?.size ? sides : null);
-  }, [ready, evolving, seenWar, year]);
+    else if (sides?.size) map.current?.highlight(sides);
+    // The rest of the map goes behind a route, also when none of its states is there.
+    else map.current?.highlight(seenRoute ? statesIn(seenRoute, year) : null);
+  }, [ready, evolving, seenWar, seenRoute, year]);
+  useEffect(() => {
+    if (ready) map.current?.openRoute(seenRoute?.slug);
+  }, [ready, seenRoute]);
 
   const evolve = (slug: string, periods: Period[] | null) => {
     setPlaying(false);
@@ -515,8 +534,8 @@ export function Atlas({
     setPlaying(false);
   };
 
-  const showDay = ({ events }: March, day: number | null, next: number) => {
-    map.current?.goToDay(day === null ? null : { day, events });
+  const showDay = ({ slug, events, isRoute }: March, day: number | null, next: number) => {
+    map.current?.goToDay(day === null ? null : { day, slug, events, isRoute });
     if (day === null) return;
     target.current = null;
     setPlaying(false);
@@ -560,13 +579,14 @@ export function Atlas({
     .find(({ kind }) => kind === placeName?.kind)
     ?.placeNames.find(({ slug }) => slug === placeName?.slug);
 
-  // A route without legs in this year is not on the map.
+  // A route without legs in this year is not on the map. A journey can stop for some years.
   const currentRoutes = inYear(routes, year).filter(
-    ({ kind, otherKinds, legs }) =>
-      [kind, ...otherKinds].some((one) => !hidden.includes(layerOfRoute(one))) &&
-      inYear(legs, year).length > 0,
+    (route) =>
+      isRouteOn(route, hidden) &&
+      (inYear(route.legs, year).length > 0 || (route.journey && route.slug === routeSlug)),
   );
   const openRoute = currentRoutes.find(({ slug }) => slug === routeSlug);
+  const routeMarch = openRoute && marchOfRoute(openRoute);
 
   const currentEvents = hidden.includes('events') ? [] : inYear(events, year);
   const openEvent = currentEvents.find(({ slug }) => slug === eventSlug);
@@ -693,7 +713,19 @@ export function Atlas({
           {openRoute && territories && (
             <section className="atlas-panel atlas-selection">
               <CloseButton onClose={() => setRouteSlug(undefined)} />
-              <RouteCard route={openRoute} year={year} states={territories} onGo={go} />
+              <RouteCard
+                route={openRoute}
+                year={year}
+                states={territories}
+                onGo={go}
+                onGoToPlace={({ slug, isSite, date }) =>
+                  slug && goToCity(slug, date?.year ?? year, isSite ? 'sites' : 'cities')
+                }
+              >
+                {routeMarch && (
+                  <MarchBar key={openRoute.slug} march={routeMarch} year={year} onDay={showDay} />
+                )}
+              </RouteCard>
             </section>
           )}
           {openEvent && territories && (
@@ -833,7 +865,7 @@ export function Atlas({
                   all={currentRoutes.filter(({ kind }) => kind !== 'river')}
                   onChoose={(chosen) => {
                     selectRoute(chosen);
-                    map.current?.focusRoute(chosen);
+                    map.current?.focusRoute(chosen, coveredWidth());
                   }}
                 />
                 <NamedList
@@ -841,7 +873,7 @@ export function Atlas({
                   all={currentRoutes.filter(({ kind }) => kind === 'river')}
                   onChoose={(chosen) => {
                     selectRoute(chosen);
-                    map.current?.focusRoute(chosen);
+                    map.current?.focusRoute(chosen, coveredWidth());
                   }}
                 />
                 {currentPlaceNames.map(({ kind, placeNames: all }) => (

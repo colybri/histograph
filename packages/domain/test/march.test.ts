@@ -4,6 +4,7 @@ import {
   dateOfDay,
   daysOf,
   type HistoricalDate,
+  scheduleLegs,
   scheduleMovements,
 } from '../src/index.ts';
 
@@ -81,5 +82,15 @@ describe('scheduleMovements', () => {
     expect(() => written(whole, [[date(1100, 5), date(1100, 4)]])).toThrow(RangeError);
     expect(() => written(whole, [[date(1102), date(1102)]])).toThrow(RangeError);
     expect(written(whole, [])).toEqual([]);
+  });
+});
+
+describe('scheduleLegs', () => {
+  it('goes along each branch on its own', () => {
+    const leg = (branch: string | null) => ({ branch, departed: date(100), arrived: date(100) });
+    const spans = scheduleLegs(campaign(date(100)), [leg('a'), leg('b'), leg('a')]);
+    // The two of the same one share the year, and the other has it whole.
+    expect(spans[0]?.end).toBeLessThan(spans[2]?.start ?? 0);
+    expect(spans[1]).toEqual({ start: spans[0]?.start, end: spans[2]?.end });
   });
 });

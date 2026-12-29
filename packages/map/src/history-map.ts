@@ -48,7 +48,7 @@ import {
 import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { changeFrom } from './evolution.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
-import { advance, doneBy, headsOf, lengthOf } from './march.ts';
+import { advance, doneBy, groupsOf, headsOf, lengthOf, type March } from './march.ts';
 import { ROUTE_KINDS, routeIcon } from './route-icons.ts';
 import type { Bounds } from './silhouettes.ts';
 import {
@@ -57,6 +57,7 @@ import {
   MAX_SIDES,
   PALETTES,
   RELIEF,
+  SIDE_COLOURS,
   shownColour,
   stateOf,
   themed,
@@ -78,6 +79,10 @@ const EQUATOR_KM = 40_075;
 const LEG_WIDTHS: Record<number, number> = { 1: 1.2, 2: 2.2, 3: 4.2 };
 /** What someone can press. */
 const ROUTE_LAYERS = ['routes-marks', 'routes-heads', 'routes-land', 'routes-water'];
+/** How much the other routes are seen while one is open. */
+const BEHIND = 0.25;
+/** What goes over the water is drawn with dashes, and a river goes on its own. */
+const isWater = (medium: Leg['medium'] | undefined) => medium === 'sea' || medium === 'river';
 /** One source for all of them, whose legs are the ones of the layers that are on. */
 const ROUTES: readonly Layer[] = [...ROUTE_CLASSES, 'river' as const].map(layerOfRoute);
 /** What the map draws for each layer. */
@@ -94,7 +99,7 @@ const DRAWN: Record<Layer, string[]> = {
   'routes-migration': [],
   'routes-cultural': [],
   'routes-road': [],
-  events: ['campaigns-casing', 'campaigns', 'campaigns-heads', 'events'],
+  events: ['campaigns-casing', 'campaigns', 'campaigns-water', 'campaigns-heads', 'events'],
   relief: ['relief'],
 };
 /** The sites are under the cities, which have more to say. */
@@ -116,6 +121,9 @@ const MAX_ZOOM = 8;
 /** Its side in a war, counting from 1. Or 0 for its own colour, and -1 for a dim one. */
 type Look = number;
 const DIM: Look = -1;
+
+/** A day of what someone plays. */
+type Shown = Pick<March, 'slug' | 'events' | 'isRoute'> & { day: number };
 
 interface LoadedEpoch {
   territories: Territory[];
@@ -195,7 +203,9 @@ export class HistoryMap {
   /** The campaigns to draw, by their address, with their side in the war that is seen. */
   #ways: ReadonlyMap<string, number> = new Map();
   /** While someone plays a war or a campaign: the day, and the events that are part of it. */
-  #march: { day: number; events: ReadonlySet<string> } | null = null;
+  #march: Shown | null = null;
+  /** The address of the route that is open. */
+  #openRoute: string | undefined;
   #year = 0;
   /** Only the last request counts when several years are asked for in a row. */
   #turn = 0;
@@ -249,7 +259,9 @@ export class HistoryMap {
       const placeName = kind && this.#placeNames.get(kind)?.[Number(named?.id)];
       if (kind && placeName && onSelectPlaceName) return onSelectPlaceName(kind, placeName);
       const [way] = map.getLayer('campaigns')
-        ? map.queryRenderedFeatures(around, { layers: ['campaigns-heads', 'campaigns'] })
+        ? map.queryRenderedFeatures(around, {
+            layers: ['campaigns-heads', 'campaigns', 'campaigns-water'],
+          })
         : [];
       const campaign = way && this.#campaigns[Number(way.properties.campaign)];
       if (campaign && options.onSelectCampaign) return options.onSelectCampaign(campaign);
@@ -844,14 +856,25 @@ export class HistoryMap {
       ];
       return ['interpolate', ['linear'], ['zoom'], 2, at(0.7), 8, at(1.8)];
     };
+    // The one of its branch or its stage, only in the one that is open, or the one of its class.
     const colour = [
       'match',
-      ['get', 'kind'],
-      ...ROUTE_KINDS.flatMap((kind) => [kind, themed(kind)]),
-      themed('ink'),
+      ['get', 'side'],
+      ...SIDE_COLOURS,
+      [
+        'match',
+        ['get', 'kind'],
+        ...ROUTE_KINDS.flatMap((kind) => [kind, themed(kind)]),
+        themed('ink'),
+      ],
     ] as unknown as ExpressionSpecification;
+    const seen = (opacity: number | ExpressionSpecification): ExpressionSpecification => [
+      '*',
+      opacity,
+      ['case', ['get', 'behind'], BEHIND, 1],
+    ];
     const isVague: ExpressionSpecification = ['get', 'vague'];
-    const isWater: ExpressionSpecification = ['get', 'water'];
+    const overWater: ExpressionSpecification = ['get', 'water'];
     // Over the relief and the sea, which some routes cross, and under the cities.
     const line = (
       id: string,
@@ -866,20 +889,22 @@ export class HistoryMap {
         UNDER_PLACES,
       );
     line('routes-casing', ['!', isVague], {
-      ...{ 'line-color': themed('paper'), 'line-opacity': 0.8, 'line-width': widthOf(1, 2.4) },
+      ...{ 'line-color': themed('paper'), 'line-width': widthOf(1, 2.4) },
+      'line-opacity': seen(0.8),
     });
     // What nobody knows exactly is blurred, like the borders.
     line('routes-blur', isVague, {
-      ...{ 'line-color': colour, 'line-opacity': 0.45, 'line-width': widthOf(1.4, 5) },
+      ...{ 'line-color': colour, 'line-width': widthOf(1.4, 5) },
+      'line-opacity': seen(0.45),
       'line-blur': widthOf(0.7, 2.5),
     });
     for (const [id, filter, dashes] of [
-      ['routes-land', ['!', isWater], undefined],
-      ['routes-water', isWater, [3, 1.5]],
+      ['routes-land', ['!', overWater], undefined],
+      ['routes-water', overWater, [3, 1.5]],
     ] as [string, ExpressionSpecification, number[] | undefined][]) {
       line(id, filter, {
         ...{ 'line-color': colour, 'line-width': widthOf(1) },
-        'line-opacity': ['case', isVague, 0.75, 1],
+        'line-opacity': seen(['case', isVague, 0.75, 1]),
         ...(dashes && { 'line-dasharray': dashes }),
       });
     }
@@ -890,7 +915,12 @@ export class HistoryMap {
         source: 'routes',
         filter: ['==', ['geometry-type'], 'Point'],
         layout: {
-          'icon-image': ['concat', 'head-', ['get', 'kind']],
+          'icon-image': [
+            'case',
+            ['>', ['get', 'side'], 0],
+            ['concat', 'arrow-', ['get', 'side']],
+            ['concat', 'head-', ['get', 'kind']],
+          ],
           'icon-rotate': ['get', 'bearing'],
           'icon-rotation-alignment': 'map',
           'icon-size': [
@@ -905,6 +935,7 @@ export class HistoryMap {
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
+        paint: { 'icon-opacity': seen(1) },
       },
       UNDER_PLACES,
     );
@@ -923,6 +954,7 @@ export class HistoryMap {
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
+        paint: { 'icon-opacity': seen(1) },
       },
       UNDER_PLACES,
     );
@@ -945,40 +977,123 @@ export class HistoryMap {
           'text-color': colour,
           'text-halo-color': themed('halo'),
           'text-halo-width': 1.4,
+          'text-opacity': seen(1),
         },
       },
       UNDER_PLACES,
     );
+    this.#addStops();
     this.#routes = routes;
     this.#showRoutes();
     onRoutes?.(routes);
   }
 
+  /** Only of the route that is open. */
+  #addStops(): void {
+    this.#map.addSource('route-stops', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+    this.#map.addLayer(
+      {
+        id: 'route-stops',
+        type: 'circle',
+        source: 'route-stops',
+        paint: {
+          'circle-color': themed('paper'),
+          'circle-stroke-color': themed('ink'),
+          // Where it starts and where it ends stand out from what is in the middle.
+          'circle-radius': ['case', ['get', 'isEnd'], 6, 4],
+          'circle-stroke-width': ['case', ['get', 'isEnd'], 3, 2],
+        },
+      },
+      'labels',
+    );
+    this.#map.addLayer(
+      {
+        id: 'route-stops-names',
+        type: 'symbol',
+        source: 'route-stops',
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': themedFont('smallFont'),
+          'text-size': ['interpolate', ['linear'], ['zoom'], 2, 12, 8, 16],
+          'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+          'text-radial-offset': 0.8,
+          'text-justify': 'auto',
+          'text-padding': 2,
+        },
+        paint: {
+          'text-color': themed('ink'),
+          'text-halo-color': themed('halo'),
+          'text-halo-width': 1.4,
+        },
+      },
+      // Before the ones of the cities, which it can be one of.
+    );
+  }
+
+  /** Tells apart the parts of a route, with its stops, and leaves the others behind it. */
+  openRoute(slug: string | undefined): void {
+    if (slug === this.#openRoute || this.#removed) return;
+    this.#openRoute = slug;
+    this.#showRoutes();
+    const all = this.#routes?.find((route) => route.slug === slug)?.stops ?? [];
+    // The same place can be where it starts and where it ends.
+    const stops = new Map(all.toReversed().map((stop) => [stop.point.join(), stop])).values();
+    this.#map.getSource<GeoJSONSource>('route-stops')?.setData({
+      type: 'FeatureCollection',
+      features: [...stops].map(({ name, role, point }) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: point },
+        properties: { name, isEnd: role !== 'stop' },
+      })),
+    });
+  }
+
   #showRoutes(): void {
     if (!this.#routes) return;
     const isOn = (kind: RouteKind) => !this.#hidden.has(layerOfRoute(kind));
-    const legs = inYear(
-      this.#routes.flatMap(({ name, kind, otherKinds, legs }, route) =>
-        [kind, ...otherKinds].some(isOn)
-          ? legs.map((leg, i) => ({ ...leg, name, kind, route, key: `${route}.${i}` }))
-          : [],
-      ),
-      this.#year,
-    );
-    const shown = legs.map(({ key }) => key).join();
+    const march = this.#march?.isRoute ? this.#march : null;
+    const open = this.#routes.findIndex(({ slug }) => slug === this.#openRoute);
+    const groups = this.#routes[open] && groupsOf(this.#routes[open]);
+    const legs = this.#routes.flatMap(({ slug, name, kind, otherKinds, legs }, route) => {
+      if (![kind, ...otherKinds].some(isOn)) return [];
+      return legs.flatMap((leg, i) => {
+        const isPlayed = march?.slug === slug && leg.trip !== null;
+        const part =
+          march && isPlayed && leg.trip
+            ? doneBy(leg.trip, march.day)
+            : Number(leg.from <= this.#year && this.#year <= leg.to);
+        const way = leg.direction === 'backward' && leg.trip ? leg.line.toReversed() : leg.line;
+        const line = part < 1 ? advance(way, part)?.line : way;
+        if (!line) return [];
+        const place = route === open && groups ? groups.names.indexOf(leg[groups.by] ?? '') + 1 : 0;
+        return [
+          {
+            ...{ ...leg, line, part, name, kind, route, key: `${route}.${i}` },
+            // A journey goes one way, which is the one of its line.
+            direction: leg.trip ? ('forward' as const) : leg.direction,
+            side: place && ((place - 1) % MAX_SIDES) + 1,
+          },
+        ];
+      });
+    });
+    const shown = `${open} ${legs.map(({ key, part }) => `${key}.${part}`).join()}`;
     if (shown === this.#routesShown) return;
     this.#routesShown = shown;
     this.#setBusy(true);
     const marked = longestOfEach(legs);
     this.#map.getSource<GeoJSONSource>('routes')?.setData({
       type: 'FeatureCollection',
-      features: legs.flatMap(({ line, name, kind, route, key, ...leg }) => {
+      features: legs.flatMap(({ line, name, kind, route, key, side, ...leg }) => {
         const properties = {
-          ...{ name, kind, route, width: LEG_WIDTHS[leg.importance] ?? 2.2 },
+          ...{ name, kind, route, side, width: LEG_WIDTHS[leg.importance] ?? 2.2 },
           marked: marked.has(key),
           vague: leg.certainty !== 'known',
+          behind: open >= 0 && route !== open,
           // A river is itself, and nobody crosses the land along it.
-          water: kind !== 'river' && (leg.medium === 'sea' || leg.medium === 'river'),
+          water: kind !== 'river' && isWater(leg.medium),
         };
         return [
           {
@@ -1048,7 +1163,8 @@ export class HistoryMap {
   #showEvents(): void {
     if (!this.#events) return;
     const all = this.#events.map((event, id) => ({ ...event, id }));
-    const march = this.#march;
+    // A route plays with nothing else.
+    const march = this.#march?.isRoute ? null : this.#march;
     // The ones that have already happened stay until it ends.
     const features = march
       ? all.filter(
@@ -1080,13 +1196,22 @@ export class HistoryMap {
     for (const [id, colour, width] of [
       ['campaigns-casing', themed('paper'), 3.6],
       ['campaigns', wayColour, 2],
+      ['campaigns-water', wayColour, 2],
     ] as const) {
+      const overWater: ExpressionSpecification = ['get', 'water'];
+      const isDashed = id === 'campaigns-water';
       this.#map.addLayer(
         {
-          ...{ id, type: 'line', source: 'campaigns', layout },
-          filter: ['==', ['geometry-type'], 'LineString'],
+          ...{ id, type: 'line', source: 'campaigns' },
+          layout: isDashed ? { ...layout, 'line-cap': 'butt' } : layout,
+          filter: [
+            'all',
+            ['==', ['geometry-type'], 'LineString'],
+            isDashed ? overWater : id === 'campaigns' ? ['!', overWater] : true,
+          ],
           paint: {
             'line-color': colour,
+            ...(isDashed && { 'line-dasharray': [3, 1.5] }),
             'line-width': ['interpolate', ['linear'], ['zoom'], 2, width, 8, width * 2.5],
           },
         },
@@ -1115,7 +1240,7 @@ export class HistoryMap {
   /** What each army has done: all of the movements of the year or, while it plays, until its day. */
   #showCampaigns(): void {
     if (!this.#map.getSource('campaigns')) return;
-    const day = this.#march?.day;
+    const day = this.#march?.isRoute ? undefined : this.#march?.day;
     const ways = this.#campaigns.flatMap(({ slug, movements }, campaign) => {
       const side = this.#ways.get(slug);
       if (side === undefined) return [];
@@ -1123,7 +1248,7 @@ export class HistoryMap {
         const { departed, arrived } = movement;
         const isInYear = departed.year <= this.#year && this.#year <= arrived.year;
         const part = day === undefined ? Number(isInYear) : doneBy(movement, day);
-        return part > 0 ? [{ campaign, side, part, line: movement.line, key: `${slug}.${i}` }] : [];
+        return part > 0 ? [{ campaign, side, part, movement, key: `${slug}.${i}` }] : [];
       });
     });
     const shown = ways.map(({ key, side, part }) => `${key}.${side}.${part}`).join();
@@ -1132,10 +1257,13 @@ export class HistoryMap {
     this.#setBusy(true);
     this.#map.getSource<GeoJSONSource>('campaigns')?.setData({
       type: 'FeatureCollection',
-      features: ways.flatMap(({ campaign, side, part, line }) => {
-        const way = advance(line, part);
+      features: ways.flatMap(({ campaign, side, part, movement }) => {
+        const way = advance(movement.line, part);
         if (!way) return [];
-        const properties = { campaign, side, bearing: way.bearing };
+        const properties = {
+          ...{ campaign, side, bearing: way.bearing },
+          water: isWater(movement.medium),
+        };
         return [
           { type: 'LineString' as const, coordinates: way.line },
           { type: 'Point' as const, coordinates: way.line.at(-1) ?? [] },
@@ -1151,9 +1279,10 @@ export class HistoryMap {
   }
 
   /** Shows what had happened until a day, or the whole year again with null. */
-  goToDay(march: { day: number; events: ReadonlySet<string> } | null): void {
+  goToDay(march: Shown | null): void {
     if (this.#removed) return;
     this.#march = march;
+    this.#showRoutes();
     this.#showEvents();
     this.#showCampaigns();
   }
@@ -1167,14 +1296,17 @@ export class HistoryMap {
     this.frame([west, south, east, north], left, 5);
   }
 
-  /** Moves the map to see the legs that it has in this year. */
-  focusRoute({ legs }: Route): void {
+  /**
+   * Moves the map to see the legs that it has in this year, or all the way of a journey. `left` is
+   * how much is covered on that side.
+   */
+  focusRoute({ legs, journey }: Route, left = 0): void {
     const bounds = new LngLatBounds();
-    for (const { line } of inYear(legs, this.#year)) {
+    for (const { line } of journey ? legs : inYear(legs, this.#year)) {
       for (const point of line) bounds.extend(point);
     }
     if (bounds.isEmpty()) return;
-    this.#map.fitBounds(bounds, { padding: 80, maxZoom: MAX_ZOOM - 1 });
+    this.#map.fitBounds(bounds, this.#roomFor(left, MAX_ZOOM - 1));
   }
 
   focusDispute({ slug }: Dispute): void {

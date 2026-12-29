@@ -45,6 +45,24 @@ export function scheduleMovements(campaign: Dating, movements: readonly Movement
   return movements.map((_, i) => ({ start: days[2 * i] ?? first, end: days[2 * i + 1] ?? last }));
 }
 
+/**
+ * The days in which each leg of a journey is drawn. The ones of a branch go one after the other, and
+ * so do the ones that are in none, but the branches do not wait for each other.
+ */
+export function scheduleLegs(
+  journey: Dating,
+  legs: readonly (Movement & { branch: string | null })[],
+): Span[] {
+  const spans = new Map<number, Span>();
+  for (const branch of new Set(legs.map((leg) => leg.branch))) {
+    const own = legs.flatMap((leg, i) => (leg.branch === branch ? [{ ...leg, i }] : []));
+    for (const [place, span] of scheduleMovements(journey, own).entries()) {
+      spans.set(own[place]?.i ?? 0, span);
+    }
+  }
+  return legs.map((_, i) => spans.get(i) as Span);
+}
+
 const at = (date: HistoricalDate, calendar: Calendar): Dating => ({
   ...{ first: date, last: date, approximate: false, calendar },
 });

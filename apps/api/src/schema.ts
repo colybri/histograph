@@ -122,8 +122,11 @@ import {
   type Route,
   type RouteLeg,
   type RouteState,
+  type RouteStop,
   statesOfRoute,
   statesOfRouteChange,
+  stopsOfRoute,
+  stopsOfRouteChange,
 } from './routes.ts';
 import { MAX_DESCRIPTION, type Stage, stagesOfChange } from './stages.ts';
 import { transferRegion } from './transfers.ts';
@@ -978,6 +981,49 @@ const LegDirection = builder.enumType('LegDirection', {
     NONE: { value: 'none', description: 'Nobody has said it, or it does not matter.' },
   },
 } as const);
+const CalendarType = builder.enumType('Calendar', {
+  values: { JULIAN: { value: 'julian' }, GREGORIAN: { value: 'gregorian' } },
+} as const);
+const EventDateType = builder.objectRef<HistoricalDate>('EventDate').implement({
+  description: `As exact as its source. ${YEAR}`,
+  fields: (t) => ({
+    year: t.exposeInt('year'),
+    month: t.exposeInt('month', { nullable: true, description: MONTH }),
+    day: t.exposeInt('day', { nullable: true }),
+  }),
+});
+const MovementSourceType = builder
+  .objectRef<NonNullable<CampaignMovement['source']>>('MovementSource')
+  .implement({
+    fields: (t) => ({
+      title: t.exposeString('title'),
+      url: t.exposeString('url', { nullable: true }),
+      locator: t.exposeString('locator'),
+    }),
+  });
+const ParticipantRoleType = builder.enumType('ParticipantRole', {
+  description: 'What someone had to do with a route.',
+  values: {
+    CONTROLLED: { value: 'controlled' },
+    BUILT: { value: 'built' },
+    PROMOTED: { value: 'promoted', description: 'Paid for it, or ordered it.' },
+    TRAVELLED: { value: 'travelled', description: 'Went along it, or led the ones who did.' },
+    SUFFERED: { value: 'suffered', description: 'Taken along it by force.' },
+  },
+} as const);
+const StopRoleType = builder.enumType('StopRole', {
+  values: {
+    ORIGIN: { value: 'origin' },
+    STOP: { value: 'stop' },
+    DESTINATION: { value: 'destination' },
+  },
+} as const);
+const BRANCH = 'In Spanish. The legs with the same one go together, like the ways of a pilgrimage.';
+const STAGE = 'The part of the route that it is of, in Spanish: "Regreso".';
+const LEG_SOURCE = 'Nothing if it is the one of the route.';
+const JOURNEY =
+  'Whether it advances, like a voyage, instead of being in use for some years. Then its legs have dates.';
+const ROUTE_CALENDAR = 'The one of the dates of its legs and its stops.';
 const IMPORTANCE = 'How thick the map draws it: 1 the least, and 3 the most.';
 const RouteLegType = builder.objectRef<RouteLeg>('RouteLeg').implement({
   description: `A part of the route, in some of its years. ${YEAR}`,
@@ -989,14 +1035,34 @@ const RouteLegType = builder.objectRef<RouteLeg>('RouteLeg').implement({
     certainty: t.field({ type: LegCertainty, resolve: ({ certainty }) => certainty }),
     direction: t.field({ type: LegDirection, resolve: ({ direction }) => direction }),
     importance: t.exposeInt('importance', { description: IMPORTANCE }),
+    branch: t.exposeString('branch', { nullable: true, description: BRANCH }),
+    stage: t.exposeString('stage', { nullable: true, description: STAGE }),
+    departed: t.field({
+      type: EventDateType,
+      nullable: true,
+      description: 'Only in a journey.',
+      resolve: ({ departed }) => departed,
+    }),
+    arrived: t.field({
+      type: EventDateType,
+      nullable: true,
+      description: 'Only in a journey.',
+      resolve: ({ arrived }) => arrived,
+    }),
+    source: t.field({
+      type: MovementSourceType,
+      nullable: true,
+      description: LEG_SOURCE,
+      resolve: ({ source }) => source,
+    }),
   }),
 });
 const RouteStateType = builder.objectRef<RouteState>('RouteState').implement({
-  description: `A state that the route belonged to, or that used it. ${YEAR}`,
+  description: `Who took part in the route: a state, or a person or a people by their name. ${YEAR}`,
   fields: (t) => ({
     slug: t.exposeString('slug', {
       nullable: true,
-      description: 'Nothing if it is no longer on the map.',
+      description: 'Nothing if it is not a state, or if it is no longer on the map.',
     }),
     addedBy: t.exposeID('addedBy', {
       nullable: true,
@@ -1004,8 +1070,39 @@ const RouteStateType = builder.objectRef<RouteState>('RouteState').implement({
         'The change that adds it, if it is not on the map yet. It goes instead of its slug.',
     }),
     name: t.exposeString('name', { description: 'In Spanish.' }),
+    isNamed: t.exposeBoolean('isNamed', { description: 'It is only a name, and not a state.' }),
+    role: t.field({
+      type: ParticipantRoleType,
+      nullable: true,
+      description: 'Nothing if nobody has said it: it had the route, or used it.',
+      resolve: ({ role }) => role,
+    }),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
+  }),
+});
+const RouteStopType = builder.objectRef<RouteStop>('RouteStop').implement({
+  description: 'A place where the route starts, stops or ends.',
+  fields: (t) => ({
+    role: t.field({ type: StopRoleType, resolve: ({ role }) => role }),
+    slug: t.exposeString('slug', {
+      nullable: true,
+      description: 'The one of its city or its site. Nothing if it is only a name.',
+    }),
+    addedBy: t.exposeID('addedBy', {
+      nullable: true,
+      description: 'The change that adds its city, if it is not on the map yet.',
+    }),
+    isNamed: t.exposeBoolean('isNamed', {
+      description: 'It is only a name with a point, and not a city or a site.',
+    }),
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    longitude: t.exposeFloat('longitude', {
+      nullable: true,
+      description: 'Nothing if its city is no longer on the map.',
+    }),
+    latitude: t.exposeFloat('latitude', { nullable: true }),
+    date: t.field({ type: EventDateType, nullable: true, resolve: ({ date }) => date }),
   }),
 });
 const SUBTYPE = 'One of the codes in `routeSubtypes`, of its class.';
@@ -1040,6 +1137,18 @@ const RouteType = builder.objectRef<Route>('Route').implement({
       type: [RouteStateType],
       complexity: 50,
       resolve: ({ id }, _args, { database }) => statesOfRoute(database, id),
+    }),
+    journey: t.exposeBoolean('journey', { description: JOURNEY }),
+    calendar: t.field({
+      type: CalendarType,
+      description: ROUTE_CALENDAR,
+      resolve: ({ calendar }) => calendar,
+    }),
+    stops: t.field({
+      type: [RouteStopType],
+      complexity: 50,
+      description: 'In order.',
+      resolve: ({ id }, _args, { database }) => stopsOfRoute(database, id),
     }),
   }),
 });
@@ -1081,12 +1190,21 @@ builder.objectRef<RouteChange>('RouteChange').implement({
       complexity: 50,
       resolve: ({ id }, _args, { database }) => statesOfRouteChange(database, id),
     }),
+    journey: t.exposeBoolean('journey', { description: JOURNEY }),
+    routeCalendar: t.field({
+      type: CalendarType,
+      description: ROUTE_CALENDAR,
+      resolve: ({ routeCalendar }) => routeCalendar,
+    }),
+    stops: t.field({
+      type: [RouteStopType],
+      complexity: 50,
+      description: 'In order.',
+      resolve: ({ id }, _args, { database }) => stopsOfRouteChange(database, id),
+    }),
   }),
 });
 
-const CalendarType = builder.enumType('Calendar', {
-  values: { JULIAN: { value: 'julian' }, GREGORIAN: { value: 'gregorian' } },
-} as const);
 const EventKindType = builder.enumType('EventKind', {
   values: {
     BATTLE: { value: 'battle' },
@@ -1114,14 +1232,6 @@ const EventRoleType = builder.enumType('EventRole', {
   },
 } as const);
 const MONTH = 'From 1 to 12. Nothing if the source only gives the year.';
-const EventDateType = builder.objectRef<HistoricalDate>('EventDate').implement({
-  description: `As exact as its source. ${YEAR}`,
-  fields: (t) => ({
-    year: t.exposeInt('year'),
-    month: t.exposeInt('month', { nullable: true, description: MONTH }),
-    day: t.exposeInt('day', { nullable: true }),
-  }),
-});
 const EventPartyType = builder.objectRef<EventParty>('EventParty').implement({
   fields: (t) => ({
     role: t.field({ type: EventRoleType, resolve: ({ role }) => role }),
@@ -1310,15 +1420,6 @@ builder.objectRef<WarChange>('WarChange').implement({
 
 const OF_CAMPAIGN_SIDE = 'One of the sides of its war. Nothing without a war.';
 const ARMY = 'Whose army it was, in Spanish: the name of its side, if it has a war.';
-const MovementSourceType = builder
-  .objectRef<NonNullable<CampaignMovement['source']>>('MovementSource')
-  .implement({
-    fields: (t) => ({
-      title: t.exposeString('title'),
-      url: t.exposeString('url', { nullable: true }),
-      locator: t.exposeString('locator'),
-    }),
-  });
 const MOVEMENT_SOURCE = 'Nothing if it is the one of the campaign.';
 const CampaignMovementType = builder.objectRef<CampaignMovement>('CampaignMovement').implement({
   description: 'From one place to the next one.',
@@ -1329,6 +1430,7 @@ const CampaignMovementType = builder.objectRef<CampaignMovement>('CampaignMoveme
       description: 'In the direction of the army.',
       resolve: ({ line }) => line,
     }),
+    medium: t.field({ type: LegMedium, resolve: ({ medium }) => medium }),
     departed: t.field({ type: EventDateType, resolve: ({ departed }) => departed }),
     arrived: t.field({ type: EventDateType, resolve: ({ arrived }) => arrived }),
     source: t.field({
@@ -1682,6 +1784,14 @@ const ResourceChangeInput = builder.inputType('ResourceChangeInput', {
   }),
 });
 
+const EventDateInput = builder.inputType('EventDateInput', {
+  description: `As exact as its source. ${YEAR}`,
+  fields: (t) => ({
+    year: t.int({ required: true }),
+    month: t.int({ description: MONTH }),
+    day: t.int({ description: 'Only with a month.' }),
+  }),
+});
 const RouteLegInput = builder.inputType('RouteLegInput', {
   fields: (t) => ({
     line: t.field({ type: LineStringType, required: true }),
@@ -1689,15 +1799,41 @@ const RouteLegInput = builder.inputType('RouteLegInput', {
     to: t.int({ description: 'Nothing for the last one.' }),
     medium: t.field({ type: LegMedium, description: 'By land without it, and a river by itself.' }),
     certainty: t.field({ type: LegCertainty, description: 'Approximate without it.' }),
-    direction: t.field({ type: LegDirection, description: 'None without it.' }),
+    direction: t.field({
+      type: LegDirection,
+      description: 'Without it, forward in a journey and none in the rest.',
+    }),
     importance: t.int({ description: `${IMPORTANCE} 2 without it.` }),
+    branch: t.string({ description: BRANCH }),
+    stage: t.string({ description: STAGE }),
+    departed: t.field({
+      type: EventDateInput,
+      description: 'Required in a journey, where it goes instead of the years.',
+    }),
+    arrived: t.field({ type: EventDateInput, description: 'Nothing if it was the same date.' }),
+    source: t.field({ type: SourceInput, description: LEG_SOURCE }),
   }),
 });
 const RouteStateInput = builder.inputType('RouteStateInput', {
   fields: (t) => ({
-    slug: t.string({ required: true }),
+    slug: t.string({ description: 'The one of a state. Without it, a name.' }),
+    name: t.string({
+      description: 'In Spanish: a person or a people that is not a state on the map.',
+    }),
+    role: t.field({ type: ParticipantRoleType }),
     from: t.int({ description: 'Nothing for the first year of the route.' }),
     to: t.int({ description: 'Nothing for the last one.' }),
+  }),
+});
+const RouteStopInput = builder.inputType('RouteStopInput', {
+  description: 'A city or a site of the map, or a name with its point.',
+  fields: (t) => ({
+    role: t.field({ type: StopRoleType, required: true }),
+    slug: t.string({ description: 'The one of a city or a site. Without it, a name.' }),
+    name: t.string({ description: 'In Spanish.' }),
+    longitude: t.float(),
+    latitude: t.float(),
+    date: t.field({ type: EventDateInput }),
   }),
 });
 const RouteChangeInput = builder.inputType('RouteChangeInput', {
@@ -1718,21 +1854,19 @@ const RouteChangeInput = builder.inputType('RouteChangeInput', {
     states: t.field({
       type: [RouteStateInput],
       required: true,
-      description: 'The ones that it belonged to, or that used it. Only a river can have none.',
+      description: 'Who took part in it. Only a river can have none.',
     }),
+    journey: t.boolean({ description: `${JOURNEY} A river cannot.` }),
+    calendar: t.field({
+      type: CalendarType,
+      description: `${ROUTE_CALENDAR} Gregorian without it.`,
+    }),
+    stops: t.field({ type: [RouteStopInput], description: 'In order.' }),
     source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),
 });
 
-const EventDateInput = builder.inputType('EventDateInput', {
-  description: `As exact as its source. ${YEAR}`,
-  fields: (t) => ({
-    year: t.int({ required: true }),
-    month: t.int({ description: MONTH }),
-    day: t.int({ description: 'Only with a month.' }),
-  }),
-});
 const EventPartyInput = builder.inputType('EventPartyInput', {
   fields: (t) => ({
     role: t.field({ type: EventRoleType, required: true }),
@@ -1791,6 +1925,7 @@ const CampaignMovementInput = builder.inputType('CampaignMovementInput', {
       required: true,
       description: 'In the direction of the army.',
     }),
+    medium: t.field({ type: LegMedium, description: 'By land without it.' }),
     departed: t.field({ type: EventDateInput, required: true }),
     arrived: t.field({ type: EventDateInput, description: 'Nothing if it was the same date.' }),
     source: t.field({ type: SourceInput, description: MOVEMENT_SOURCE }),

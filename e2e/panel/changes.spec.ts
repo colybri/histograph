@@ -786,7 +786,7 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await second.getByLabel('Sentido').selectOption('Los dos');
   await second.getByLabel('Importancia').selectOption('Principal');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
-  await expect(page.getByRole('alert')).toContainText('Añade al menos un estado.');
+  await expect(page.getByRole('alert')).toContainText('Añade al menos un participante');
   await page.getByLabel('Buscar un estado para añadirlo').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
   await expectAccessible(page);
@@ -824,6 +824,90 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await expectAccessible(reader);
   await reader.getByRole('button', { name: 'Imperio romano' }).first().click();
   await expect(reader.getByRole('heading', { name: 'Imperio romano' })).toBeVisible();
+  await reader.close();
+
+  await see.click();
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(row(page, name)).toContainText('Deshecho');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+});
+
+test('publishes a voyage with its stages and its stops, plays it, and takes it off', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await open(page, 'Cambiar una ruta');
+  const name = `Viaje a la India ${Date.now().toString(36)}`;
+  await page.getByLabel('Qué es').selectOption('Exploración y descubrimiento');
+  await page.getByLabel('Es un recorrido que avanza').check();
+  await page.getByLabel('Nombre en español').first().fill(name);
+  await page.getByLabel('Primer año', { exact: true }).fill('1497');
+  await page.getByLabel('Último año', { exact: true }).fill('1498');
+  await page.getByLabel('Título').first().fill('Una crónica');
+  await page.getByText('Pegar un GeoJSON').click();
+  const legs = '[[[-9.2,38.7],[-20,0],[18.4,-34]],[[18.4,-34],[40,-5],[75.8,11.2]]]';
+  await page
+    .getByLabel('GeoJSON', { exact: true })
+    .fill(`{"type":"MultiLineString","coordinates":${legs}}`);
+  await page.getByRole('button', { name: 'Usar este GeoJSON' }).click();
+  await expect(page.getByText('Tramos dibujados: 2.')).toBeVisible();
+  for (const [tramo, stage, [left, arrived], month] of [
+    ['Tramo 1', 'Atlántico', ['1497', '1497'], 'julio'],
+    ['Tramo 2', 'Índico', ['1498', '1498'], 'mayo'],
+  ] as const) {
+    const leg = fold(page, tramo);
+    await unfold(leg);
+    await leg.getByLabel('Por dónde va').selectOption('Por mar');
+    await leg.getByLabel('Etapa (opcional)').fill(stage);
+    const [start, end] = ['Cuándo salió', 'Cuándo llegó'].map((one) =>
+      leg.getByRole('group', { name: one }),
+    );
+    await start?.getByLabel('Año', { exact: true }).fill(left);
+    await end?.getByLabel('Año', { exact: true }).fill(arrived);
+    await end?.getByLabel('Mes (opcional)').selectOption(month);
+  }
+  await page.getByLabel('O una persona o un pueblo sin estado').fill('Vasco da Gama');
+  await page.getByRole('button', { name: 'Añadir por su nombre' }).click();
+  const captain = fold(page, 'Vasco da Gama');
+  await unfold(captain);
+  await captain.getByLabel('Qué hizo').selectOption('La recorrió');
+  await page.getByRole('button', { name: 'Añadir otro lugar' }).click();
+  const stop = fold(page, 'Parada 1');
+  await stop.getByLabel('Nombre en español').fill('Calicut');
+  await stop.getByLabel('Colocarla en').selectOption('Final del tramo 2');
+  await stop.getByLabel('Qué es').selectOption('Destino');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(fold(page, 'Tramo 2').locator('summary')).toContainText('Índico, 1498');
+  await expect(captain.locator('summary')).toContainText('La recorrió');
+  await expect(stop.locator('summary')).toContainText('Calicut, destino');
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  const see = page.getByRole('link', { name: `Ver: ${name}` });
+  await see.click();
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(row(page, name)).toContainText('Publicado');
+  await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+
+  const reader = await page.context().newPage();
+  const site = process.env.MAP_URL ?? 'http://localhost:4321';
+  await reader.goto(`${site}/?year=1497&with=routes-exploration#2/0/20`);
+  await reader.getByRole('button', { name: /^Estados en este año/ }).click();
+  await reader.getByRole('button', { name }).click();
+  for (const part of ['Vasco da Gama', 'La recorrió', 'Atlántico', 'Índico', 'Calicut']) {
+    await expect(reader.getByText(part).first()).toBeVisible();
+  }
+  await expectAccessible(reader);
+  await reader.getByRole('button', { name: '+1 mes' }).click();
+  // From December: playing it whole takes minutes in a slow machine without a graphics card.
+  const day = reader.getByRole('region', { name: 'Paso a paso' }).getByRole('slider');
+  await day.fill(String(Number(await day.getAttribute('max')) - 170));
+  await expect(reader).toHaveURL(/year=1497/);
+  // It stays open when it goes on to another year.
+  await reader.getByRole('button', { name: 'Ver avance' }).click();
+  await expect(reader).toHaveURL(/year=1498/, { timeout: 60_000 });
+  await expect(reader.getByRole('heading', { name })).toBeVisible();
   await reader.close();
 
   await see.click();

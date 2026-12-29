@@ -50,6 +50,7 @@ const COLUMNS = [
   ...['longitude', 'latitude', 'since', 'precision', 'type', 'object', 'holds'],
   ...[
     'states',
+    'participants',
     'resource',
     'subtype',
     'otherKinds',
@@ -279,7 +280,10 @@ function readRow({ row, values, geometry }: Row): RowChange {
         legs: lines.map((coordinates) => ({
           ...{ line: { type: 'LineString', coordinates }, ...details },
         })),
-        states: list('states').map((slug) => ({ slug })),
+        states: [
+          ...list('states').map((slug) => ({ slug })),
+          ...list('participants').map((name) => ({ name })),
+        ],
       },
     };
   }

@@ -1,5 +1,5 @@
 import { type Dating, dateOfDay, daysOf, type HistoricalDate, type Span } from '@histograph/domain';
-import type { Campaign, HistoricalEvent, Leg, War } from './data.ts';
+import type { Campaign, HistoricalEvent, Leg, Route, War } from './data.ts';
 import { partsOf } from './war-card.tsx';
 
 type Point = [longitude: number, latitude: number];
@@ -7,13 +7,15 @@ type Point = [longitude: number, latitude: number];
 /** How exact the dates of what is played are. */
 export type Grain = 'year' | 'month' | 'day';
 
-/** A war or a campaign, played day by day. */
+/** A war, a campaign or a route that advances, played day by day. */
 export interface March {
   slug: string;
   dating: Dating;
   grain: Grain;
   /** The addresses of its events. */
   events: ReadonlySet<string>;
+  /** Whether it is a route, which plays with nothing else. */
+  isRoute: boolean;
 }
 
 /** The most exact of its dates, so that it does not seem to know more than its sources. */
@@ -30,12 +32,46 @@ export function marchOf(
     ),
     ...events.flatMap(({ first, last }) => [first, last]),
   ];
-  const grain = dates.some(({ day }) => day !== null)
-    ? 'day'
-    : dates.some(({ month }) => month !== null)
-      ? 'month'
-      : 'year';
-  return { slug: of.slug, dating: of, grain, events: new Set(events.map(({ slug }) => slug)) };
+  return {
+    ...{ slug: of.slug, dating: of, grain: grainOf(dates), isRoute: false },
+    events: new Set(events.map(({ slug }) => slug)),
+  };
+}
+
+function grainOf(dates: readonly HistoricalDate[]): Grain {
+  if (dates.some(({ day }) => day !== null)) return 'day';
+  return dates.some(({ month }) => month !== null) ? 'month' : 'year';
+}
+
+/** From when its first leg left until the last one arrived. Nothing if it does not advance. */
+export function marchOfRoute({ slug, calendar, legs }: Route): March | null {
+  const trips = legs.flatMap(({ trip }) => trip ?? []);
+  const [first] = trips.toSorted((a, b) => a.start - b.start);
+  const last = trips.toSorted((a, b) => a.end - b.end).at(-1);
+  if (!first || !last) return null;
+  return {
+    ...{ slug, events: new Set<string>(), isRoute: true },
+    dating: { first: first.departed, last: last.arrived, approximate: false, calendar },
+    grain: grainOf(trips.flatMap(({ departed, arrived }) => [departed, arrived])),
+  };
+}
+
+/** What the colours of a route tell apart while it is open. */
+export interface Groups {
+  by: 'branch' | 'stage';
+  /** In the order of its legs. The colour of each one is its place, from 1. */
+  names: string[];
+}
+/** Its branches or, if it has none, its stages. Nothing if it is all the same. */
+export function groupsOf({ legs }: Pick<Route, 'legs'>): Groups | null {
+  for (const by of ['branch', 'stage'] as const) {
+    const names = [...new Set(legs.flatMap((leg) => leg[by] ?? []))];
+    // With only one, it is told from the legs that have none.
+    if (names.length > 1 || (names.length === 1 && legs.some((leg) => !leg[by]))) {
+      return { by, names };
+    }
+  }
+  return null;
 }
 
 /** The date of a day, without leaving the years of what is played, which can be whole ones. */
