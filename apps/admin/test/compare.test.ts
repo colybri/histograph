@@ -93,18 +93,20 @@ it('says which state loses the city that another one takes', () => {
 it('says that a route goes another way although the rest is the same', () => {
   const route = (coordinates: number[][]) => ({
     ...{ name: 'Vía', englishName: null, kind: 'ROAD', from: 100, to: 200, states: [] },
-    ...{ subtypeName: 'Calzada', otherKinds: ['TRADE'] },
+    ...{ subtypeName: 'Calzada', otherKinds: ['TRADE'], journey: false, calendar: 'GREGORIAN' },
+    stops: [],
     legs: [
       {
         ...{ line: { type: 'LineString', coordinates }, from: 100, to: 200 },
         ...{ medium: 'LAND', certainty: 'KNOWN', direction: 'BOTH', importance: 3 },
+        ...{ branch: null, stage: null, departed: null, arrived: null, source: null },
       },
     ],
   });
   const change = (one: ReturnType<typeof route>, holds = true) => ({
     ...{ ...one, __typename: 'RouteChange', holds, name: 'Vía' },
     ...{ routeKind: one.kind, routeName: one.name, routeEnglishName: '' },
-    routeSubtypeName: one.subtypeName,
+    ...{ routeSubtypeName: one.subtypeName, routeCalendar: one.calendar },
   });
   const [old, moved] = [
     route([

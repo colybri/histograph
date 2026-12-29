@@ -833,6 +833,8 @@ const ofSea = {
   direction: 'forward' as const,
   importance: 3,
 };
+/** What a leg that does not advance says of a journey. */
+const inUse = { branch: null, stage: null, trip: null, source: null };
 async function publishRoute(
   name: string,
   state: string,
@@ -896,8 +898,10 @@ it('adds a road, changes it, takes it away, and gives back each version', async 
     ...{ slug: 'via-alta', name: 'Vía Alta', kind: 'road', from: 150, to: 200 },
     ...{ subtype: 'Calzada', otherKinds: ['trade'] },
     ...{ description: 'Por la costa.', resource: 'Sal' },
+    ...{ journey: false, calendar: 'gregorian', stops: [] },
     legs: [
       {
+        ...inUse,
         ...{ line, from: 150, to: 200, medium: 'land', certainty: 'approximate' },
         ...{ direction: 'none', importance: 2 },
       },
@@ -909,9 +913,10 @@ it('adds a road, changes it, takes it away, and gives back each version', async 
         from: 160,
         to: 170,
         ...ofSea,
+        ...inUse,
       },
     ],
-    states: [{ slug: 'empire', name: 'Empire', from: 150, to: 200 }],
+    states: [{ slug: 'empire', name: 'Empire', role: null, from: 150, to: 200 }],
     ...{ source: 'An itinerary', reference: null },
   };
   expect(await buildRoutes(database)).toEqual([first]);
@@ -928,6 +933,66 @@ it('adds a road, changes it, takes it away, and gives back each version', async 
   await undo(removed);
   expect(await buildRoutes(database)).toEqual([first]);
   await undo(added);
+  expect(await everything()).toEqual(before);
+});
+
+it('gives the days of a journey, its stops, and who made it', async () => {
+  const before = await everything();
+  const id = await publishRoute('Viaje', await idOf('empire'), { years: [150, 160] });
+  const of = (table: 'change_route_leg' | 'change_route_state') =>
+    database.deleteFrom(table).where('change_id', '=', id).execute();
+  await of('change_route_leg');
+  await of('change_route_state');
+  await database
+    .updateTable('change_route')
+    .set({ journey: true, calendar: 'julian' })
+    .where('change_id', '=', id)
+    .execute();
+  await database
+    .insertInto('change_route_leg')
+    .values([
+      {
+        ...{ change_id: id, position: 0, geom: 'SRID=4326;LINESTRING(1 1, 2 2)', ...ofSea },
+        ...{ valid: toPostgresRange(150, 151), departed: '0150-09-20', arrived: '0151-01' },
+        ...{ branch: 'La flota', stage: 'Ida', source_title: 'A log', locator: 'f. 3' },
+      },
+    ])
+    .execute();
+  await database
+    .insertInto('change_route_state')
+    .values({ change_id: id, position: 0, name: 'Elcano', role: 'travelled', valid: null })
+    .execute();
+  await database
+    .insertInto('change_route_stop')
+    .values([
+      {
+        ...{ change_id: id, position: 0, role: 'origin', name: 'El puerto', dated: '0150-09-20' },
+        location: 'SRID=4326;POINT(1 1)',
+      },
+    ])
+    .execute();
+  await updateMap(database, storage);
+  const date = (year: number, month: number, day: number | null) => ({ year, month, day });
+  expect(await buildRoutes(database)).toMatchObject([
+    {
+      ...{ slug: 'viaje', journey: true, calendar: 'julian' },
+      legs: [
+        {
+          ...{ from: 150, to: 151, branch: 'La flota', stage: 'Ida' },
+          source: { title: 'A log', url: null, locator: 'f. 3' },
+          trip: { departed: date(150, 9, 20), arrived: date(151, 1, null) },
+        },
+      ],
+      states: [{ slug: null, name: 'Elcano', role: 'travelled', from: 150, to: 160 }],
+      stops: [
+        {
+          ...{ role: 'origin', slug: null, name: 'El puerto', point: [1, 1] },
+          date: date(150, 9, 20),
+        },
+      ],
+    },
+  ]);
+  await undo(id);
   expect(await everything()).toEqual(before);
 });
 

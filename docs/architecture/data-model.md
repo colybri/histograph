@@ -124,14 +124,23 @@ Los ríos se guardan en las mismas tablas, con `river`, pero no son rutas: no ti
 
 Una ruta tampoco es una entidad: `route_version` guarda su clase, su nombre, sus años y, si se saben, su subtipo, las otras clases a las que pertenece (`other_kinds`), su descripción y su recurso principal. Los subtipos están en `route_subtype`, y los administradores añaden los que faltan desde el panel. Las seis clases son fijas, porque el mapa depende de ellas.
 
-Sus tramos están en `route_leg`, cada uno con una línea, sus años y cuatro datos que deciden cómo se dibuja. Cada rasgo del dibujo significa una sola cosa:
+Sus tramos están en `route_leg`, cada uno con una línea, sus años, su fuente si no es la de la ruta, y cuatro datos que deciden cómo se dibuja. Cada rasgo del dibujo significa una sola cosa:
 
 - `medium`, por dónde va: continuo por tierra o en ferrocarril, y discontinuo por mar o por río.
 - `certainty`, cuánto se sabe de su trazado: nítido si es conocido, y difuso si es aproximado o supuesto, como las fronteras.
 - `direction`, hacia dónde va: con una punta en el extremo al que llega, en los dos o en ninguno. Es relativa al orden en que se dibujó la línea.
 - `importance`, lo que importa según quien la edita, de 1 a 3: su grosor. No es una cantidad.
 
-Sus estados están en `route_state`, también con años. Solo un río puede no tener estados. Si un estado se une a otro, el mapa y la API dan el que lo recibió.
+Una ruta ocurre de una de dos maneras, y eso no depende de su clase:
+
+- **En uso durante unos años**, como una calzada. Cada tramo tiene sus años.
+- **Un recorrido que avanza** (`journey`), como un viaje o una migración. Cada tramo tiene una salida y una llegada (`departed` y `arrived`), en EDTF y en el calendario de la ruta, y sus años salen de ellas. Se puede reproducir en el mapa como una campaña. Un río no puede serlo.
+
+Los tramos se agrupan en etapas (`stage`), que van una detrás de otra, o en ramales (`branch`), que pueden ir a la vez. Al reproducir un recorrido, los tramos de un mismo ramal van seguidos, y un ramal no espera a otro. Al abrir una ruta en el mapa, el color deja de ser el de su clase y distingue sus ramales o, si no tiene, sus etapas. El resto del mapa se atenúa.
+
+Sus participantes están en `route_state`, también con años. Cada uno es un estado del mapa o solo un nombre, como el de una persona o un pueblo, y puede decir qué hizo: la controló, la construyó, la promovió, la recorrió o la sufrió. Solo un río puede no tener participantes. Si un estado se une a otro, el mapa y la API dan el que lo recibió.
+
+Sus paradas están en `route_stop`, en orden: el origen, las escalas y el destino, con su fecha si se sabe. Cada una es una ciudad o un yacimiento del mapa, o un nombre con su punto.
 
 No vienen de las fuentes importadas: se añaden desde el panel, donde cada línea que se dibuja o se pega es un tramo, o con un fichero. Se publican en un único fichero para todos los años, que el mapa solo pide al encender la capa de una clase o la de los ríos. Una ruta sale con la capa de cualquiera de sus clases. Un año sin tramos no muestra la ruta. La API las da en `routes` y `route`.
 
@@ -237,7 +246,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_stages`: todas las etapas que tendrá un estado, que están en `change_stage`.
 - `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
 - `change_place_name`: todo lo que el mapa tendrá de un topónimo o un etnónimo. Con `holds` a falso, lo quita.
-- `change_route`: todo lo que el mapa tendrá de una ruta, con sus tramos en `change_route_leg` y sus estados en `change_route_state`. Con `holds` a falso, la quita.
+- `change_route`: todo lo que el mapa tendrá de una ruta, con sus tramos en `change_route_leg`, sus participantes en `change_route_state` y sus paradas en `change_route_stop`. Con `holds` a falso, la quita.
 - `change_war`: todo lo que el mapa tendrá de una guerra, con sus bandos en `change_war_side` y sus miembros en `change_war_member`. Con `holds` a falso, la quita.
 - `change_campaign`: todo lo que el mapa tendrá de una campaña, con sus movimientos en `change_campaign_movement` y sus sucesos en `change_campaign_event`. Con `holds` a falso, la quita.
 - `change_dated_event`: todo lo que el mapa tendrá de un suceso, con sus participantes en `change_dated_event_party`. Con `holds` a falso, lo quita. No se llama `change_event` porque así se llama el historial.

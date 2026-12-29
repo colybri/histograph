@@ -1,6 +1,6 @@
 import { dateOfDay, daysOf } from '@histograph/domain';
-import { expect, it } from 'vitest';
-import type { Campaign, HistoricalEvent, War } from '../src/data.ts';
+import { describe, expect, it } from 'vitest';
+import type { Campaign, HistoricalEvent, Leg, Route, War } from '../src/data.ts';
 import {
   addMonths,
   advance,
@@ -8,8 +8,10 @@ import {
   dateIn,
   doneBy,
   eventsOf,
+  groupsOf,
   headsOf,
   marchOf,
+  marchOfRoute,
   secondsFor,
   sideOf,
   toGrain,
@@ -126,4 +128,32 @@ it('finds what is part of a war, and the side of its campaigns in the larger one
     'cannae',
     'zama',
   ]);
+});
+
+describe('a route', () => {
+  const leg = (part: Partial<Leg>) => ({ branch: null, stage: null, trip: null, ...part }) as Leg;
+  const trip = (departed: number, arrived: number) => {
+    const [start, end] = daysOf(dating(date(departed), date(arrived)));
+    return { departed: date(departed), arrived: date(arrived), start, end };
+  };
+
+  it('plays from the first one that left to the last one that arrived', () => {
+    const legs = [leg({ trip: trip(200, 900) }), leg({ trip: trip(-250, 100) })];
+    const route = { slug: 'budismo', calendar: 'julian', legs } as Route;
+    expect(marchOfRoute(route)).toMatchObject({
+      ...{ slug: 'budismo', isRoute: true, grain: 'year' },
+      dating: { first: date(-250), last: date(900), calendar: 'julian' },
+    });
+    expect(marchOfRoute({ ...route, legs: [leg({})] })).toBeNull();
+  });
+
+  it('tells apart its branches, or its stages without them', () => {
+    const staged = [leg({ stage: 'Ida' }), leg({ stage: 'Vuelta' }), leg({ stage: 'Ida' })];
+    expect(groupsOf({ legs: staged })).toEqual({ by: 'stage', names: ['Ida', 'Vuelta'] });
+    expect(groupsOf({ legs: [...staged, leg({ branch: 'Francés' })] })).toEqual({
+      ...{ by: 'branch', names: ['Francés'] },
+    });
+    expect(groupsOf({ legs: [leg({ stage: 'Ida' })] })).toBeNull();
+    expect(groupsOf({ legs: [leg({})] })).toBeNull();
+  });
 });

@@ -188,8 +188,8 @@ const readNext = (database: Database): Promise<boolean> =>
         if (errors.length >= MAX_ERRORS) break;
         const error = await saveRow(context, change.row, async (origin) => {
           if (change.kind === 'route') {
-            const states = change.input.states.map(({ slug }) => ({
-              slug: named.get(slug) ?? slug,
+            const states = change.input.states.map(({ slug, ...state }) => ({
+              ...{ ...state, slug: slug ? (named.get(slug) ?? slug) : null },
             }));
             return saveRouteChange(transaction, member, null, { ...change.input, states }, origin);
           }

@@ -1,7 +1,7 @@
 import type { Database } from '@histograph/db';
 import { type Calendar, type Dating, fromEdtf, type HistoricalDate } from '@histograph/domain';
 import { sql } from 'kysely';
-import type { LineString } from './routes.ts';
+import type { LegDetails, LineString, OwnSource } from './routes.ts';
 
 /** The way of an army of one side of a war. It is not an entity. */
 export interface Campaign extends Dating {
@@ -23,10 +23,11 @@ export interface CampaignMovement {
   /** In Spanish. */
   name: string | null;
   line: LineString;
+  medium: LegDetails['medium'];
   departed: HistoricalDate;
   arrived: HistoricalDate;
   /** Nothing if a change gives it the same one as the rest. */
-  source: { title: string; url: string | null; locator: string } | null;
+  source: OwnSource | null;
 }
 export interface CampaignEvent {
   slug: string;
@@ -74,20 +75,22 @@ export async function movementsOf(
   const { rows } = await sql<{
     name: string | null;
     line: string;
+    medium: LegDetails['medium'];
     departed: string;
     arrived: string;
     title: string | null;
     url: string | null;
     locator: string;
   }>`
-    SELECT name, ST_AsGeoJSON(geom, 5) AS line, departed, arrived, source_title AS title,
+    SELECT name, ST_AsGeoJSON(geom, 5) AS line, medium, departed, arrived, source_title AS title,
       source_url AS url, locator
     FROM ${sql.table(`${of}_movement`)} own WHERE ${ownerOf(of)} = ${id} ORDER BY position
   `.execute(database);
   // The calendar does not change what is written.
   const read = (text: string) => fromEdtf(text, 'julian').first;
-  return rows.map(({ name, line, departed, arrived, title, url, locator }) => ({
-    ...{ name, line: JSON.parse(line), departed: read(departed), arrived: read(arrived) },
+  return rows.map(({ name, line, medium, departed, arrived, title, url, locator }) => ({
+    ...{ name, line: JSON.parse(line), medium },
+    ...{ departed: read(departed), arrived: read(arrived) },
     source: title === null ? null : { title, url, locator },
   }));
 }

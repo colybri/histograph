@@ -125,6 +125,20 @@
     "rail": "en ferrocarril"
   },
   "routeStates": "Estados",
+  "participants": "Participantes",
+  "participantRole": {
+    "controlled": "La controló",
+    "built": "La construyó",
+    "promoted": "La promovió",
+    "travelled": "La recorrió",
+    "suffered": "La sufrió"
+  },
+  "routeGroups": { "branch": "Ramales", "stage": "Etapas" },
+  "routeRest": "El resto",
+  "stops": "Paradas",
+  "stopRole": { "origin": "origen", "stop": "escala", "destination": "destino" },
+  "trips": "Tramos",
+  "otherSources": "Otras fuentes",
   "routeResource": "Recurso principal",
   "certainty": {
     "known": "El trazado es conocido.",
@@ -179,6 +193,10 @@
   "marchDate": "Fecha",
   "playMarch": "Ver avance",
   "wholeYear": "Todo el año",
+  "backYears": "−10 años",
+  "backYear": "−1 año",
+  "forwardYear": "+1 año",
+  "forwardYears": "+10 años",
   "backMonth": "−1 mes",
   "backDay": "−1 día",
   "forwardDay": "+1 día",

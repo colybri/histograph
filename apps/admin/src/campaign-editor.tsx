@@ -17,24 +17,22 @@ import { DatingFields, readDate, useDating } from './dating-fields.tsx';
 import type { Entity } from './entity-picker.tsx';
 import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { type OwnSource, OwnSourceFields, readOwnSource } from './own-source.tsx';
 import { PasteGeojson } from './shape-fields.tsx';
 import { useWars, WarDates, WarPicker } from './war-picker.tsx';
 import { formatPeriod, formatYear } from './years.ts';
 
-interface Source {
-  title: string;
-  url: string;
-  locator: string;
-}
+type Medium = Found['movements'][number]['medium'];
 /** With a key because they come and go. */
 interface Movement {
   key: number;
   name: string;
   line: Line;
+  medium: Medium;
   departed: HistoricalDate;
   arrived: HistoricalDate;
   /** Nothing if it is the one of the campaign. */
-  source: Source | null;
+  source: OwnSource | null;
 }
 type Found = Pick<
   NonNullable<CampaignQuery['campaign']>,
@@ -45,10 +43,10 @@ type Event = Pick<EventsQuery['events'][number], 'slug' | 'name'> & { first: { y
 
 let lastKey = 0;
 const readMovements = ({ movements }: Found): Movement[] =>
-  movements.map(({ name, line, departed, arrived, source }) => ({
-    ...{ key: ++lastKey, name: name ?? '', line },
+  movements.map(({ name, line, medium, departed, arrived, source }) => ({
+    ...{ key: ++lastKey, name: name ?? '', line, medium },
     ...{ departed: readDate(departed), arrived: readDate(arrived) },
-    source: source && { title: source.title, url: source.url ?? '', locator: source.locator },
+    source: readOwnSource(source),
   }));
 const readWar = ({ ofWarSlug, ofWarName }: Found): Entity | null =>
   ofWarSlug ? { slug: ofWarSlug, name: ofWarName ?? ofWarSlug } : null;
@@ -127,10 +125,12 @@ export function CampaignEditor({ change }: { change: ChangeOf<'CampaignChange'> 
   const addLines = (added: Line[]) =>
     setMovements((all) => {
       const start = all.at(-1)?.arrived ?? when.dating.first;
+      const medium = all.at(-1)?.medium ?? 'LAND';
       return [
         ...all,
         ...added.map((line) => ({
-          ...{ key: ++lastKey, name: '', line, departed: start, arrived: start, source: null },
+          ...{ key: ++lastKey, name: '', line, medium, source: null },
+          ...{ departed: start, arrived: start },
         })),
       ];
     });
@@ -369,7 +369,7 @@ interface MovementFieldsProps {
   onRemove: () => void;
 }
 function MovementFields({ title, movement, onEdit, onEarlier, onRemove }: MovementFieldsProps) {
-  const { key, name, line, departed, arrived, source } = movement;
+  const { key, name, line, medium, departed, arrived, source } = movement;
   const which = title.toLowerCase();
   const reverse = () => onEdit({ line: { ...line, coordinates: line.coordinates.toReversed() } });
   return (
@@ -392,44 +392,25 @@ function MovementFields({ title, movement, onEdit, onEarlier, onRemove }: Moveme
         onChange={(date) => onEdit({ departed: date })}
       />
       <DateField label={t.arrived} value={arrived} onChange={(date) => onEdit({ arrived: date })} />
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={!source}
-          onChange={({ target }) =>
-            onEdit({ source: target.checked ? null : { title: '', url: '', locator: '' } })
-          }
-        />
-        {t.sameSource}
+      <label className="field">
+        {t.legMedium}
+        <select
+          value={medium}
+          onChange={({ target }) => onEdit({ medium: target.value as Medium })}
+        >
+          {(Object.keys(t.legMediums) as Medium[]).map((one) => (
+            <option key={one} value={one}>
+              {t.legMediums[one]}
+            </option>
+          ))}
+        </select>
       </label>
-      {source && (
-        <>
-          <Field
-            label={t.sourceTitle}
-            name={`movementSource${key}`}
-            maxLength={300}
-            value={source.title}
-            onChange={({ target }) => onEdit({ source: { ...source, title: target.value } })}
-          />
-          <Field
-            label={t.sourceUrl}
-            name={`movementUrl${key}`}
-            type="url"
-            maxLength={2000}
-            required={false}
-            value={source.url}
-            onChange={({ target }) => onEdit({ source: { ...source, url: target.value } })}
-          />
-          <Field
-            label={t.locator}
-            name={`movementLocator${key}`}
-            maxLength={300}
-            required={false}
-            value={source.locator}
-            onChange={({ target }) => onEdit({ source: { ...source, locator: target.value } })}
-          />
-        </>
-      )}
+      <OwnSourceFields
+        label={t.sameSource}
+        name={`movement${key}`}
+        source={source}
+        onSource={(changed) => onEdit({ source: changed })}
+      />
       <button type="button" className="secondary" onClick={reverse}>
         {`${t.reverse} ${which}`}
       </button>

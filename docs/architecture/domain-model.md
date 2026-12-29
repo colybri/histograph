@@ -75,7 +75,7 @@ Estados y regiones comparten la capa principal. Las demás se encienden y se apa
 | Lugar | Un punto, un tipo, inicio y fin. Hoy es una ciudad o un yacimiento, cada uno en su capa. Más adelante, también un castillo o un templo | Un estado, una región o los dos. El vínculo puede cambiar o terminar |
 | Topónimo | Un nombre en un punto aproximado, inicio y fin. Sin fronteras ni evolución | El estado que usaba ese nombre y, si se sabe, el lugar o la región a que se refiere |
 | Etnónimo | Lo mismo que un topónimo, pero nombra a un pueblo | Igual que un topónimo |
-| Ruta | Una clase principal, otras secundarias, un subtipo y uno o varios tramos con sus años. Las clases son comercial, militar, de exploración, migratoria, cultural y de transporte. Cada tramo dice por dónde va, cuánto se sabe de su trazado, su sentido y su importancia. Los ríos se guardan igual, pero no son rutas | Uno o varios estados, salvo un río, que puede no tener ninguno |
+| Ruta | Una clase principal, otras secundarias, un subtipo y uno o varios tramos con sus años. Las clases son comercial, militar, de exploración, migratoria, cultural y de transporte. Cada tramo dice por dónde va, cuánto se sabe de su trazado, su sentido y su importancia. Puede estar en uso durante unos años o ser un recorrido que avanza, con las fechas de cada tramo. Sus tramos forman etapas o ramales, y tiene paradas en orden. Los ríos se guardan igual, pero no son rutas | Uno o varios participantes con su papel, que son estados o solo un nombre, salvo un río, que puede no tener ninguno. Sus paradas, con ciudades o yacimientos |
 | Suceso | Lugar, fecha tan exacta como la fuente, resultado y participantes con papeles distintos | Los que participan. Una guerra, un asedio o una campaña. Puede causar un vínculo, como un tratado que inicia una alianza |
 | Guerra | Un tipo, inicio, final, resultado y al menos dos bandos | Los miembros de cada bando, con sus fechas, y una guerra mayor |
 | Campaña | Inicio, final, quién la dirigió, resultado y los movimientos de un ejército | Una guerra, un solo bando y varias batallas |
@@ -123,7 +123,7 @@ Todo lo anterior se resuelve editando entidades y vínculos, sin tocar el códig
 | Dos estados sobre una región | Añade los dos vínculos en los mismos años, cada uno con su clase |
 | Añadir un topónimo o un etnónimo | Pone el punto en el mapa, los años y el estado que usaba ese nombre |
 | Añadir un vídeo, un artículo, una monografía o una reconstrucción 3D | Escribe sus datos y elige las fichas en las que sale |
-| Trazar una ruta | Dibuja los tramos con sus años, y enlaza sus estados |
+| Trazar una ruta | Dibuja los tramos con sus años, o con sus fechas si avanza, y añade sus participantes y sus paradas |
 | Añadir una guerra | Pone sus fechas, sus bandos y quién estuvo en cada uno, y la une a otra mayor si es parte de ella |
 | Trazar una campaña | Dibuja los movimientos de un ejército con sus fechas, y la une a su bando y a sus batallas |
 | Añadir una batalla, un asedio o un tratado | Pone el punto en el mapa, la fecha que dé la fuente, quién participó y cómo acabó, y lo une a su guerra o a su asedio |

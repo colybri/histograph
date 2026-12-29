@@ -23,6 +23,7 @@ query Campaign($slug: String!) {
     movements {
       name
       line
+      medium
       departed {
         year
         month

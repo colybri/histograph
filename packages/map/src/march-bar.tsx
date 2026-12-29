@@ -11,7 +11,7 @@ interface Props {
   onDay: (march: March, day: number | null, year: number) => void;
 }
 
-/** Plays a war or a campaign, or goes through it by months or by days. */
+/** Plays a war, a campaign or a route, or goes through it by steps. */
 export function MarchBar({ march, year, onDay }: Props) {
   const { dating, grain } = march;
   const [first, last] = daysOf(dating);
@@ -60,6 +60,22 @@ export function MarchBar({ march, year, onDay }: Props) {
 
   const date = formatDate(toGrain(dateIn(dating, day ?? first), grain));
   const from = day ?? first;
+  const byMonths = (months: number) => () => move(addMonths(dating, from, months));
+  const steps =
+    // Days mean nothing in what lasted for centuries.
+    march.isRoute && grain === 'year'
+      ? [
+          { label: t.backYears, go: byMonths(-120) },
+          { label: t.backYear, go: byMonths(-12) },
+          { label: t.forwardYear, go: byMonths(12) },
+          { label: t.forwardYears, go: byMonths(120) },
+        ]
+      : [
+          { label: t.backMonth, go: byMonths(-1) },
+          { label: t.backDay, go: () => move(from - 1) },
+          { label: t.forwardDay, go: () => move(from + 1) },
+          { label: t.forwardMonth, go: byMonths(1) },
+        ];
   return (
     <section className="atlas-march" aria-label={t.march}>
       <output aria-live="off">{day === null ? t.wholeYear : date}</output>
@@ -67,18 +83,11 @@ export function MarchBar({ march, year, onDay }: Props) {
         <button type="button" className="atlas-play" onClick={() => setPlaying(!playing)}>
           {playing ? t.pause : t.playMarch}
         </button>
-        <button type="button" onClick={() => move(addMonths(dating, from, -1))}>
-          {t.backMonth}
-        </button>
-        <button type="button" onClick={() => move(from - 1)}>
-          {t.backDay}
-        </button>
-        <button type="button" onClick={() => move(from + 1)}>
-          {t.forwardDay}
-        </button>
-        <button type="button" onClick={() => move(addMonths(dating, from, 1))}>
-          {t.forwardMonth}
-        </button>
+        {steps.map(({ label, go }) => (
+          <button key={label} type="button" onClick={go}>
+            {label}
+          </button>
+        ))}
       </div>
       <input
         type="range"

@@ -378,6 +378,8 @@ async function wakeUp(tx: Transaction<Schema>, id: string): Promise<void> {
       UNION ALL
       SELECT change_id FROM change_route_state WHERE entity_id = ${id}
       UNION ALL
+      SELECT change_id FROM change_route_stop WHERE entity_id = ${id}
+      UNION ALL
       SELECT change_id FROM change_resource_entity WHERE entity_id = ${id}
     ))
   `.execute(tx);
@@ -622,7 +624,7 @@ async function applyResource(
   if (resource === id) await wakeUp(tx, id);
 }
 
-/** Its last version replaces the others whole, with the legs and the states. */
+/** Its last version replaces the others whole, with the legs, who took part and the stops. */
 async function applyRoute(
   tx: Transaction<Schema>,
   { id, nameEs, nameEn, valid, locator }: Published,
@@ -636,12 +638,14 @@ async function applyRoute(
     .where('current', '=', true)
     .executeTakeFirst();
   if (!before && route !== id) throw new CannotApply('no_entity');
-  const states = await tx
-    .selectFrom('change_route_state')
-    .select('entity_id')
-    .where('change_id', '=', id)
-    .execute();
-  for (const { entity_id } of states) await requireEntity(tx, entity_id);
+  for (const table of ['change_route_state', 'change_route_stop'] as const) {
+    const linked = await tx
+      .selectFrom(table)
+      .select('entity_id')
+      .where('change_id', '=', id)
+      .execute();
+    for (const { entity_id } of linked) if (entity_id) await requireEntity(tx, entity_id);
+  }
   const base = toSlug(nameEn ?? nameEs ?? '') || id.slice(0, 8);
   const taken = await tx
     .selectFrom('route_version')
@@ -652,9 +656,9 @@ async function applyRoute(
   await sql`
     INSERT INTO route_version
       (id, route_id, slug, kind, subtype, other_kinds, name_es, name_en, description, resource,
-        valid, holds, change_id, layer, current)
+        journey, calendar, valid, holds, change_id, layer, current)
     SELECT change_id, ${route}, ${slug}, kind, subtype, other_kinds, name_es, name_en, description,
-      resource,
+      resource, journey, calendar,
       ${valid}::daterange, holds, change_id, ${layer}, false
     FROM change_route WHERE change_id = ${id}
   `.execute(tx);
@@ -662,15 +666,22 @@ async function applyRoute(
   const years = sql`coalesce(valid, ${valid}::daterange) * ${valid}::daterange`;
   await sql`
     INSERT INTO route_leg
-      (version_id, position, geom, valid, medium, certainty, direction, importance)
-    SELECT change_id, position, geom, ${years}, medium, certainty, direction, importance
+      (version_id, position, geom, valid, medium, certainty, direction, importance,
+        branch, stage, departed, arrived, source_title, source_url, locator)
+    SELECT change_id, position, geom, ${years}, medium, certainty, direction, importance,
+      branch, stage, departed, arrived, source_title, source_url, locator
     FROM change_route_leg
     WHERE change_id = ${id} AND NOT isempty(${years})
   `.execute(tx);
   await sql`
-    INSERT INTO route_state (version_id, position, entity_id, valid)
-    SELECT change_id, position, entity_id, ${years} FROM change_route_state
+    INSERT INTO route_state (version_id, position, entity_id, name, role, valid)
+    SELECT change_id, position, entity_id, name, role, ${years} FROM change_route_state
     WHERE change_id = ${id} AND NOT isempty(${years})
+  `.execute(tx);
+  await sql`
+    INSERT INTO route_stop (version_id, position, role, entity_id, name, location, dated)
+    SELECT change_id, position, role, entity_id, name, location, dated
+    FROM change_route_stop WHERE change_id = ${id}
   `.execute(tx);
   await cite(tx, id, sql`route_version_id`, id, locator);
   await stackWhole(tx, 'route_version', route);
@@ -783,9 +794,10 @@ async function applyCampaign(
   `.execute(tx);
   // Each movement says where it comes from, also when it is the same place as the campaign.
   await sql`
-    INSERT INTO campaign_movement (version_id, position, name, geom, departed, arrived,
+    INSERT INTO campaign_movement (version_id, position, name, geom, medium, departed, arrived,
       source_title, source_url, locator)
-    SELECT change_id, position, name, geom, departed, arrived, coalesce(source_title, ${sourceTitle}),
+    SELECT change_id, position, name, geom, medium, departed, arrived,
+      coalesce(source_title, ${sourceTitle}),
       CASE WHEN source_title IS NULL THEN nullif(${sourceUrl}::text, '') ELSE source_url END,
       coalesce(locator, ${locator})
     FROM change_campaign_movement WHERE change_id = ${id}

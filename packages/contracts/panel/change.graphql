@@ -94,11 +94,46 @@ query Change($id: ID!) {
         certainty
         direction
         importance
+        branch
+        stage
+        departed {
+          year
+          month
+          day
+        }
+        arrived {
+          year
+          month
+          day
+        }
+        source {
+          title
+          url
+          locator
+        }
+      }
+      journey
+      routeCalendar
+      stops {
+        role
+        slug
+        addedBy
+        isNamed
+        name
+        longitude
+        latitude
+        date {
+          year
+          month
+          day
+        }
       }
       states {
         slug
         addedBy
         name
+        isNamed
+        role
         from
         to
       }
@@ -207,6 +242,7 @@ query Change($id: ID!) {
       movements {
         name
         line
+        medium
         departed {
           year
           month

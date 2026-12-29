@@ -5,7 +5,7 @@ import { parse } from 'csv-parse/browser/esm/sync';
 export const FIELDS = [
   ...['kind', 'slug', 'name', 'englishName', 'wikidataId', 'description', 'from', 'to'],
   ...['stage', 'stageEnglishName', 'stageDescription', 'latitude', 'longitude', 'since'],
-  ...['precision', 'type', 'object', 'holds', 'states', 'resource'],
+  ...['precision', 'type', 'object', 'holds', 'states', 'participants', 'resource'],
   ...['subtype', 'otherKinds', 'medium', 'certainty', 'direction', 'importance'],
   ...['sourceTitle', 'sourceUrl', 'locator', 'note'],
 ] as const;
@@ -37,6 +37,7 @@ export const FIELDS_OF: Record<Content, readonly Field[]> = {
       'from',
       'to',
       'states',
+      'participants',
       'medium',
       'certainty',
       'direction',
@@ -161,6 +162,7 @@ const ALSO: Partial<Record<Field, string[]>> = {
   locator: ['pagina', 'page'],
   resource: ['recurso', 'recursoprincipal', 'recursos', 'mercancia', 'producto', 'goods'],
   states: ['estado', 'estados', 'state'],
+  participants: ['participantes', 'pueblo', 'pueblos', 'persona', 'personas', 'people'],
   note: ['nota', 'notas', 'notes', 'comentarios', 'municipio'],
 };
 /** What kind of route each one is. Other things say it of other things. */
@@ -409,7 +411,7 @@ export function readItems(
   };
 }
 
-/** The states of the routes that do not say them. */
+/** The states of the routes that do not say who took part in them. */
 function addStates(
   items: readonly Item[],
   file: string,
@@ -421,6 +423,8 @@ function addStates(
     : [];
   for (const item of items) {
     if (item.kind !== 'route' || item.file !== file || item.values.states) continue;
+    // The one of a people can have crossed those states without being theirs.
+    if (item.values.participants) continue;
     const then = lands.filter(({ from, to }) => from <= item.to && to >= item.from);
     const all = new Set([
       ...then.map(({ values }) => values.slug ?? values.name ?? ''),

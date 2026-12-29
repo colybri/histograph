@@ -40,6 +40,42 @@ interface LegDetails {
   direction: Generated<'forward' | 'backward' | 'both' | 'none'>;
   /** From 1 to 3. */
   importance: Generated<number>;
+  /** In Spanish. The legs with the same one go together. */
+  branch: Generated<string | null>;
+  stage: Generated<string | null>;
+  /** In EDTF, like the next one. Only in a journey. */
+  departed: Generated<string | null>;
+  arrived: Generated<string | null>;
+  /** Nothing for the source of the route. */
+  source_title: Generated<string | null>;
+  source_url: Generated<string | null>;
+  locator: Generated<string | null>;
+}
+/** How a route happens in time. */
+interface JourneyDetails {
+  /** False if it was in use for some years. */
+  journey: Generated<boolean>;
+  /** The one of the dates of its legs and its stops. */
+  calendar: Generated<'julian' | 'gregorian'>;
+}
+/** Who took part in a route: a state, or someone by their name. */
+interface RouteParticipant {
+  position: number;
+  entity_id: string | null;
+  /** In Spanish. */
+  name: Generated<string | null>;
+  role: Generated<'controlled' | 'built' | 'promoted' | 'travelled' | 'suffered' | null>;
+}
+/** A city or a site of the map, or a place with its name. */
+interface RouteStop {
+  position: number;
+  role: 'origin' | 'stop' | 'destination';
+  entity_id: string | null;
+  /** In Spanish. */
+  name: string | null;
+  location: string | null;
+  /** In EDTF. */
+  dated: string | null;
 }
 
 export interface Schema {
@@ -250,7 +286,7 @@ export interface Schema {
     refers_to_id: GeneratedAlways<string | null>;
   };
   /** A route or a river, which is not an entity. */
-  route_version: {
+  route_version: JourneyDetails & {
     id: string;
     route_id: string;
     slug: string;
@@ -287,9 +323,12 @@ export interface Schema {
     subtype: GeneratedAlways<string | null>;
     subtype_name: GeneratedAlways<string | null>;
     other_kinds: GeneratedAlways<RouteKind[]>;
+    journey: GeneratedAlways<boolean>;
+    calendar: GeneratedAlways<'julian' | 'gregorian'>;
   };
   route_leg: LegDetails & { version_id: string; position: number; geom: string; valid: string };
-  route_state: { version_id: string; position: number; entity_id: string; valid: string };
+  route_state: RouteParticipant & { version_id: string; valid: string };
+  route_stop: RouteStop & { version_id: string };
   /** A video, an article, a monograph or a 3D reconstruction, which is not an entity. */
   resource_version: ResourceDetails & {
     id: string;
@@ -448,6 +487,7 @@ export interface Schema {
   campaign_movement: {
     version_id: string;
     position: number;
+    medium: LegDetails['medium'];
     name: string | null;
     geom: string;
     /** In EDTF, like the next one. */
@@ -689,7 +729,7 @@ export interface Schema {
     refers_to_id: string | null;
     holds: boolean;
   };
-  change_route: {
+  change_route: JourneyDetails & {
     change_id: string;
     kind: RouteKind;
     name_es: string;
@@ -708,12 +748,8 @@ export interface Schema {
     geom: string;
     valid: string | null;
   };
-  change_route_state: {
-    change_id: string;
-    position: number;
-    entity_id: string;
-    valid: string | null;
-  };
+  change_route_state: RouteParticipant & { change_id: string; valid: string | null };
+  change_route_stop: RouteStop & { change_id: string };
   change_resource: ResourceDetails & {
     change_id: string;
     /** The years that it is about or, without them, the ones of its cards. */
@@ -792,6 +828,7 @@ export interface Schema {
   change_campaign_movement: {
     change_id: string;
     position: number;
+    medium: LegDetails['medium'];
     name: string | null;
     geom: string;
     departed: string;

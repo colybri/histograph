@@ -126,7 +126,12 @@ async function requireEntities(database: Database, id: string): Promise<void> {
       AND (refers_to_id IS NULL OR EXISTS (SELECT FROM entity WHERE id = refers_to_id))
       AND NOT EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id, p.used_by_id, p.refers_to_id`)})
       AND NOT EXISTS (
-        SELECT FROM change_route_state s WHERE s.change_id = c.id AND (
+        SELECT FROM (
+          SELECT change_id, entity_id FROM change_route_state
+          UNION ALL SELECT change_id, entity_id FROM change_route_stop
+        ) s
+        -- The others are only names.
+        WHERE s.change_id = c.id AND s.entity_id IS NOT NULL AND (
           NOT EXISTS (SELECT FROM entity WHERE id = s.entity_id)
             AND NOT EXISTS (
               SELECT FROM change adding WHERE adding.id = s.entity_id
@@ -216,6 +221,7 @@ async function requireUnused(database: Database, id: string): Promise<void> {
     WHERE (status = 'published' AND (
         ${id}::uuid IN (entity_id, object_id, into_id, used_by_id, refers_to_id)
         OR EXISTS (SELECT FROM change_route_state WHERE change_id = c.id AND entity_id = ${id})
+        OR EXISTS (SELECT FROM change_route_stop WHERE change_id = c.id AND entity_id = ${id})
         OR EXISTS (SELECT FROM change_resource_entity WHERE change_id = c.id AND entity_id = ${id})
       ))
       OR (c.id = ${id} AND EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id`)}))

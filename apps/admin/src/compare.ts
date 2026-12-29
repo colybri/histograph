@@ -345,6 +345,25 @@ const describeLeg = ({ medium, certainty, direction, importance }: Route['legs']
   ]
     .join(', ')
     .toLowerCase();
+type Kept = { journey: boolean; calendar: 'JULIAN' | 'GREGORIAN' };
+/** What it has besides how it is drawn: its branch, its stage, its dates and its source. */
+const describeTrip = (
+  { branch, stage, departed, arrived, source }: Route['legs'][number],
+  { calendar }: Kept,
+) =>
+  [
+    ...[branch, stage],
+    departed &&
+      arrived &&
+      formatDating({
+        ...{ first: departed, last: arrived, approximate: false },
+        calendar: calendar === 'JULIAN' ? 'julian' : 'gregorian',
+      }),
+    source?.title,
+  ]
+    .filter(Boolean)
+    .map((text) => `, ${text}`)
+    .join('');
 function compareRoute(
   change: ChangeOf<'RouteChange'>,
   now: RouteQuery['route'] | undefined,
@@ -353,6 +372,7 @@ function compareRoute(
   const next = {
     ...{ ...change, kind, name, englishName, description: change.routeDescription },
     ...{ subtype: change.routeSubtype, subtypeName: change.routeSubtypeName },
+    calendar: change.routeCalendar,
   };
   const rows = rowsOf<Route>(now, holds ? next : null, (one) => [
     [t.routeKind, t.routeKinds[one.kind]],
@@ -363,10 +383,41 @@ function compareRoute(
     [t.resource, one.resource || null],
     [t.import.fields.description, one.description || null],
     [t.years, period(one)],
-    [t.routeStates, lines(one.states.map((state) => state.name + some(state, one)))],
+    [t.howItWas, one.journey ? t.isJourney : t.isInUse],
+    [
+      t.participants,
+      lines(
+        one.states.map(
+          (state) =>
+            state.name +
+            (state.role ? ` (${t.participantRoles[state.role].toLowerCase()})` : '') +
+            some(state, one),
+        ),
+      ),
+    ],
     [
       t.legs,
-      lines(one.legs.map((leg, i) => `${t.leg} ${i + 1}${some(leg, one)}: ${describeLeg(leg)}`)),
+      lines(
+        one.legs.map(
+          (leg, i) =>
+            `${t.leg} ${i + 1}${leg.departed ? '' : some(leg, one)}${describeTrip(leg, one)}: ${describeLeg(leg)}`,
+        ),
+      ),
+    ],
+    [
+      t.stops,
+      lines(
+        one.stops.map(({ name, role, date, isNamed, longitude, latitude }) =>
+          [
+            name,
+            t.stopRoles[role].toLowerCase(),
+            date && formatDate(date),
+            isNamed && formatPoint({ longitude: longitude ?? 0, latitude: latitude ?? 0 }),
+          ]
+            .filter(Boolean)
+            .join(', '),
+        ),
+      ) || null,
     ],
   ]);
   const shape = (one?: Pick<Route, 'legs'> | null) => one?.legs.map(({ line }) => line);
@@ -480,13 +531,14 @@ function compareCampaign(
     [
       t.movements,
       lines(
-        one.movements.map(({ name, departed, arrived, source }, i) =>
+        one.movements.map(({ name, medium, departed, arrived, source }, i) =>
           [
             name || `${t.movement} ${i + 1}`,
             formatDating({
               ...{ first: departed, last: arrived, approximate: false },
               calendar: one.calendar === 'JULIAN' ? 'julian' : 'gregorian',
             }),
+            t.legMediums[medium].toLowerCase(),
             source?.title,
           ]
             .filter(Boolean)

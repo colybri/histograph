@@ -7,6 +7,7 @@ import {
   fromEdtf,
   type HistoricalDate,
   hasRole,
+  scheduleLegs,
   scheduleMovements,
   toEdtf,
   toPostgresDays,
@@ -31,7 +32,13 @@ import {
   requireComplete,
 } from './resources.ts';
 import { findSubtype } from './route-subtypes.ts';
-import { type LegDetails, type RouteKind, readLine } from './routes.ts';
+import {
+  type LegDetails,
+  type ParticipantRole,
+  type RouteKind,
+  readLine,
+  type StopRole,
+} from './routes.ts';
 import { MAX_DESCRIPTION, readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 import type { WarKind } from './wars.ts';
@@ -154,6 +161,8 @@ export interface RouteChange extends Common {
   routeEnglishName: string | null;
   routeDescription: string | null;
   resource: string | null;
+  journey: boolean;
+  routeCalendar: Calendar;
   routeHolds: boolean;
 }
 /** It happened on that date, or it never did. */
@@ -326,12 +335,43 @@ export interface RouteChangeInput extends CommonInput {
   /** The main thing that was taken along it. */
   resource?: Text;
   holds: boolean;
+  /** Whether it advances. Then each leg has its dates, and not some years. */
+  journey?: boolean | null | undefined;
+  /** Of its dates. */
+  calendar?: Calendar | null | undefined;
   /** The line is GeoJSON, still to be checked. */
   legs: (SomeYears & { line?: unknown } & {
     [Detail in keyof LegDetails]?: LegDetails[Detail] | null | undefined;
+  } & {
+    branch?: Text;
+    stage?: Text;
+    departed?: DateInput | null | undefined;
+    /** Nothing if it was the same one. */
+    arrived?: DateInput | null | undefined;
+    /** Nothing for the one of the route. */
+    source?: CommonInput['source'] | null | undefined;
   })[];
-  /** With the id of the change that adds it, if it is not on the map yet. */
-  states: (SomeYears & { slug: string })[];
+  /**
+   * Who took part in it. A state goes by its slug, or by the id of the change that adds it, and a
+   * person or a people by their name.
+   */
+  states: (SomeYears & {
+    slug?: Text;
+    name?: Text;
+    role?: ParticipantRole | null | undefined;
+  })[];
+  /** A city or a site by its slug, or a name with a point. */
+  stops?:
+    | {
+        role: StopRole;
+        slug?: Text;
+        name?: Text;
+        longitude?: number | null | undefined;
+        latitude?: number | null | undefined;
+        date?: DateInput | null | undefined;
+      }[]
+    | null
+    | undefined;
 }
 export interface ResourceChangeInput {
   /** Nothing for a new one. */
@@ -439,6 +479,8 @@ export interface CampaignChangeInput extends Omit<CommonInput, 'from' | 'to'> {
   movements: {
     name?: Text;
     line?: unknown;
+    /** By land without it. */
+    medium?: LegDetails['medium'] | null | undefined;
     departed: DateInput;
     /** Nothing if it was the same one. */
     arrived?: DateInput | null | undefined;
@@ -530,6 +572,7 @@ const select = sql`
     w.kind AS "routeKind", w.subtype AS "routeSubtype", ws.name AS "routeSubtypeName",
     w.other_kinds AS "otherKinds", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
     w.holds AS "routeHolds", w.description AS "routeDescription", w.resource,
+    w.journey, w.calendar AS "routeCalendar",
     v.kind AS "eventKind", v.forms, v.name_es AS "eventName", v.name_en AS "eventEnglishName",
     coalesce(v.dated, z.dated, a.dated) AS dated, coalesce(v.calendar, z.calendar, a.calendar) AS calendar,
     coalesce(v.result, z.result, a.result) AS result, v.holds AS "eventHolds", l.slug AS "eventPlaceSlug",
@@ -947,6 +990,14 @@ const readImportance = (importance: number | null | undefined) => {
 };
 const MAX_LEGS = 100;
 const MAX_ROUTE_STATES = 30;
+const MAX_STOPS = 100;
+
+/** Of a part that can have another source than the whole. */
+const toOwnSource = (source: CommonInput['source'] | null | undefined) => ({
+  source_title: source ? text('source.title', source.title, 1, 300) : null,
+  source_url: source ? readUrl(source.url) || null : null,
+  locator: source ? text('source.locator', source.locator, 0, 300) : null,
+});
 
 export async function saveRouteChange(
   database: Database,
@@ -968,30 +1019,63 @@ export async function saveRouteChange(
     name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
     description: text('description', input.description ?? '', 0, MAX_DESCRIPTION) || null,
     resource: text('resource', input.resource ?? '', 0, 300) || null,
+    ...{ journey: input.journey ?? false, calendar: input.calendar ?? 'gregorian' },
   };
+  if (row.journey && kind === 'river') throw badInput('A river is not a journey');
   if (!input.legs.length || input.legs.length > MAX_LEGS) {
     throw badInput(`A route has from 1 to ${MAX_LEGS} legs`);
   }
   // A river can be of nobody.
   const fewest = kind === 'river' ? 0 : 1;
   if (input.states.length < fewest || input.states.length > MAX_ROUTE_STATES) {
-    throw badInput(`This route has from ${fewest} to ${MAX_ROUTE_STATES} states`);
+    throw badInput(`This route has from ${fewest} to ${MAX_ROUTE_STATES} participants`);
   }
+  const stops = input.stops ?? [];
+  if (stops.length > MAX_STOPS) throw badInput(`A route has up to ${MAX_STOPS} stops`);
+  const branches = input.legs.map(({ branch }) => text('branch', branch ?? '', 0, 200) || null);
+  const trips = row.journey ? toTrips(input, row.calendar, branches) : null;
+  const write = (date: HistoricalDate) => writeDate(date, row.calendar);
   const legs = input.legs.map(
-    ({ line, medium, certainty, direction, importance, ...years }, i) => ({
-      ...{ position: i, valid: toPart(input, years) },
+    ({ line, medium, certainty, direction, importance, stage, source, from, to }, i) => ({
+      ...{ position: i, valid: toPart(input, trips?.[i] ?? { from, to }) },
+      ...{ branch: branches[i] ?? null, stage: text('stage', stage ?? '', 0, 200) || null },
+      departed: trips?.[i] ? write(trips[i].departed) : null,
+      arrived: trips?.[i] ? write(trips[i].arrived) : null,
+      ...toOwnSource(source),
       medium: kind === 'river' ? 'river' : (medium ?? 'land'),
       certainty: certainty ?? 'approximate',
-      direction: direction ?? 'none',
+      direction: direction ?? (trips ? 'forward' : 'none'),
       importance: readImportance(importance),
       geom: sql<string>`ST_GeomFromGeoJSON(${JSON.stringify(readLine(line))})`,
     }),
   );
   const states = await Promise.all(
-    input.states.map(async ({ slug, ...years }, position) => ({
-      ...{ position, valid: toPart(input, years) },
-      entity_id: await findOwn(database, slug, ['polity'], 'states'),
-    })),
+    input.states.map(async ({ slug, name, role, from, to }, position) => {
+      if (Boolean(slug?.trim()) === Boolean(name?.trim())) {
+        throw badInput('A participant is either a state or a name', { column: 'states' });
+      }
+      return {
+        ...{ position, role: role ?? null, valid: toPart(input, { from, to }) },
+        entity_id: slug?.trim() ? await findOwn(database, slug, ['polity'], 'states') : null,
+        name: slug?.trim() ? null : text('participant.name', name ?? '', 1, 200),
+      };
+    }),
+  );
+  const places = await Promise.all(
+    stops.map(async ({ role, slug, name, longitude, latitude, date }, position) => {
+      const dated = date ? toDate(date) : null;
+      if (dated && (dated.year < input.from || dated.year > input.to)) {
+        throw badInput('A stop is out of the years of the route');
+      }
+      const common = { position, role, dated: dated && write(dated) };
+      if (slug?.trim()) {
+        const entity_id = await findOwn(database, slug, ['city', 'site'], 'stops');
+        return { ...common, entity_id, name: null, location: null };
+      }
+      const point = { longitude: longitude ?? Number.NaN, latitude: latitude ?? Number.NaN };
+      const own = { name: text('stop.name', name ?? '', 1, 200), location: toPoint(point) };
+      return { ...common, entity_id: null, ...own };
+    }),
   );
   const entity = input.slug
     ? { ...NOT_NEW, entity_id: await findRouteId(database, input.slug) }
@@ -1011,13 +1095,21 @@ export async function saveRouteChange(
         .values({ change_id, valid, ...row })
         .onConflict((conflict) => conflict.column('change_id').doUpdateSet({ valid, ...row }))
         .execute();
-      for (const table of ['change_route_leg', 'change_route_state'] as const) {
+      for (const table of [
+        ...(['change_route_leg', 'change_route_state', 'change_route_stop'] as const),
+      ]) {
         await transaction.deleteFrom(table).where('change_id', '=', change_id).execute();
       }
       await transaction
         .insertInto('change_route_leg')
         .values(legs.map((leg) => ({ change_id, ...leg })))
         .execute();
+      if (places.length) {
+        await transaction
+          .insertInto('change_route_stop')
+          .values(places.map((stop) => ({ change_id, ...stop })))
+          .execute();
+      }
       if (!states.length) return;
       await transaction
         .insertInto('change_route_state')
@@ -1025,6 +1117,38 @@ export async function saveRouteChange(
         .execute();
     },
   );
+}
+
+/** It fails if there is no such day. */
+function writeDate(date: HistoricalDate, calendar: Calendar): string {
+  const dating = { first: date, last: date, approximate: false, calendar };
+  toDays(dating);
+  return toEdtf(dating);
+}
+
+/** When each leg of a journey left and arrived, and its years. They go in order in each branch. */
+function toTrips(
+  { from, to, legs }: RouteChangeInput,
+  calendar: Calendar,
+  branches: (string | null)[],
+) {
+  const trips = legs.map(({ departed, arrived }, i) => {
+    if (!departed) throw badInput('Each leg of a journey has its dates', { column: 'legs' });
+    const start = toDate(departed);
+    return {
+      branch: branches[i] ?? null,
+      departed: start,
+      arrived: arrived ? toDate(arrived) : start,
+    };
+  });
+  const whole = (year: number) => ({ year, month: null, day: null });
+  try {
+    scheduleLegs({ first: whole(from), last: whole(to), approximate: false, calendar }, trips);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    throw badInput(`The dates of a leg are wrong: ${error.message}`);
+  }
+  return trips.map((trip) => ({ ...trip, from: trip.departed.year, to: trip.arrived.year }));
 }
 
 const MAX_CARDS = 50;
@@ -1279,15 +1403,13 @@ export async function saveCampaignChange(
   }
   const write = (date: HistoricalDate) =>
     toEdtf({ ...dating, first: date, last: date, approximate: false });
-  const movements = input.movements.map(({ name, line, source }, position) => ({
-    position,
+  const movements = input.movements.map(({ name, line, medium, source }, position) => ({
+    ...{ position, medium: medium ?? ('land' as const) },
     name: name?.trim() ? text('movement.name', name, 1, 200) : null,
     geom: sql<string>`ST_GeomFromGeoJSON(${JSON.stringify(readLine(line))})`,
     departed: write(ways[position]?.departed ?? first),
     arrived: write(ways[position]?.arrived ?? first),
-    source_title: source ? text('movement.source.title', source.title, 1, 300) : null,
-    source_url: source ? readUrl(source.url) || null : null,
-    locator: source ? text('movement.source.locator', source.locator, 0, 300) : null,
+    ...toOwnSource(source),
   }));
   const events = await Promise.all(
     [...new Set(input.events)].map((slug) => findEventId(database, slug, 'events')),
@@ -1769,6 +1891,7 @@ export async function deleteChange(
   const { rows: used } = await sql`
     SELECT FROM change WHERE entity_id = ${id}
     UNION ALL SELECT FROM change_route_state WHERE entity_id = ${id}
+    UNION ALL SELECT FROM change_route_stop WHERE entity_id = ${id}
     LIMIT 1
   `.execute(database);
   if (used.length) throw fail('IN_USE', 'Delete first the other changes to what it adds');

@@ -33,6 +33,7 @@ interface Movement {
   name: string | null;
   /** Longitude and latitude of each point, in degrees, in the direction of the army. */
   line: [number, number][];
+  medium: 'land' | 'sea' | 'river' | 'rail';
   departed: HistoricalDate;
   arrived: HistoricalDate;
   source: string;
@@ -69,7 +70,7 @@ export async function buildCampaigns(database: Database): Promise<CampaignsFile>
       ) AS events,
       (
         SELECT coalesce(json_agg(json_build_object(
-          'name', m.name, 'departed', departed, 'arrived', arrived,
+          'name', m.name, 'medium', medium, 'departed', departed, 'arrived', arrived,
           'line', ST_AsGeoJSON(ST_Simplify(geom, ${TOLERANCE}, true), 4)::json -> 'coordinates',
           'source', source_title, 'reference', source_url, 'locator', m.locator
         ) ORDER BY position), '[]')

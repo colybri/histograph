@@ -1,4 +1,5 @@
 import type { Database, RouteKind } from '@histograph/db';
+import { type Calendar, fromEdtf, type HistoricalDate } from '@histograph/domain';
 import { type RawBuilder, sql } from 'kysely';
 import { isPoint } from './borders.ts';
 import { badInput } from './errors.ts';
@@ -20,6 +21,10 @@ export interface Route extends Period {
   englishName: string | null;
   description: string | null;
   resource: string | null;
+  /** Whether it advances, like a voyage, instead of being in use for some years. */
+  journey: boolean;
+  /** Of the dates of its legs and its stops. */
+  calendar: Calendar;
 }
 
 /** GeoJSON, in degrees. */
@@ -38,20 +43,56 @@ export interface LegDetails {
   /** How thick it is, from 1 to 3. */
   importance: number;
 }
+export interface OwnSource {
+  title: string;
+  url: string | null;
+  locator: string;
+}
 export interface RouteLeg extends Period, LegDetails {
   line: LineString;
+  /** In Spanish. The ones with the same one go together. */
+  branch: string | null;
+  stage: string | null;
+  /** Only in a journey. */
+  departed: HistoricalDate | null;
+  arrived: HistoricalDate | null;
+  /** Nothing for the one of the route. */
+  source: OwnSource | null;
 }
+export const PARTICIPANT_ROLES = [
+  ...(['controlled', 'built', 'promoted', 'travelled', 'suffered'] as const),
+];
+export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number];
+/** Who took part in it: a state, or a person or a people by their name. */
 export interface RouteState extends Period {
-  /** Nothing if it is no longer on the map. */
+  /** Nothing if it is not a state, or if it is no longer on the map. */
   slug: string | null;
   /** The change that adds it, if it is not on the map yet. */
   addedBy: string | null;
   name: string;
+  /** Whether it is only a name, and not a state. */
+  isNamed: boolean;
+  /** Nothing if nobody has said it. */
+  role: ParticipantRole | null;
+}
+export type StopRole = 'origin' | 'stop' | 'destination';
+export interface RouteStop {
+  role: StopRole;
+  /** The ones of its city or its site, if it is one of the map. */
+  slug: string | null;
+  addedBy: string | null;
+  isNamed: boolean;
+  name: string;
+  /** Nothing if its city is no longer on the map. */
+  longitude: number | null;
+  latitude: number | null;
+  date: HistoricalDate | null;
 }
 
 const select = sql`
   SELECT version_id AS id, slug, kind, subtype, subtype_name AS "subtypeName",
     other_kinds AS "otherKinds", name_es AS name, name_en AS "englishName", description, resource,
+    journey, calendar,
     ${years(sql`valid`)}
   FROM route
 `;
@@ -80,11 +121,25 @@ async function legs(
   valid: RawBuilder<unknown>,
   from: RawBuilder<unknown>,
 ): Promise<RouteLeg[]> {
-  const { rows } = await sql<Period & LegDetails & { line: string }>`
-    SELECT ST_AsGeoJSON(geom, 5) AS line, medium, certainty, direction, importance, ${years(valid)} FROM ${from} ORDER BY position
+  const { rows } = await sql<
+    Omit<RouteLeg, 'line' | 'departed' | 'arrived'> &
+      Record<'line', string> &
+      Record<'departed' | 'arrived', string | null>
+  >`
+    SELECT ST_AsGeoJSON(geom, 5) AS line, medium, certainty, direction, importance, branch, stage,
+      departed, arrived, CASE WHEN source_title IS NOT NULL THEN
+        json_build_object('title', source_title, 'url', source_url, 'locator', locator) END AS source,
+      ${years(valid)}
+    FROM ${from} ORDER BY position
   `.execute(database);
-  return rows.map(({ line, ...row }) => ({ ...toPeriod(row), line: JSON.parse(line) }));
+  return rows.map(({ line, departed, arrived, ...row }) => ({
+    ...{ ...toPeriod(row), line: JSON.parse(line) },
+    ...{ departed: readDate(departed), arrived: readDate(arrived) },
+  }));
 }
+
+/** The calendar does not change what is written. */
+const readDate = (text: string | null) => (text ? fromEdtf(text, 'julian').first : null);
 
 export const statesOfRoute = (database: Database, version: string) =>
   states(database, sql`s.valid`, sql`route_state s WHERE version_id = ${version}`);
@@ -102,17 +157,47 @@ async function states(
 ): Promise<RouteState[]> {
   const { rows } = await sql<RouteState>`
     SELECT e.slug, adding.id AS "addedBy",
-      coalesce(name_of(e.id, 'es'), name_of(e.id, 'en'), e.slug, adding.new_name_es, '') AS name, linked.*
-    FROM (SELECT position, s.entity_id AS own, current_entity(s.entity_id) AS entity, ${years(valid)} FROM ${from}) AS linked
+      coalesce(linked.written, name_of(e.id, 'es'), name_of(e.id, 'en'), e.slug, adding.new_name_es, '') AS name,
+      linked.written IS NOT NULL AS "isNamed", linked.*
+    FROM (
+      SELECT position, s.entity_id AS own, current_entity(s.entity_id) AS entity,
+        s.name AS written, s.role, ${years(valid)}
+      FROM ${from}
+    ) AS linked
     LEFT JOIN entity e ON e.id = linked.entity
     -- What a change adds takes its id.
     LEFT JOIN change adding ON adding.id = linked.own AND e.id IS NULL
       AND adding.new_name_es IS NOT NULL
     ORDER BY position
   `.execute(database);
-  return rows.map(({ slug, addedBy, name, from: first, to }) =>
-    toPeriod({ slug, addedBy, name, from: first, to }),
+  return rows.map(({ slug, addedBy, name, isNamed, role, from: first, to }) =>
+    toPeriod({ slug, addedBy, name, isNamed, role, from: first, to }),
   );
+}
+
+export const stopsOfRoute = (database: Database, version: string) =>
+  stops(database, sql`route_stop WHERE version_id = ${version}`);
+export const stopsOfRouteChange = (database: Database, change: string) =>
+  stops(database, sql`change_route_stop WHERE change_id = ${change}`);
+
+async function stops(database: Database, from: RawBuilder<unknown>): Promise<RouteStop[]> {
+  const { rows } = await sql<Omit<RouteStop, 'date'> & { dated: string | null }>`
+    SELECT own.role, own.dated, e.slug, adding.id AS "addedBy", own.name IS NOT NULL AS "isNamed",
+      coalesce(own.name, name_of(e.id, 'es'), name_of(e.id, 'en'), e.slug, adding.new_name_es, '') AS name,
+      ST_X(place.location) AS longitude, ST_Y(place.location) AS latitude
+    FROM (SELECT *, current_entity(entity_id) AS entity FROM ${from}) AS own
+    LEFT JOIN entity e ON e.id = own.entity
+    -- What a change adds takes its id.
+    LEFT JOIN change adding ON adding.id = own.entity_id AND e.id IS NULL
+      AND adding.new_name_es IS NOT NULL
+    CROSS JOIN LATERAL (SELECT coalesce(
+      own.location,
+      (SELECT location FROM city WHERE city.entity_id = e.id LIMIT 1),
+      (SELECT location FROM change_city WHERE change_id = adding.id)
+    ) AS location) AS place
+    ORDER BY position
+  `.execute(database);
+  return rows.map(({ dated, ...stop }) => ({ ...stop, date: readDate(dated) }));
 }
 
 /** For each leg. The longest river of the map of today has fewer. */

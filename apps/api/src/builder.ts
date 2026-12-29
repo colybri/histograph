@@ -23,8 +23,9 @@ export interface Context {
 /**
  * What one operation may ask for. Each field costs 1, and the fields inside a list count once
  * per element: 10 unless the field says otherwise, so a list with a page size must declare it.
+ * The breadth counts the fields of every type of change, although each one is only of one.
  */
-const limits = { depth: 10, breadth: 200, complexity: 5000 };
+const limits = { depth: 10, breadth: 300, complexity: 5000 };
 
 export const complexity = {
   limit: limits,

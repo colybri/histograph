@@ -153,11 +153,16 @@ export const sideColour = (side: number): string => SIDES[(side - 1) % SIDES.len
 /** Of the arrow of an army: the one of its side, or the ink if it has none, which is 0. */
 export const armyColour = (side: number, theme: Theme): string =>
   side > 0 ? sideColour(side) : PALETTES[theme].ink;
+/** Each side with its colour, for a `match`. */
+export const SIDE_COLOURS = Array.from({ length: MAX_SIDES }, (_, i) => [
+  i + 1,
+  sideColour(i + 1),
+]).flat();
 /** Of the way of an army: the one of its side, or the ink if it has none, which is 0. */
 export const wayColour = [
   'match',
   ['get', 'side'],
-  ...Array.from({ length: MAX_SIDES }, (_, i) => [i + 1, sideColour(i + 1)]).flat(),
+  ...SIDE_COLOURS,
   themed('ink'),
 ] as unknown as ExpressionSpecification;
 
@@ -182,7 +187,7 @@ export const borderColour = whenLit(themed('lit'), byTheme(byColour(LIGHTNESS), 
 export const shownColour = [
   'match',
   ['coalesce', ['feature-state', 'side'], 0],
-  ...Array.from({ length: MAX_SIDES }, (_, i) => [i + 1, sideColour(i + 1)]).flat(),
+  ...SIDE_COLOURS,
   territoryColour,
 ] as unknown as ExpressionSpecification;
 
