@@ -153,11 +153,16 @@ export interface PlaceName {
 /** Each one has its own layer. */
 export type PlaceNameKind = 'toponyms' | 'ethnonyms';
 
-/** A road, a river or a trade route. */
+/** A route of one of the six classes, or a river. */
 export interface Route {
   slug: string;
   name: string;
+  /** The one that gives it its colour. */
   kind: RouteKind;
+  /** What it is inside its class. */
+  subtype: string | null;
+  /** It also shows with their layers. */
+  otherKinds: RouteKind[];
   /** Not in the files of before it existed. */
   description?: string | null;
   /** The main thing that was taken along it. */
@@ -165,13 +170,30 @@ export interface Route {
   from: number;
   to: number;
   /** Lines with their own years. */
-  legs: { line: [longitude: number, latitude: number][]; from: number; to: number }[];
+  legs: Leg[];
   /** The ones that it belonged to, or that used it. */
   states: { slug: string; name: string; from: number; to: number }[];
   source: string;
   reference: string | null;
 }
-export type RouteKind = 'road' | 'river' | 'trade';
+export type RouteClass = 'trade' | 'military' | 'exploration' | 'migration' | 'cultural' | 'road';
+export type RouteKind = RouteClass | 'river';
+export interface Leg {
+  line: [longitude: number, latitude: number][];
+  from: number;
+  to: number;
+  medium: 'land' | 'sea' | 'river' | 'rail';
+  certainty: 'known' | 'approximate' | 'supposed';
+  /** As its line goes, or the other way. */
+  direction: 'forward' | 'backward' | 'both' | 'none';
+  /** From 1 to 3. */
+  importance: number;
+}
+/** What the files of before the classes do not say. */
+const OLD_ROUTE = { subtype: null, otherKinds: [] };
+const OLD_LEG = {
+  ...{ medium: 'land', certainty: 'approximate', direction: 'none', importance: 2 },
+} as const;
 
 /** What happened in an approximate point, on a date as exact as its source. */
 export interface HistoricalEvent extends Dating {
@@ -349,8 +371,13 @@ export const fetchPlaceNames = async (
   kind: PlaceNameKind,
 ): Promise<PlaceName[]> => (manifest[kind] ? fetchJson(`${tilesUrl}/${manifest[kind]}`) : []);
 
-export const fetchRoutes = async (tilesUrl: string, { routes }: Manifest): Promise<Route[]> =>
-  routes ? fetchJson(`${tilesUrl}/${routes}`) : [];
+export async function fetchRoutes(tilesUrl: string, { routes }: Manifest): Promise<Route[]> {
+  const found: Route[] = routes ? await fetchJson(`${tilesUrl}/${routes}`) : [];
+  return found.map((route) => ({
+    ...{ ...OLD_ROUTE, ...route },
+    legs: route.legs.map((leg) => ({ ...OLD_LEG, ...leg })),
+  }));
+}
 
 /** In the order in which they happened. */
 export const fetchEvents = async (

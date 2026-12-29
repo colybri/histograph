@@ -35,10 +35,14 @@ interface Palette {
   /** Of the names of places and of peoples, to tell them from the ones of states and cities. */
   toponyms: string;
   ethnonyms: string;
-  /** Of the routes. The lines of each kind are also different, without counting on the colour. */
+  /** Of the classes of routes, which also have a mark each, without counting on the colour. */
+  trade: string;
+  military: string;
+  exploration: string;
+  migration: string;
+  cultural: string;
   road: string;
   river: string;
-  trade: string;
   /** Of the marks of the events, whose drawings tell their kinds apart. */
   event: string;
   shadow: string;
@@ -62,9 +66,13 @@ export const PALETTES: Record<Theme, Palette> = {
     halo: 'rgba(255, 255, 255, 0.88)',
     toponyms: '#7a3d0c',
     ethnonyms: '#4b2c83',
-    road: '#8a2b12',
+    trade: '#8a5200',
+    military: '#a3142e',
+    exploration: '#1d6b35',
+    migration: '#5b2a9c',
+    cultural: '#a81e72',
+    road: '#3d3d3d',
     river: '#14507a',
-    trade: '#6b4a00',
     event: '#9c1236',
     shadow: 'rgba(22, 32, 42, 0.6)',
     highlight: 'rgba(255, 255, 255, 0.6)',
@@ -82,9 +90,13 @@ export const PALETTES: Record<Theme, Palette> = {
     halo: 'rgba(23, 18, 31, 0.82)',
     toponyms: '#ffe2b8',
     ethnonyms: '#d9c6ff',
-    road: '#ffb08f',
-    river: '#8fd0f5',
     trade: '#ffd86b',
+    military: '#ff8f85',
+    exploration: '#7fe0a0',
+    migration: '#c9b0ff',
+    cultural: '#ff9fd6',
+    road: '#e6e6ee',
+    river: '#8fd0f5',
     event: '#ff9d7d',
     shadow: 'rgba(10, 6, 16, 0.85)',
     highlight: 'rgba(255, 240, 230, 0.3)',
@@ -138,6 +150,9 @@ export const MAX_SIDES = 10;
 const SIDES = ['#2b6496', '#b23a24', '#4f7a34', '#7b4f93', '#b07a1c', '#3f7f7c'];
 /** Counting from 1. */
 export const sideColour = (side: number): string => SIDES[(side - 1) % SIDES.length] ?? INK;
+/** Of the arrow of an army: the one of its side, or the ink if it has none, which is 0. */
+export const armyColour = (side: number, theme: Theme): string =>
+  side > 0 ? sideColour(side) : PALETTES[theme].ink;
 /** Of the way of an army: the one of its side, or the ink if it has none, which is 0. */
 export const wayColour = [
   'match',

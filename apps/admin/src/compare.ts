@@ -338,21 +338,36 @@ function comparePlaceName(
 }
 
 type Route = NonNullable<RouteQuery['route']>;
+const describeLeg = ({ medium, certainty, direction, importance }: Route['legs'][number]) =>
+  [
+    ...[t.legMediums[medium], t.legCertainties[certainty], t.legDirections[direction]],
+    t.legImportances[importance as 1 | 2 | 3],
+  ]
+    .join(', ')
+    .toLowerCase();
 function compareRoute(
   change: ChangeOf<'RouteChange'>,
   now: RouteQuery['route'] | undefined,
 ): Row[] {
   const { routeKind: kind, routeName: name, routeEnglishName: englishName, holds } = change;
-  const next = { ...change, kind, name, englishName, description: change.routeDescription };
+  const next = {
+    ...{ ...change, kind, name, englishName, description: change.routeDescription },
+    ...{ subtype: change.routeSubtype, subtypeName: change.routeSubtypeName },
+  };
   const rows = rowsOf<Route>(now, holds ? next : null, (one) => [
     [t.routeKind, t.routeKinds[one.kind]],
+    [t.routeSubtype, one.subtypeName],
+    [t.otherKinds, lines(one.otherKinds.map((other) => t.routeKinds[other])) || null],
     [t.spanishName, one.name],
     [t.englishName, one.englishName || null],
     [t.resource, one.resource || null],
     [t.import.fields.description, one.description || null],
     [t.years, period(one)],
     [t.routeStates, lines(one.states.map((state) => state.name + some(state, one)))],
-    [t.legs, lines(one.legs.map((leg, i) => `${t.leg} ${i + 1}${some(leg, one)}`))],
+    [
+      t.legs,
+      lines(one.legs.map((leg, i) => `${t.leg} ${i + 1}${some(leg, one)}: ${describeLeg(leg)}`)),
+    ],
   ]);
   const shape = (one?: Pick<Route, 'legs'> | null) => one?.legs.map(({ line }) => line);
   return withShape(rows, t.legs, shape(now), shape(change));

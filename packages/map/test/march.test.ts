@@ -8,6 +8,7 @@ import {
   dateIn,
   doneBy,
   eventsOf,
+  headsOf,
   marchOf,
   secondsFor,
   sideOf,
@@ -17,6 +18,21 @@ import {
 const date = (year: number, month: number | null = null, day: number | null = null) => ({
   ...{ year, month, day },
 });
+it('puts the heads of a leg at the ends that it reaches', () => {
+  const east: [number, number][] = [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+  ];
+  expect(headsOf(east, 'none')).toEqual([]);
+  expect(headsOf(east, 'forward')).toEqual([{ point: [2, 0], bearing: 90 }]);
+  expect(headsOf(east, 'backward')).toEqual([{ point: [0, 0], bearing: -90 }]);
+  expect(headsOf(east, 'both').map(({ point }) => point)).toEqual([
+    [2, 0],
+    [0, 0],
+  ]);
+});
+
 const dating = (first = date(-217), last = date(-200)) => ({
   ...{ first, last, approximate: false, calendar: 'julian' as const },
 });

@@ -109,6 +109,12 @@ import {
 } from './relation-types.ts';
 import { findResource, listResources, type Resource, resourceOfChange } from './resources.ts';
 import {
+  addRouteSubtype,
+  deleteRouteSubtype,
+  listRouteSubtypes,
+  type RouteSubtype,
+} from './route-subtypes.ts';
+import {
   findRoute,
   legsOfRoute,
   legsOfRouteChange,
@@ -920,17 +926,69 @@ builder.objectRef<ResourceChange>('ResourceChange').implement({
 
 const RouteKindType = builder.enumType('RouteKind', {
   values: {
-    ROAD: { value: 'road' },
-    RIVER: { value: 'river', description: 'The only one that can have no states.' },
-    TRADE: { value: 'trade', description: 'A trade route.' },
+    TRADE: { value: 'trade', description: 'Trade and economy.' },
+    MILITARY: {
+      value: 'military',
+      description: 'Such as a supply line. The way of an army is a campaign.',
+    },
+    EXPLORATION: { value: 'exploration', description: 'Exploration and discovery.' },
+    MIGRATION: { value: 'migration', description: 'Movements of people.' },
+    CULTURAL: { value: 'cultural', description: 'Of culture, religion or pilgrimage.' },
+    ROAD: {
+      value: 'road',
+      description: 'All that is transport and communication: a road, a railway, a canal.',
+    },
+    RIVER: {
+      value: 'river',
+      description: 'It is not a route and has no class. The only one that can have no states.',
+    },
   },
 } as const);
+const RouteSubtypeType = builder.objectRef<RouteSubtype>('RouteSubtype').implement({
+  description: 'What a route can be inside its class.',
+  fields: (t) => ({
+    code: t.exposeString('code'),
+    kind: t.field({ type: RouteKindType, resolve: ({ kind }) => kind }),
+    name: t.exposeString('name', { description: 'In Spanish: "Trashumancia".' }),
+    custom: t.exposeBoolean('custom', { description: 'Whether a member added it.' }),
+  }),
+});
+const LegMedium = builder.enumType('LegMedium', {
+  description: 'What a leg goes over.',
+  values: {
+    LAND: { value: 'land' },
+    SEA: { value: 'sea' },
+    RIVER: { value: 'river' },
+    RAIL: { value: 'rail' },
+  },
+} as const);
+const LegCertainty = builder.enumType('LegCertainty', {
+  description: 'How much is known of where a leg went.',
+  values: {
+    KNOWN: { value: 'known' },
+    APPROXIMATE: { value: 'approximate' },
+    SUPPOSED: { value: 'supposed', description: 'It may not have been there.' },
+  },
+} as const);
+const LegDirection = builder.enumType('LegDirection', {
+  values: {
+    FORWARD: { value: 'forward', description: 'As its line is drawn.' },
+    BACKWARD: { value: 'backward' },
+    BOTH: { value: 'both' },
+    NONE: { value: 'none', description: 'Nobody has said it, or it does not matter.' },
+  },
+} as const);
+const IMPORTANCE = 'How thick the map draws it: 1 the least, and 3 the most.';
 const RouteLegType = builder.objectRef<RouteLeg>('RouteLeg').implement({
   description: `A part of the route, in some of its years. ${YEAR}`,
   fields: (t) => ({
     line: t.field({ type: LineStringType, resolve: ({ line }) => line }),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
+    medium: t.field({ type: LegMedium, resolve: ({ medium }) => medium }),
+    certainty: t.field({ type: LegCertainty, resolve: ({ certainty }) => certainty }),
+    direction: t.field({ type: LegDirection, resolve: ({ direction }) => direction }),
+    importance: t.exposeInt('importance', { description: IMPORTANCE }),
   }),
 });
 const RouteStateType = builder.objectRef<RouteState>('RouteState').implement({
@@ -950,11 +1008,20 @@ const RouteStateType = builder.objectRef<RouteState>('RouteState').implement({
     to: t.exposeInt('to'),
   }),
 });
+const SUBTYPE = 'One of the codes in `routeSubtypes`, of its class.';
+const OTHER_KINDS = 'The other classes that it also belongs to. A river has none.';
 const RouteType = builder.objectRef<Route>('Route').implement({
-  description: `A road, a river or a trade route. ${YEAR}`,
+  description: `A route of one of the six classes, or a river. ${YEAR}`,
   fields: (t) => ({
     slug: t.exposeString('slug'),
     kind: t.field({ type: RouteKindType, resolve: ({ kind }) => kind }),
+    subtype: t.exposeString('subtype', { nullable: true, description: SUBTYPE }),
+    subtypeName: t.exposeString('subtypeName', { nullable: true, description: 'In Spanish.' }),
+    otherKinds: t.field({
+      type: [RouteKindType],
+      description: OTHER_KINDS,
+      resolve: ({ otherKinds }) => otherKinds,
+    }),
     name: t.exposeString('name', { description: 'In Spanish.' }),
     englishName: t.exposeString('englishName', { nullable: true }),
     description: t.exposeString('description', { nullable: true, description: 'In Spanish.' }),
@@ -981,6 +1048,16 @@ builder.objectRef<RouteChange>('RouteChange').implement({
   interfaces: [ChangeType],
   fields: (t) => ({
     routeKind: t.field({ type: RouteKindType, resolve: ({ routeKind }) => routeKind }),
+    routeSubtype: t.exposeString('routeSubtype', { nullable: true, description: SUBTYPE }),
+    routeSubtypeName: t.exposeString('routeSubtypeName', {
+      nullable: true,
+      description: 'In Spanish.',
+    }),
+    otherKinds: t.field({
+      type: [RouteKindType],
+      description: OTHER_KINDS,
+      resolve: ({ otherKinds }) => otherKinds,
+    }),
     routeName: t.exposeString('routeName', { description: 'In Spanish.' }),
     routeEnglishName: t.exposeString('routeEnglishName', { nullable: true }),
     routeDescription: t.exposeString('routeDescription', {
@@ -1610,6 +1687,10 @@ const RouteLegInput = builder.inputType('RouteLegInput', {
     line: t.field({ type: LineStringType, required: true }),
     from: t.int({ description: 'Nothing for the first year of the route.' }),
     to: t.int({ description: 'Nothing for the last one.' }),
+    medium: t.field({ type: LegMedium, description: 'By land without it, and a river by itself.' }),
+    certainty: t.field({ type: LegCertainty, description: 'Approximate without it.' }),
+    direction: t.field({ type: LegDirection, description: 'None without it.' }),
+    importance: t.int({ description: `${IMPORTANCE} 2 without it.` }),
   }),
 });
 const RouteStateInput = builder.inputType('RouteStateInput', {
@@ -1624,6 +1705,8 @@ const RouteChangeInput = builder.inputType('RouteChangeInput', {
   fields: (t) => ({
     slug: t.string({ description: 'Nothing for a new one.' }),
     kind: t.field({ type: RouteKindType, required: true }),
+    subtype: t.string({ description: `${SUBTYPE} Its name also works.` }),
+    otherKinds: t.field({ type: [RouteKindType], description: OTHER_KINDS }),
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string(),
     description: t.string({ description: 'In Spanish.' }),
@@ -2118,6 +2201,10 @@ builder.queryType({
       args: { slug: t.arg.string({ required: true }) },
       resolve: (_root, { slug }, { database }) => findRoute(database, slug),
     }),
+    routeSubtypes: t.field({
+      type: [RouteSubtypeType],
+      resolve: (_root, _args, { database }) => listRouteSubtypes(database),
+    }),
     events: t.field({
       type: [EventType],
       description: 'Of all the years, by name.',
@@ -2473,6 +2560,27 @@ builder.mutationType({
       resolve: (_root, { code }, { viewer, database }) => {
         requireRole(viewer, 'admin');
         return deleteRelationType(database, code);
+      },
+    }),
+    addRouteSubtype: t.field({
+      type: RouteSubtypeType,
+      description: 'Only for administrators.',
+      args: {
+        kind: t.arg({ type: RouteKindType, required: true }),
+        name: t.arg.string({ required: true, description: 'In Spanish.' }),
+      },
+      resolve: (_root, { kind, name }, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return addRouteSubtype(database, kind, name);
+      },
+    }),
+    deleteRouteSubtype: t.field({
+      type: 'String',
+      description: 'Only one that a member added and nobody has used. Returns its code.',
+      args: { code: t.arg.string({ required: true }) },
+      resolve: (_root, { code }, { viewer, database }) => {
+        requireRole(viewer, 'admin');
+        return deleteRouteSubtype(database, code);
       },
     }),
     addMember: t.field({

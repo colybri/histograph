@@ -40,8 +40,13 @@ it('keeps in the address the layers that are off', () => {
   ]);
   expect(writeHidden('?year=117&without=cities', OFF_AT_FIRST)).toBe('?year=117');
   // The ones that start off are in the address when they are on.
-  expect(readHidden('?with=toponyms')).toEqual(['ethnonyms', 'routes', 'events']);
-  expect(writeHidden('?year=117', ['cities', 'ethnonyms', 'routes', 'events'])).toBe(
+  const [, ...others] = OFF_AT_FIRST;
+  expect(readHidden('?with=toponyms')).toEqual(others);
+  // There can be links from when one layer had all the routes and the rivers.
+  expect(readHidden('?with=routes')).toEqual(['toponyms', 'ethnonyms', 'events']);
+  expect(readHidden('?with=routes-trade')).not.toContain('routes-trade');
+  expect(readHidden('?with=routes-trade')).toContain('routes-road');
+  expect(writeHidden('?year=117', ['cities', ...others])).toBe(
     '?year=117&without=cities&with=toponyms',
   );
   expect(writeHidden('?with=toponyms', OFF_AT_FIRST)).toBe('?');

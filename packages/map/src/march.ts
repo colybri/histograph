@@ -1,5 +1,5 @@
 import { type Dating, dateOfDay, daysOf, type HistoricalDate, type Span } from '@histograph/domain';
-import type { Campaign, HistoricalEvent, War } from './data.ts';
+import type { Campaign, HistoricalEvent, Leg, War } from './data.ts';
 import { partsOf } from './war-card.tsx';
 
 type Point = [longitude: number, latitude: number];
@@ -92,6 +92,25 @@ export function advance(
   }
   return { line: done, bearing: bearing(line.at(-2) ?? start, line.at(-1) ?? start) };
 }
+
+/** Where the heads of the arrow of a leg go: at the end that it reaches, or at both. */
+export function headsOf(
+  line: readonly Point[],
+  direction: Leg['direction'],
+): { point: Point; bearing: number }[] {
+  const ways = [
+    ...(direction === 'forward' || direction === 'both' ? [line] : []),
+    ...(direction === 'backward' || direction === 'both' ? [line.toReversed()] : []),
+  ];
+  return ways.flatMap((way) => {
+    const [point, whole] = [way.at(-1), advance(way, 1)];
+    return point && whole ? [{ point, bearing: whole.bearing }] : [];
+  });
+}
+
+/** Only to compare it with others. */
+export const lengthOf = (line: readonly Point[]): number =>
+  line.slice(1).reduce((sum, point, i) => sum + distance(line[i] ?? point, point), 0);
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 /** Only to compare the parts of a line, so the Earth can be flat around each one. */

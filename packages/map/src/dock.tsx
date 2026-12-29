@@ -1,7 +1,14 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useState } from 'react';
-import { LAYERS, type Layer } from './address.ts';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { LAYERS, type Layer, layerOfRoute, ROUTE_CLASSES } from './address.ts';
 import type { Epoch, Territory } from './data.ts';
-import { IconButton } from './icons.tsx';
+import { Icon, IconButton, LAYER_PATHS, PATHS } from './icons.tsx';
 import type { Silhouette } from './silhouettes.ts';
 import { colourOf } from './style.ts';
 import { t } from './text.ts';
@@ -9,7 +16,10 @@ import { t } from './text.ts';
 /** The same as in the styles. */
 const NARROW = '(width < 700px)';
 
-type Open = 'states' | 'events' | 'layers' | 'about';
+type Open = 'states' | 'events' | 'layers' | 'routes' | 'about';
+const ROUTES: readonly Layer[] = ROUTE_CLASSES.map(layerOfRoute);
+/** What has its own icon. The classes of routes share one. */
+const ALONE = LAYERS.filter((layer) => !ROUTES.includes(layer));
 
 interface Props {
   tilesUrl: string;
@@ -52,6 +62,7 @@ export function Dock(props: Props) {
         {open === 'states' && territories && <States {...props} territories={territories} />}
         {open === 'events' && <div className="atlas-panel atlas-pop">{events}</div>}
       </div>
+      {open === 'routes' && <RouteLayers {...props} onBack={() => setOpen('layers')} />}
       {open === 'about' && <p className="atlas-panel atlas-pop">{t.approximate}</p>}
       {territories && territories.length > 0 && (
         <IconButton
@@ -62,18 +73,33 @@ export function Dock(props: Props) {
       )}
       {events && <IconButton icon="history" label={t.allEvents} {...control('events')} />}
       <div className="atlas-layers">
-        {open === 'layers' &&
-          LAYERS.map((layer) => (
+        {open === 'layers' && (
+          <>
+            {ALONE.map((layer) => (
+              <IconButton
+                key={layer}
+                above
+                icon={layer}
+                label={t.layer[layer]}
+                aria-pressed={!hidden.includes(layer)}
+                onClick={() => onToggle(layer, hidden.includes(layer))}
+              />
+            ))}
             <IconButton
-              key={layer}
+              icon="routes"
               above
-              icon={layer}
-              label={t.layer[layer]}
-              aria-pressed={!hidden.includes(layer)}
-              onClick={() => onToggle(layer, hidden.includes(layer))}
+              label={t.routes}
+              aria-expanded={false}
+              onClick={() => setOpen('routes')}
             />
-          ))}
-        <IconButton icon="layers" label={t.layers} {...control('layers')} />
+          </>
+        )}
+        <IconButton
+          icon="layers"
+          label={t.layers}
+          aria-expanded={open === 'layers' || open === 'routes'}
+          onClick={() => setOpen(open === 'layers' || open === 'routes' ? undefined : 'layers')}
+        />
       </div>
       <IconButton icon="info" label={t.about} {...control('about')} />
       <div className="atlas-zoom">
@@ -81,6 +107,65 @@ export function Dock(props: Props) {
         <IconButton icon="minus" label={t.zoomOut} onClick={() => onZoom(-1)} />
       </div>
     </div>
+  );
+}
+
+/** The classes of routes, and what their lines mean. */
+function RouteLayers({ hidden, onToggle, onBack }: Props & { onBack: () => void }) {
+  const back = useRef<HTMLButtonElement>(null);
+  // What opened it is no longer there.
+  useEffect(() => back.current?.focus(), []);
+  const button = (layer: Layer) => (
+    <button
+      type="button"
+      aria-pressed={!hidden.includes(layer)}
+      onClick={() => onToggle(layer, hidden.includes(layer))}
+    >
+      <Icon path={LAYER_PATHS[layer]} />
+      {t.layer[layer]}
+    </button>
+  );
+  return (
+    <section className="atlas-panel atlas-pop atlas-routes" aria-label={t.routes}>
+      <button type="button" className="atlas-back" ref={back} onClick={onBack}>
+        <Icon path={PATHS.back} />
+        {t.layers}
+      </button>
+      <ul>
+        {ROUTE_CLASSES.map((kind) => (
+          <li key={kind}>{button(layerOfRoute(kind))}</li>
+        ))}
+      </ul>
+      {/* The way of an army is a campaign, and is with its war. */}
+      <p>{t.armies}</p>
+      {button('events')}
+      <ul className="atlas-legend">
+        {(['land', 'water', 'vague', 'way', 'thick'] as const).map((line) => (
+          <li key={line}>
+            <LegendLine line={line} />
+            {t.routeLegend[line]}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function LegendLine({ line }: { line: keyof typeof t.routeLegend }) {
+  const width = line === 'thick' ? 5 : 2.4;
+  return (
+    <svg viewBox="0 0 40 12" width="40" height="12" aria-hidden="true" stroke="currentColor">
+      {line === 'vague' && (
+        <path d="M4 6h32" strokeWidth="9" strokeLinecap="round" opacity="0.25" />
+      )}
+      <path
+        d={line === 'way' ? 'M2 6h30' : 'M2 6h36'}
+        strokeWidth={width}
+        strokeDasharray={line === 'water' ? '6 3.5' : undefined}
+        opacity={line === 'vague' ? 0.6 : 1}
+      />
+      {line === 'way' && <path d="M29 1.5l9 4.5-9 4.5z" fill="currentColor" stroke="none" />}
+    </svg>
   );
 }
 

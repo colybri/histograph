@@ -217,15 +217,36 @@
     "sea": { "group": "lugares", "text": "El mar, para recortar lo que se dibuja en el panel." },
     "route_version": {
       "group": "rutas",
-      "text": "Una vía, un río o una ruta comercial.",
+      "text": "Una ruta de una de las seis clases, o un río.",
       "columns": {
         "route_id": "La ruta, que es la misma en todas sus versiones.",
-        "kind": "Qué es: vía, río o ruta comercial.",
+        "kind": "Su clase, que le da el color: comercial, militar, de exploración, migratoria, cultural o de transporte (road). Un río no tiene clase, y es river.",
+        "subtype": "Qué es dentro de su clase, como una calzada.",
+        "other_kinds": "Las otras clases a las que también pertenece. Un río no tiene.",
         "description": "Lo que dice su ficha, en español.",
         "resource": "Lo que más se llevaba por ella, en español."
       }
     },
-    "route_leg": { "group": "rutas", "text": "Un tramo de una ruta: una línea con sus años." },
+    "route_subtype": {
+      "group": "rutas",
+      "text": "Lo que puede ser una ruta dentro de su clase. Los administradores añaden los que faltan.",
+      "columns": {
+        "code": "Con lo que se guarda en cada ruta.",
+        "kind": "La clase a la que pertenece.",
+        "name": "Nombre, en español.",
+        "custom": "Si lo añadió un miembro. Los demás no se pueden borrar."
+      }
+    },
+    "route_leg": {
+      "group": "rutas",
+      "text": "Un tramo de una ruta: una línea con sus años.",
+      "columns": {
+        "medium": "Por dónde va: por tierra, por mar, por río o en ferrocarril.",
+        "certainty": "Si su trazado es conocido, aproximado o supuesto.",
+        "direction": "Hacia dónde va: como se dibujó la línea, al revés, los dos sentidos o ninguno.",
+        "importance": "Su grosor en el mapa: 1, el menor, y 3, el mayor."
+      }
+    },
     "route_state": {
       "group": "rutas",
       "text": "Un estado o una región asociados a una ruta. Solo un río puede no tener ninguno."
@@ -234,7 +255,10 @@
       "group": "rutas",
       "text": "La versión actual de cada ruta.",
       "columns": {
-        "kind": "Qué es.",
+        "kind": "Su clase, o river si es un río.",
+        "subtype": "Qué es dentro de su clase.",
+        "subtype_name": "El nombre de ese subtipo, en español.",
+        "other_kinds": "Las otras clases a las que también pertenece.",
         "description": "Lo que dice su ficha.",
         "resource": "Lo que más se llevaba por ella."
       }
@@ -561,7 +585,9 @@
       "group": "cambios",
       "text": "Todo lo que el mapa tendrá de una ruta.",
       "columns": {
-        "kind": "Vía, río o ruta comercial.",
+        "kind": "Su clase, o river si es un río.",
+        "subtype": "Qué es dentro de su clase.",
+        "other_kinds": "Las otras clases a las que también pertenece.",
         "description": "Lo que dirá su ficha.",
         "resource": "Lo que más se llevaba por ella."
       }
@@ -569,7 +595,13 @@
     "change_route_leg": {
       "group": "cambios",
       "text": "Sus tramos.",
-      "columns": { "valid": "Sus años. Vacío para todos los de la ruta." }
+      "columns": {
+        "valid": "Sus años. Vacío para todos los de la ruta.",
+        "medium": "Por dónde va.",
+        "certainty": "Cuánto se sabe de su trazado.",
+        "direction": "Hacia dónde va.",
+        "importance": "Su grosor en el mapa, de 1 a 3."
+      }
     },
     "change_route_state": {
       "group": "cambios",
@@ -805,8 +837,8 @@
     {
       "id": "rutas",
       "title": "Rutas",
-      "text": "Una ruta se compone de tramos, y tanto los tramos como los estados pueden tener sus propios años.",
-      "columns": [["route_leg", "route_version"], ["route_state"], ["entity"]]
+      "text": "Una ruta tiene una clase y, si se sabe, un subtipo. Se compone de tramos, y tanto los tramos como los estados pueden tener sus propios años.",
+      "columns": [["route_leg", "route_subtype"], ["route_version"], ["route_state"], ["entity"]]
     },
     {
       "id": "recursos",
@@ -935,7 +967,7 @@
       "change": ["change_route", "change_route_leg", "change_route_state"],
       "version": ["route_version", "route_leg", "route_state"],
       "view": ["route"],
-      "map": "Rutas"
+      "map": "Rutas y ríos"
     },
     {
       "editor": "Guerra",
@@ -1017,8 +1049,14 @@
       "ruta": {
         "name": "Ruta",
         "state": "done",
-        "text": "Una vía, un río o una ruta comercial.",
-        "rows": [["Tipo", "1"], ["Tramos con años", "1..n"], ["Asociada a", "0..n", "estado"]]
+        "text": "De una de las seis clases. Los ríos se guardan igual, pero no tienen clase.",
+        "rows": [
+          ["Clase", "1"],
+          ["Otras clases", "0..n"],
+          ["Subtipo", "0..1"],
+          ["Tramos con años", "1..n"],
+          ["Asociada a", "0..n", "estado"]
+        ]
       },
       "recurso": {
         "name": "Recurso",

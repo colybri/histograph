@@ -12,7 +12,7 @@ import { Protocol } from 'pmtiles';
 import type { Campaign, Ground, HistoricalEvent, Terrain } from './data.ts';
 import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { advance } from './march.ts';
-import { EVENT_INK, FONT, INK, MAX_SIDES, PAPER, SEA, sideColour } from './style.ts';
+import { armyColour, EVENT_INK, FONT, INK, MAX_SIDES, PAPER, SEA, sideColour } from './style.ts';
 import { t } from './text.ts';
 
 setWorkerUrl(workerUrl);
@@ -177,7 +177,9 @@ export class TerrainMap {
     });
     for (const kind of EVENT_KINDS) map.addImage(kind, eventIcon(kind, 'light'), { pixelRatio: 2 });
     for (let side = 0; side <= MAX_SIDES; side++) {
-      map.addImage(`arrow-${side}`, arrowIcon(side, 'light'), { pixelRatio: 2 });
+      map.addImage(`arrow-${side}`, arrowIcon(armyColour(side, 'light'), 'light'), {
+        pixelRatio: 2,
+      });
     }
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new ScaleControl({ maxWidth: 120 }), 'bottom-left');

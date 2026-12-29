@@ -13,6 +13,7 @@ import {
 import {
   LAYERS,
   type Layer,
+  layerOfRoute,
   OFF_AT_FIRST,
   readHidden,
   readYear,
@@ -560,9 +561,11 @@ export function Atlas({
     ?.placeNames.find(({ slug }) => slug === placeName?.slug);
 
   // A route without legs in this year is not on the map.
-  const currentRoutes = hidden.includes('routes')
-    ? []
-    : inYear(routes, year).filter(({ legs }) => inYear(legs, year).length > 0);
+  const currentRoutes = inYear(routes, year).filter(
+    ({ kind, otherKinds, legs }) =>
+      [kind, ...otherKinds].some((one) => !hidden.includes(layerOfRoute(one))) &&
+      inYear(legs, year).length > 0,
+  );
   const openRoute = currentRoutes.find(({ slug }) => slug === routeSlug);
 
   const currentEvents = hidden.includes('events') ? [] : inYear(events, year);
@@ -826,8 +829,16 @@ export function Atlas({
                 <NamedList title={t.campaigns} all={currentCampaigns} onChoose={goToCampaign} />
                 <NamedList title={t.events} all={currentEvents} onChoose={goToEvent} />
                 <NamedList
-                  title={t.layer.routes}
-                  all={currentRoutes}
+                  title={t.routes}
+                  all={currentRoutes.filter(({ kind }) => kind !== 'river')}
+                  onChoose={(chosen) => {
+                    selectRoute(chosen);
+                    map.current?.focusRoute(chosen);
+                  }}
+                />
+                <NamedList
+                  title={t.layer.rivers}
+                  all={currentRoutes.filter(({ kind }) => kind === 'river')}
                   onChoose={(chosen) => {
                     selectRoute(chosen);
                     map.current?.focusRoute(chosen);

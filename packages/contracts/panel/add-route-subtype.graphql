@@ -1,0 +1,5 @@
+mutation AddRouteSubtype($kind: RouteKind!, $name: String!) {
+  addRouteSubtype(kind: $kind, name: $name) {
+    code
+  }
+}

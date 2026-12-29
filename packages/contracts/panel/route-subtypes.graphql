@@ -1,0 +1,8 @@
+query RouteSubtypes {
+  routeSubtypes {
+    code
+    kind
+    name
+    custom
+  }
+}
