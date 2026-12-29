@@ -3,7 +3,23 @@ import { expectAccessible } from '../accessible.ts';
 
 const year = (page: Page) => page.getByRole('status').filter({ hasText: /^\d+( a\. C\.)?$/ });
 const slider = (page: Page) => page.getByRole('slider', { name: 'Año' });
-const states = (page: Page) => page.getByText(/^Estados en este año/);
+const states = (page: Page) => page.getByRole('button', { name: /^Estados en este año/ });
+/** Goes to the year that is written in its place. */
+async function goTo(page: Page, chosen: string) {
+  const field = page.getByRole('textbox', { name: 'Ir a un año' });
+  await field.fill(chosen);
+  await field.press('Enter');
+}
+/** The place of the map in the address, which the timeline does not cover. */
+async function pressCentre(page: Page) {
+  const map = page.getByRole('region', { name: 'Mapa de estados e imperios' });
+  const [whole, bar] = await Promise.all([
+    map.boundingBox(),
+    page.locator('.atlas-bottom').boundingBox(),
+  ]);
+  if (!whole || !bar) throw new Error('The map is not there');
+  await map.click({ position: { x: whole.width / 2, y: (whole.height - bar.height) / 2 } });
+}
 
 async function open(page: Page, address: string) {
   await page.goto(address);
@@ -13,9 +29,9 @@ async function open(page: Page, address: string) {
 test('shares a year and a place in the address', async ({ page }) => {
   await open(page, '/?year=-27#5/41/12');
   await expect(year(page)).toHaveText('27 a. C.');
-  // 27 BC is followed, 27 years later, by AD 1: there is no year 0.
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '+10 años' }).click();
-  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: '+1 año' }).click();
+  // 1 BC is followed by AD 1: there is no year 0.
+  await goTo(page, '2');
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Un año adelante' }).click();
   await expect(year(page)).toHaveText('1');
   await expect(page).toHaveURL(/\?year=1#5\/41\/12$/);
 });
@@ -31,11 +47,27 @@ test('moves through time with the keyboard, and goes to a year', async ({ page }
   await expect(slider(page)).toHaveAttribute('aria-valuetext', '4000 a. C.');
   await expect(page.getByText('Hay muy pocos datos de esta época')).toBeVisible();
 
-  const form = page.getByRole('form', { name: 'Ir a un año' });
-  await form.getByRole('spinbutton').fill('1300');
-  await form.getByRole('combobox').selectOption('a. C.');
-  await form.getByRole('button', { name: 'Ir' }).click();
+  await goTo(page, '1300');
   await expect(year(page)).toHaveText('1300 a. C.');
+  await page.getByRole('button', { name: 'a. C.', exact: true }).click();
+  await expect(year(page)).toHaveText('1300');
+});
+
+test('goes from one change of a border to the next one', async ({ page }) => {
+  await open(page, '/?year=117');
+  await drawn(page);
+  await states(page).click();
+  await page.getByRole('button', { name: 'Imperio romano', exact: true }).click();
+  // The ones of the state that is open, which are behind the ruler.
+  await expect(page.locator('.atlas-ruler rect')).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Siguiente cambio de frontera' }).click();
+  await expect(year(page)).toHaveText('127');
+  await page.getByRole('button', { name: 'Cambio de frontera anterior' }).click();
+  await expect(year(page)).toHaveText('117');
+  // Without any state open, the ones of all of them.
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Siguiente cambio de frontera' }).click();
+  await expect(year(page)).not.toHaveText('117');
 });
 
 test('plays and stops', async ({ page }) => {
@@ -52,11 +84,10 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   // Far from any city, which would open instead.
   await open(page, '/?year=117#6/38.75/-2.5');
   await expect(states(page)).toBeVisible();
-  const map = page.getByRole('region', { name: 'Mapa de estados e imperios' });
   const panel = page.getByRole('heading', { name: 'Imperio romano' });
   // Before that there would be nothing to press, and the card that says so covers the map.
   await drawn(page);
-  await map.click();
+  await pressCentre(page);
   await expect(panel).toBeVisible();
 
   await page.getByRole('button', { name: 'Cerrar' }).click();
@@ -122,12 +153,13 @@ test('only loads the layers that are on', async ({ page }) => {
   expect(loaded('cities')).toBe(false);
   expect(loaded('relief')).toBe(false);
 
-  await page.getByText('Capas').click();
-  await expect(page.getByLabel('Ciudades')).not.toBeChecked();
+  await page.getByRole('button', { name: 'Capas' }).click();
+  const cities = page.getByRole('button', { name: 'Ciudades' });
+  await expect(cities).toHaveAttribute('aria-pressed', 'false');
   await expectAccessible(page);
-  await page.getByLabel('Ciudades').check();
+  await cities.click();
   await expect.poll(() => loaded('cities')).toBe(true);
-  await page.getByLabel('Zonas en disputa').uncheck();
+  await page.getByRole('button', { name: 'Zonas en disputa' }).click();
   await expect(page).toHaveURL(/without=disputes,relief/);
 });
 
@@ -139,9 +171,7 @@ test('finds a city, and follows its name and its state through time', async ({ p
   await expect(page.getByRole('button', { name: 'Imperio bizantino' })).toBeVisible();
   await expectAccessible(page);
 
-  const form = page.getByRole('form', { name: 'Ir a un año' });
-  await form.getByRole('spinbutton').fill('1950');
-  await form.getByRole('button', { name: 'Ir' }).click();
+  await goTo(page, '1950');
   await expect(page.getByRole('heading', { name: 'Estambul' })).toBeVisible();
   await page.getByRole('button', { name: 'Turquía' }).click();
   await expect(page.getByRole('heading', { name: 'Turquía' })).toBeVisible();
@@ -153,14 +183,14 @@ test('finds a city, and follows its name and its state through time', async ({ p
 test('opens a city from the map', async ({ page }) => {
   await open(page, '/?year=1500#7/40.4168/-3.7038');
   await drawn(page);
-  await page.getByRole('region', { name: 'Mapa de estados e imperios' }).click();
+  await pressCentre(page);
   await expect(page.getByRole('heading', { name: 'Madrid' })).toBeVisible();
 });
 
 test('says who holds and who claims a disputed land', async ({ page }) => {
   await open(page, '/?year=2000#6/23.5/-14.5');
   await drawn(page);
-  await page.getByRole('region', { name: 'Mapa de estados e imperios' }).click();
+  await pressCentre(page);
   await expect(page.getByRole('heading', { name: 'Sahara Occidental' })).toBeVisible();
   await expect(page.getByText('Zona en disputa, desde 1976')).toBeVisible();
   await expect(page.getByText('República Árabe Saharaui Democrática')).toBeVisible();

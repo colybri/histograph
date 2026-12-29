@@ -56,3 +56,16 @@ export class Evolution {
     return step.start + passed * step.seconds;
   }
 }
+
+/** The closest year, after or before one, in which any of these borders starts or is no longer. */
+export function changeFrom(
+  periods: readonly Period[],
+  year: number,
+  direction: 1 | -1,
+): number | undefined {
+  const changes = periods
+    .flatMap(({ from, to }) => [from, to + 1])
+    .filter((change) => (change - year) * direction > 0);
+  if (!changes.length) return undefined;
+  return direction > 0 ? Math.min(...changes) : Math.max(...changes);
+}

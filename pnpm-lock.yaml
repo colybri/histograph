@@ -487,9 +487,15 @@ importers:
       '@histograph/domain':
         specifier: workspace:*
         version: link:../domain
+      '@mapbox/vector-tile':
+        specifier: 3.0.0
+        version: 3.0.0
       maplibre-gl:
         specifier: 6.23.1
         version: 6.23.1(@types/react@19.3.4)(react@19.3.1)
+      pbf:
+        specifier: 5.2.1
+        version: 5.2.1
       pmtiles:
         specifier: 4.5.0
         version: 4.5.0

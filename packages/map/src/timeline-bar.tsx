@@ -1,21 +1,48 @@
 import { type Era, toAstronomicalYear, toHistoricalYear } from '@histograph/domain';
-import { type FormEvent, type KeyboardEvent, useMemo } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { IconButton } from './icons.tsx';
+import { type Extent, Ruler } from './ruler.tsx';
 import { formatYear, t } from './text.ts';
 import type { Timeline } from './timeline.ts';
 
 /** Finer than any screen, so that every year can be reached by dragging. */
 const STEPS = 100_000;
 const MARKS = [-999, 1, 500, 1000, 1500, 1800, 1900];
+const SPEEDS = [
+  ['¼', 0.25],
+  ['½', 0.5],
+  ['1', 1],
+  ['2', 2],
+  ['4', 4],
+] as const;
 
 interface Props {
   timeline: Timeline;
   year: number;
+  /** What the state that is open covered in each year. */
+  extents: readonly Extent[];
   onChange: (year: number) => void;
+  /** Goes to the next change of a border, or to the one before. */
+  onJump: (direction: 1 | -1) => void;
   playing: boolean;
   onPlay: (playing: boolean) => void;
+  speed: number;
+  onSpeed: (speed: number) => void;
+  children: ReactNode;
 }
 
-export function TimelineBar({ timeline, year, onChange, playing, onPlay }: Props) {
+export function TimelineBar({
+  timeline,
+  year,
+  extents,
+  onChange,
+  onJump,
+  playing,
+  onPlay,
+  speed,
+  onSpeed,
+  children,
+}: Props) {
   const move = (years: number) => onChange(timeline.clamp(year + years));
   const marks = useMemo(
     () =>
@@ -47,28 +74,39 @@ export function TimelineBar({ timeline, year, onChange, playing, onPlay }: Props
   return (
     <section className="atlas-timeline" aria-label={t.timeline}>
       <div className="atlas-controls">
-        <output className="atlas-year" aria-live={playing ? 'off' : 'polite'}>
+        <div className="atlas-steps">
+          <IconButton
+            above
+            className="atlas-play"
+            icon={playing ? 'pause' : 'play'}
+            label={playing ? t.pause : t.play}
+            onClick={() => onPlay(!playing)}
+          />
+          <IconButton above icon="previous" label={t.previousChange} onClick={() => onJump(-1)} />
+          <IconButton above icon="back" label={t.back} onClick={() => move(-1)} />
+          <IconButton above icon="forward" label={t.forward} onClick={() => move(1)} />
+          <IconButton above icon="next" label={t.nextChange} onClick={() => onJump(1)} />
+        </div>
+        <output className="atlas-hidden" aria-live={playing ? 'off' : 'polite'}>
           {formatYear(year)}
         </output>
-        <div className="atlas-steps">
-          <button type="button" aria-label={t.backTen} onClick={() => move(-10)}>
-            −10
-          </button>
-          <button type="button" aria-label={t.back} onClick={() => move(-1)}>
-            −1
-          </button>
-          <button type="button" className="atlas-play" onClick={() => onPlay(!playing)}>
-            {playing ? t.pause : t.play}
-          </button>
-          <button type="button" aria-label={t.forward} onClick={() => move(1)}>
-            +1
-          </button>
-          <button type="button" aria-label={t.forwardTen} onClick={() => move(10)}>
-            +10
-          </button>
-        </div>
         <YearForm year={year} onChange={(chosen) => onChange(timeline.clamp(chosen))} />
+        <fieldset className="atlas-speeds">
+          <legend className="atlas-hidden">{t.speed}</legend>
+          {SPEEDS.map(([name, value]) => (
+            <button
+              key={name}
+              type="button"
+              aria-label={`${t.speed} ${name}`}
+              aria-pressed={value === speed}
+              onClick={() => onSpeed(value)}
+            >
+              {name}
+            </button>
+          ))}
+        </fieldset>
       </div>
+      <Ruler timeline={timeline} year={year} extents={extents} onChange={onChange} />
       <div className="atlas-track">
         <input
           type="range"
@@ -88,38 +126,51 @@ export function TimelineBar({ timeline, year, onChange, playing, onPlay }: Props
           ))}
         </div>
       </div>
+      {children}
     </section>
   );
 }
 
+/** The year itself, which can be written over. */
 function YearForm({ year, onChange }: Pick<Props, 'year' | 'onChange'>) {
   const shown = toHistoricalYear(year);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const chosen = Number(data.get('year'));
-    if (Number.isInteger(chosen) && chosen > 0) {
-      onChange(toAstronomicalYear({ year: chosen, era: data.get('era') as Era }));
-    }
+  const [text, setText] = useState(String(shown.year));
+  useEffect(() => setText(String(shown.year)), [shown.year]);
+
+  const go = (era: Era) => {
+    const chosen = Number(text);
+    if (Number.isInteger(chosen) && chosen > 0) onChange(toAstronomicalYear({ year: chosen, era }));
+    // Also when the year does not change, because it was out of the timeline.
+    setText(String(shown.year));
   };
-  // The key brings the fields up to date when the year changes elsewhere.
   return (
-    <form className="atlas-goto" aria-label={t.goToYear} onSubmit={submit} key={year}>
+    <form
+      className="atlas-year"
+      aria-label={t.goToYear}
+      onSubmit={(event) => {
+        event.preventDefault();
+        go(shown.era);
+      }}
+    >
       <input
-        name="year"
-        type="number"
         inputMode="numeric"
+        autoComplete="off"
         aria-label={t.goToYear}
-        min={1}
-        max={4000}
-        required
-        defaultValue={shown.year}
+        maxLength={4}
+        value={text}
+        onFocus={({ target }) => target.select()}
+        onChange={({ target }) => setText(target.value.replace(/\D/g, ''))}
+        onBlur={() => text !== String(shown.year) && go(shown.era)}
       />
-      <select name="era" aria-label={t.era} defaultValue={shown.era}>
-        <option value="BC">{t.bc}</option>
-        <option value="AD">{t.ad}</option>
-      </select>
-      <button type="submit">{t.go}</button>
+      <button
+        type="button"
+        title={t.changeEra}
+        // The field keeps the focus, or leaving it would already take what is written in it.
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => go(shown.era === 'BC' ? 'AD' : 'BC')}
+      >
+        {shown.era === 'BC' ? t.bc : t.ad}
+      </button>
     </form>
   );
 }

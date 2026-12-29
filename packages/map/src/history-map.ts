@@ -43,6 +43,7 @@ import {
   type War,
 } from './data.ts';
 import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
+import { changeFrom } from './evolution.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
 import { advance, doneBy } from './march.ts';
 import {
@@ -133,6 +134,8 @@ export interface HistoryMapOptions {
   /** Whether the address of the page keeps the place. */
   hash?: boolean;
   theme?: Theme;
+  /** Without them, the page has its own. */
+  zoomButtons?: boolean;
 }
 
 /** The map of one year. Moving inside an epoch, or to the next one, does not use the network. */
@@ -372,7 +375,9 @@ export class HistoryMap {
     });
     for (const [id, image] of images(theme)) map.addImage(id, image, { pixelRatio: 2 });
     map.touchZoomRotate.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    if (options.zoomButtons ?? true) {
+      map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    }
     await new Promise<void>((resolve, reject) => {
       // Not 'load', which waits for the tiles of the base: the territories can come with them.
       map.once('style.load', () => resolve());
@@ -397,6 +402,30 @@ export class HistoryMap {
     }
     for (const [id, image] of images(theme)) this.#map.updateImage(id, image);
     this.#map.triggerRepaint();
+  }
+
+  zoom(steps: 1 | -1): void {
+    this.#map.easeTo({ zoom: Math.round(this.#map.getZoom()) + steps });
+  }
+
+  /** How much of its bottom the page covers, in pixels. What is in the centre stays there. */
+  cover(bottom: number): void {
+    if (!this.#removed) this.#map.setPadding({ top: 0, left: 0, right: 0, bottom });
+  }
+
+  /** The closest year, after or before one, in which any border changes. */
+  async findChange(year: number, direction: 1 | -1): Promise<number | undefined> {
+    const { tilesUrl, manifest, timeline } = this.#options;
+    for (let i = timeline.epochOf(year); manifest.epochs[i]; i += direction) {
+      const epoch = manifest.epochs[i] as Epoch;
+      // Most of the times it is the epoch on the map.
+      const territories =
+        (await this.#epochs.get(i))?.territories ?? (await fetchTerritories(tilesUrl, epoch));
+      const change = changeFrom(territories, year, direction);
+      // The rest of the epochs know the borders that are only in them.
+      if (change !== undefined && change >= epoch.from && change <= epoch.to) return change;
+    }
+    return undefined;
   }
 
   /** Turns a layer on or off. It is loaded the first time that it is on. */
