@@ -174,31 +174,36 @@ test('plays the history of a state, with the rest of the map behind', async ({ p
   await expect(page.getByRole('button', { name: 'Reproducir' })).toBeVisible();
 });
 
-test('follows a state through its evolution, until someone moves the map', async ({ page }) => {
-  // With less to draw, because each step waits for a map that does not stop.
-  await open(page, '/?year=117&without=cities,relief#4/20/-60');
-  await drawn(page, { relief: false });
-  await states(page).click();
-  await page.getByRole('button', { name: 'Imperio romano', exact: true }).click();
-  await page.getByRole('button', { name: `Velocidad ¼` }).click();
-  await page.getByRole('button', { name: 'Ver su evolución' }).click();
-  await expect(page.getByText('El mapa sigue a Imperio romano')).toBeVisible();
-  // To the Mediterranean, from America.
-  await expect(page).toHaveURL(/#[\d.]+\/[34]\d[\d.]*\/[12]?\d(\.|$)/);
+test.describe('without the density of a phone', () => {
+  // Seven times fewer points to draw, in a journey in which each step waits for the map.
+  test.use({ deviceScaleFactor: 1 });
 
-  const again = page.getByRole('button', { name: 'Volver a seguir a Imperio romano' });
-  await expect(again).toBeHidden();
-  await page.getByRole('button', { name: 'Alejar' }).click();
-  await expect(again).toBeVisible();
-  // Moving the map does not stop the evolution. The rest does not need it to go on, and without a
-  // graphics card each step waits for a map that never stops drawing.
-  await page.getByRole('button', { name: 'Pausa' }).click();
-  await again.click();
-  await expect(page.getByText('El mapa sigue a Imperio romano')).toBeVisible();
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Salir', exact: true }).click();
-  await expect(page.getByText('El mapa sigue a Imperio romano')).toBeHidden();
-  await expect(again).toBeHidden();
+  test('follows a state through its evolution, until someone moves the map', async ({ page }) => {
+    // With less to draw, because each step waits for a map that does not stop.
+    await open(page, '/?year=117&without=cities,relief#4/20/-60');
+    await drawn(page, { relief: false });
+    await states(page).click();
+    await page.getByRole('button', { name: 'Imperio romano', exact: true }).click();
+    await page.getByRole('button', { name: `Velocidad ¼` }).click();
+    await page.getByRole('button', { name: 'Ver su evolución' }).click();
+    await expect(page.getByText('El mapa sigue a Imperio romano')).toBeVisible();
+    // To the Mediterranean, from America.
+    await expect(page).toHaveURL(/#[\d.]+\/[34]\d[\d.]*\/[12]?\d(\.|$)/);
+
+    const again = page.getByRole('button', { name: 'Volver a seguir a Imperio romano' });
+    await expect(again).toBeHidden();
+    await page.getByRole('button', { name: 'Alejar' }).click();
+    await expect(again).toBeVisible();
+    // Moving the map does not stop the evolution. The rest does not need it to go on, and without a
+    // graphics card each step waits for a map that never stops drawing.
+    await page.getByRole('button', { name: 'Pausa' }).click();
+    await again.click();
+    await expect(page.getByText('El mapa sigue a Imperio romano')).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Salir', exact: true }).click();
+    await expect(page.getByText('El mapa sigue a Imperio romano')).toBeHidden();
+    await expect(again).toBeHidden();
+  });
 });
 
 test('only loads the layers that are on', async ({ page }) => {
