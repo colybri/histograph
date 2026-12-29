@@ -1,10 +1,15 @@
 import { authenticate } from './api.ts';
 import { Field, Form } from './form.tsx';
 import t from './i18n/es.json';
+import { Logo, ThemeButton } from './navigation.tsx';
 
 export function SignIn({ notice, onDone }: { notice: string; onDone: () => void }) {
   return (
     <main className="door">
+      <div className="threshold">
+        <Logo />
+        <ThemeButton />
+      </div>
       <h1>{t.title}</h1>
       <p role="status">{notice}</p>
       <Form

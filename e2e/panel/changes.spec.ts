@@ -146,6 +146,10 @@ test('changes the borders and the relations of a state from its card', async ({ 
   await page.reload();
   await page.getByRole('link', { name: 'Ficha de Reino de Francia' }).click();
   await expect(page.getByRole('region', { name: 'Cambios' })).toContainText('1010 – 1017');
+  const parts = page.getByRole('navigation', { name: 'Partes de la ficha' });
+  await parts.getByRole('button', { name: 'Relaciones' }).click();
+  await expect(page.getByRole('heading', { name: 'Relaciones' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Relaciones' })).toBeInViewport();
 });
 
 test('compares what a change does with what the map has', async ({ page }) => {
@@ -436,6 +440,11 @@ test('puts an article on a card, corrects it from there, and takes it off', asyn
     .getByRole('button', { name: /^Imperio inca/ })
     .first()
     .click();
+  const parts = page.getByRole('navigation', { name: 'Partes de la ficha' });
+  await parts.getByRole('button', { name: 'Vídeos, artículos, monografías y 3D' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Vídeos, artículos, monografías y 3D' }),
+  ).toBeInViewport();
   await page.getByRole('link', { name: `Editar: ${title}` }).click();
   await expect(page.getByLabel('Título')).toHaveValue(title);
   await expect(page.getByLabel('Tipo')).toHaveValue('ARTICLE');

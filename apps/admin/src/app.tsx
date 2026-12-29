@@ -9,6 +9,7 @@ import { ErrorMessage, errorText, useAction } from './form.tsx';
 import t from './i18n/es.json';
 import { Members } from './members.tsx';
 import { MergePage } from './merge.tsx';
+import { Navigation } from './navigation.tsx';
 import { ChangePassword, ChoosePassword } from './password.tsx';
 import { RelationTypes } from './relation-types.tsx';
 import { SignIn } from './sign-in.tsx';
@@ -118,30 +119,18 @@ function Panel({ page, viewer, refresh }: PanelProps) {
   const isWide = editing || (current === 'cambios' && detail === 'fichero');
   return (
     <>
-      <header>
-        <strong>Histograph</strong>
-        <nav aria-label={t.sections}>
-          {Object.entries(pages).map(([path, name]) => (
-            <a key={path} href={`#/${path}`} aria-current={path === current ? 'page' : undefined}>
-              {name}
-            </a>
-          ))}
-        </nav>
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() =>
-            mayLeave() &&
-            run(async () => {
-              await authenticate('sign-out');
-              refresh();
-            })
-          }
-        >
-          {t.signOut}
-        </button>
-      </header>
+      <Navigation
+        pages={pages}
+        current={section === 'ficha' ? undefined : current}
+        busy={busy}
+        onLeave={() =>
+          mayLeave() &&
+          run(async () => {
+            await authenticate('sign-out');
+            refresh();
+          })
+        }
+      />
       <main className={isWide ? 'wide' : undefined}>
         <ErrorMessage>{error}</ErrorMessage>
         {current === 'cambios' && !detail && <Changes canCreate={canEdit} />}
