@@ -690,6 +690,16 @@ export class HistoryMap {
     return loading;
   }
 
+  /** Where the best known cities are on the screen, once the map is drawn. */
+  async mainCities(): Promise<[x: number, y: number][]> {
+    const cities = await this.#loadPlaces('cities');
+    if (!this.#map.loaded()) await this.#map.once('idle');
+    return toCityFeatures(cities, this.#year).map(({ geometry }) => {
+      const { x, y } = this.#map.project(geometry.coordinates);
+      return [x, y];
+    });
+  }
+
   async #addDisputes(): Promise<void> {
     const { tilesUrl, manifest, onDisputes } = this.#options;
     const disputes = await fetchDisputes(tilesUrl, manifest);

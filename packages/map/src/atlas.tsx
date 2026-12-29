@@ -65,7 +65,10 @@ interface Loaded {
 const START_YEAR = 117;
 /** Before this year the sources only know a few states. */
 const SCARCE_DATA_UNTIL = -999;
+
 /** Only for those who open one: it is not needed to draw the map. */
+import { Welcome } from './welcome.tsx';
+
 const StateCard = lazy(() => import('./state-card.tsx'));
 const CityCard = lazy(() => import('./city-card.tsx'));
 const loadEngine = () => import('./engines.ts');
@@ -78,10 +81,13 @@ const EPOCHS_PER_SECOND = 0.25;
 export function Atlas({
   tilesUrl,
   apiUrl,
+  welcome = false,
   children,
 }: {
   tilesUrl: string;
   apiUrl: string;
+  /** Whether the page can have a welcome. */
+  welcome?: boolean;
   /** The name of the site, which goes with the search. */
   children?: ReactNode;
 }) {
@@ -601,6 +607,7 @@ export function Atlas({
 
   return (
     <div className="atlas">
+      {welcome && <Welcome brand={children} map={ready ? map.current : null} year={START_YEAR} />}
       <div className="atlas-map" ref={container} />
       <div className="atlas-stage">
         {!ready && (

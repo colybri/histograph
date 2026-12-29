@@ -325,3 +325,26 @@ test('draws the dark theme', async ({ page }) => {
   await expectAccessible(page);
   await expect(page).toHaveScreenshot('rome-117-dark.png');
 });
+
+test('welcomes whoever comes for the first time, and only then', async ({ page }) => {
+  await page.goto('/');
+  const skip = page.getByRole('button', { name: 'Saltar' });
+  await expect(skip).toBeVisible();
+  // It ends by itself, over a map that can already be used.
+  await expect(skip).toBeHidden({ timeout: 15_000 });
+  await expect(year(page)).toHaveText('117');
+  await page.goto('/');
+  await expect(year(page)).toBeVisible();
+  await expect(skip).toBeHidden();
+
+  await page.evaluate('localStorage.clear()');
+  await page.goto('/');
+  await skip.click();
+  await expect(skip).toBeHidden();
+  await expect(year(page)).toBeVisible();
+});
+
+test('goes straight to what an address shows', async ({ page }) => {
+  await open(page, '/?year=1000');
+  await expect(page.getByRole('button', { name: 'Saltar' })).toBeHidden();
+});
