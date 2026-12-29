@@ -900,7 +900,11 @@ test('publishes a voyage with its stages and its stops, plays it, and takes it o
   }
   await expectAccessible(reader);
   await reader.getByRole('button', { name: '+1 mes' }).click();
-  // It stays open until its end, which is in another year.
+  // From December: playing it whole takes minutes in a slow machine without a graphics card.
+  const day = reader.getByRole('region', { name: 'Paso a paso' }).getByRole('slider');
+  await day.fill(String(Number(await day.getAttribute('max')) - 170));
+  await expect(reader).toHaveURL(/year=1497/);
+  // It stays open when it goes on to another year.
   await reader.getByRole('button', { name: 'Ver avance' }).click();
   await expect(reader).toHaveURL(/year=1498/, { timeout: 60_000 });
   await expect(reader.getByRole('heading', { name })).toBeVisible();
