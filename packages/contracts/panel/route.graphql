@@ -1,6 +1,9 @@
 query Route($slug: String!) {
   route(slug: $slug) {
     kind
+    subtype
+    subtypeName
+    otherKinds
     name
     englishName
     description
@@ -11,6 +14,10 @@ query Route($slug: String!) {
       line
       from
       to
+      medium
+      certainty
+      direction
+      importance
     }
     states {
       slug

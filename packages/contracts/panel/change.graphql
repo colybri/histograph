@@ -78,6 +78,9 @@ query Change($id: ID!) {
     }
     ... on RouteChange {
       routeKind
+      routeSubtype
+      routeSubtypeName
+      otherKinds
       routeName
       routeEnglishName
       routeDescription
@@ -87,6 +90,10 @@ query Change($id: ID!) {
         line
         from
         to
+        medium
+        certainty
+        direction
+        importance
       }
       states {
         slug

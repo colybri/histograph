@@ -109,9 +109,31 @@ No se importa ninguno: se añaden desde el panel. Cada clase se publica en un ú
 
 ## Rutas
 
-Una ruta es una vía, un río o una ruta comercial. Tampoco es una entidad: `route_version` guarda su clase, su nombre, sus años y, si se saben, su descripción y su recurso principal. Sus tramos están en `route_leg`, cada uno con una línea y sus años, y sus estados, en `route_state`, también con años. Solo un río puede no tener estados. Si un estado se une a otro, el mapa y la API dan el que lo recibió.
+Una ruta es de una de seis clases, que le dan su color en el mapa:
 
-No vienen de las fuentes importadas: se añaden desde el panel, donde cada línea que se dibuja o se pega es un tramo, o con un fichero. Se publican en un único fichero para todos los años, que el mapa solo pide al encender su capa. Un año sin tramos no muestra la ruta. La API las da en `routes` y `route`.
+| `kind` | Clase |
+| --- | --- |
+| `trade` | Comercial y económica |
+| `military` | Militar y estratégica. La marcha de un ejército no es una ruta, sino una [campaña](#campañas) |
+| `exploration` | Exploración y descubrimiento |
+| `migration` | Migratoria y demográfica |
+| `cultural` | Cultural, religiosa y de peregrinación |
+| `road` | Transporte y comunicación, también si es un ferrocarril o un canal |
+
+Los ríos se guardan en las mismas tablas, con `river`, pero no son rutas: no tienen clase, y en el mapa van en su propia capa.
+
+Una ruta tampoco es una entidad: `route_version` guarda su clase, su nombre, sus años y, si se saben, su subtipo, las otras clases a las que pertenece (`other_kinds`), su descripción y su recurso principal. Los subtipos están en `route_subtype`, y los administradores añaden los que faltan desde el panel. Las seis clases son fijas, porque el mapa depende de ellas.
+
+Sus tramos están en `route_leg`, cada uno con una línea, sus años y cuatro datos que deciden cómo se dibuja. Cada rasgo del dibujo significa una sola cosa:
+
+- `medium`, por dónde va: continuo por tierra o en ferrocarril, y discontinuo por mar o por río.
+- `certainty`, cuánto se sabe de su trazado: nítido si es conocido, y difuso si es aproximado o supuesto, como las fronteras.
+- `direction`, hacia dónde va: con una punta en el extremo al que llega, en los dos o en ninguno. Es relativa al orden en que se dibujó la línea.
+- `importance`, lo que importa según quien la edita, de 1 a 3: su grosor. No es una cantidad.
+
+Sus estados están en `route_state`, también con años. Solo un río puede no tener estados. Si un estado se une a otro, el mapa y la API dan el que lo recibió.
+
+No vienen de las fuentes importadas: se añaden desde el panel, donde cada línea que se dibuja o se pega es un tramo, o con un fichero. Se publican en un único fichero para todos los años, que el mapa solo pide al encender la capa de una clase o la de los ríos. Una ruta sale con la capa de cualquiera de sus clases. Un año sin tramos no muestra la ruta. La API las da en `routes` y `route`.
 
 ## Sucesos
 

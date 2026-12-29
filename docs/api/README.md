@@ -100,7 +100,7 @@ Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cad
 | --- | --- |
 | `slug` | El identificador de lo que ya está en el mapa. En una relación, el de quien la tiene |
 | `name`, `englishName`, `wikidataId` | Los nombres de lo que es nuevo, en lugar de `slug`. `wikidataId` es opcional |
-| `kind` | Qué es lo nuevo: `state`, `culture` o `region` con un polígono, `city` o `site` con un punto, y `road`, `river` o `trade` con una línea. Si falta, `state` o `city`. En una ruta es obligatorio |
+| `kind` | Qué es lo nuevo: `state`, `culture` o `region` con un polígono, `city` o `site` con un punto, y `trade`, `military`, `exploration`, `migration`, `cultural`, `road` (transporte y comunicación) o `river` con una línea. Si falta, `state` o `city`. En una ruta es obligatorio |
 | `description` | Lo que dirá la ficha de lo que es nuevo. Es opcional |
 | `from`, `to` | El primer año y el último |
 | `stage`, `stageEnglishName` | La etapa del estado a la que corresponden esas fronteras, en español y en inglés |
@@ -108,6 +108,8 @@ Caben 2000 filas y 20 MB. En un GeoJSON, las columnas son las propiedades de cad
 | `latitude`, `longitude`, `since` | Para una ciudad o un yacimiento. `since` es `founded`, `recorded`, `occupied`, `person` o `capital` |
 | `precision` | Para unas fronteras: `approximate`, `moderate` o `legal` |
 | `states`, `resource` | Para una ruta: los `slug` de sus estados, separados por `\|`, y lo que más se llevaba por ella. Si un estado es nuevo y viene en el mismo fichero, va su `name`. Solo un río puede no tener estados |
+| `subtype`, `otherKinds` | Para una ruta, opcionales: el código o el nombre de uno de los `routeSubtypes` de su clase, y las otras clases a las que pertenece, separadas por `\|` |
+| `medium`, `certainty`, `direction`, `importance` | Para una ruta, opcionales e iguales en todas sus líneas: por dónde va (`land`, `sea`, `river` o `rail`), cuánto se sabe del trazado (`known`, `approximate` o `supposed`), el sentido respecto al orden de los puntos (`forward`, `backward`, `both` o `none`) y el grosor, de `1` a `3`. Si faltan: `land`, `approximate`, `none` y `2` |
 | `type`, `object`, `holds` | Para una relación: el código de su tipo, que da la consulta `relationTypes`, el `slug` del otro extremo y `false` si no existió |
 | `sourceTitle`, `sourceUrl`, `locator` | La fuente. Solo el título es obligatorio |
 | `note` | Una nota para quien lo revise |

@@ -101,6 +101,8 @@
     "TOO_BIG": "El fichero es demasiado grande: el máximo son 20 MB.",
     "TYPE_EXISTS": "Ya hay un tipo de relación con ese nombre.",
     "TYPE_IN_USE": "Hay cambios que usan este tipo, así que no se puede borrar.",
+    "SUBTYPE_EXISTS": "Esa clase ya tiene un subtipo con ese nombre.",
+    "SUBTYPE_IN_USE": "Hay cambios que usan este subtipo, así que no se puede borrar.",
     "NO_INVERSE": "Escribe cómo se dice al revés: solo puede faltar si une dos cosas de la misma clase."
   },
   "changes": "Cambios",
@@ -465,10 +467,53 @@
   "resource": "Recurso principal",
   "optionalResource": "Recurso principal (opcional)",
   "routeKinds": {
-    "ROAD": "Vía",
-    "RIVER": "Río",
-    "TRADE": "Ruta comercial"
+    "TRADE": "Comercial y económica",
+    "MILITARY": "Militar y estratégica",
+    "EXPLORATION": "Exploración y descubrimiento",
+    "MIGRATION": "Migratoria y demográfica",
+    "CULTURAL": "Cultural, religiosa y de peregrinación",
+    "ROAD": "Transporte y comunicación",
+    "RIVER": "Río"
   },
+  "routeKindHints": {
+    "TRADE": "Por donde iban bienes, materias primas, ganado o dinero.",
+    "MILITARY": "Líneas de abastecimiento y despliegues. La marcha de un ejército es una campaña.",
+    "EXPLORATION": "Viajes hacia lo que era desconocido para quienes los hacían.",
+    "MIGRATION": "Por donde se desplazó una población, por su voluntad o por la fuerza.",
+    "CULTURAL": "Peregrinaciones, y caminos por los que se difundieron ideas, lenguas o técnicas.",
+    "ROAD": "Calzadas, caminos, postas, canales y ferrocarriles.",
+    "RIVER": "No es una ruta, y en el mapa tiene su propia capa. Una ruta que va por un río lo dice en sus tramos."
+  },
+  "routeSubtype": "Subtipo",
+  "optionalSubtype": "Subtipo (opcional)",
+  "noSubtype": "Ninguno",
+  "otherKinds": "También es",
+  "otherKindsHint": "La clase le da su color. En el mapa sale además al encender cualquiera de estas.",
+  "legMedium": "Por dónde va",
+  "legMediums": {
+    "LAND": "Por tierra",
+    "SEA": "Por mar",
+    "RIVER": "Por río",
+    "RAIL": "En ferrocarril"
+  },
+  "legCertainty": "Su trazado",
+  "legCertainties": { "KNOWN": "Conocido", "APPROXIMATE": "Aproximado", "SUPPOSED": "Supuesto" },
+  "legDirection": "Sentido",
+  "legDirectionHint": "Las puntas del mapa indican cómo se dibujó el tramo.",
+  "legDirections": {
+    "NONE": "Sin sentido",
+    "FORWARD": "Como se dibujó",
+    "BACKWARD": "Al revés de como se dibujó",
+    "BOTH": "Los dos"
+  },
+  "legImportance": "Importancia",
+  "legImportanceHint": "Es el grosor de la línea en el mapa.",
+  "legImportances": { "1": "Menor", "2": "Media", "3": "Principal" },
+  "sameForAllLegs": "Usar estos datos en todos los tramos",
+  "routeSubtypes": "Subtipos de ruta",
+  "routeSubtypesHint": "Precisan qué es una ruta dentro de su clase. Las seis clases son fijas, porque el mapa depende de ellas.",
+  "newRouteSubtype": "Nuevo subtipo",
+  "routeClass": "Clase",
   "routeStates": "Estados de la ruta",
   "addRouteState": "Buscar un estado para añadirlo",
   "routeStatesHint": "Los que la tenían o la usaban. Un río puede no tener ninguno.",
@@ -854,7 +899,7 @@
       },
       "routes": {
         "name": "Rutas",
-        "help": "Cada fila es una vía, un río o una ruta comercial: una línea, o varias si tiene tramos. Pertenece a uno o varios estados, que pueden venir en estos mismos ficheros. Solo un río puede no tener ninguno."
+        "help": "Cada fila es una ruta o un río: una línea, o varias si tiene tramos. Pertenece a uno o varios estados, que pueden venir en estos mismos ficheros. Solo un río puede no tener ninguno."
       },
       "relations": {
         "name": "Relaciones",
@@ -898,13 +943,19 @@
       "holds": "Si existió",
       "states": "Estados de la ruta",
       "resource": "Recurso principal",
+      "subtype": "Subtipo",
+      "otherKinds": "Otras clases",
+      "medium": "Por dónde va",
+      "certainty": "Su trazado",
+      "direction": "Sentido",
+      "importance": "Importancia",
       "sourceTitle": "Título de la fuente",
       "sourceUrl": "Dirección web de la fuente",
       "locator": "Página o apartado de la fuente",
       "note": "Nota para quien lo revise"
     },
     "fieldTexts": {
-      "kind": "state, culture o region si es un polígono; city o site si es un punto; road, river o trade si es una línea. Si falta, se elige en el panel.",
+      "kind": "state, culture o region si es un polígono; city o site si es un punto; trade, military, exploration, migration, cultural, road o river si es una línea. Si falta, se elige en el panel.",
       "slug": "Solo si ya está en el mapa, como roman-empire. Va en lugar del nombre.",
       "name": "Solo si es nuevo.",
       "englishName": "Si falta, se usa el español.",
@@ -924,6 +975,12 @@
       "holds": "Escribe false para decir que no existió.",
       "states": "El identificador de cada uno, o su nombre si viene en estos ficheros. Varios se separan con |. Si faltan, se eligen en el panel.",
       "resource": "Lo que más se llevaba por ella, como cobre o sal.",
+      "subtype": "Uno de los de su clase, como Trashumancia. Están en «Subtipos de ruta».",
+      "otherKinds": "Las otras clases a las que pertenece, separadas por |, como trade|cultural.",
+      "medium": "land, sea, river o rail. Si falta, por tierra.",
+      "certainty": "known, approximate o supposed. Si falta, aproximado.",
+      "direction": "forward si va como la línea, backward si va al revés, both o none. Si falta, none.",
+      "importance": "Es su grosor: 1, 2 o 3, la principal. Si falta, 2.",
       "sourceTitle": "Si falta, se escribe una vez en el panel.",
       "sourceUrl": "Una dirección que empieza por https.",
       "locator": "Como p. 12.",

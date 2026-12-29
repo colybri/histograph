@@ -70,14 +70,14 @@ export async function deleteRelationType(database: Database, code: string): Prom
   return code;
 }
 
-function read(field: string, value: string): string {
+export function read(field: string, value: string): string {
   const text = value.trim().replace(/\s+/g, ' ');
   if (!text || text.length > 60) throw badInput(`"${field}" needs from 1 to 60 characters`);
   return text;
 }
 
 /** "Comerció con" is "comercio_con". */
-const toCode = (name: string) =>
+export const toCode = (name: string) =>
   name
     .normalize('NFD')
     .replace(/\p{M}/gu, '')

@@ -167,7 +167,11 @@ it('reads routes, with one or several legs and their states', () => {
     geometry: { type, coordinates },
   });
   const features = [
-    route('LineString', south, { kind: 'trade', states: 'rome | Bética', resource: 'Sal' }),
+    route('LineString', south, {
+      ...{ kind: 'trade', states: 'rome | Bética', resource: 'Sal' },
+      ...{ subtype: 'Caravanera', otherKinds: 'cultural|Road', medium: 'sea' },
+      ...{ certainty: 'supposed', direction: 'both', importance: '3' },
+    }),
     route('MultiLineString', [south, north], { kind: 'river' }),
     route('LineString', south, { kind: 'path' }),
     route('LineString', south, { kind: 'road', slug: 'appian-way' }),
@@ -184,6 +188,7 @@ it('reads routes, with one or several legs and their states', () => {
     {
       kind: 'route',
       input: {
+        ...{ subtype: 'Caravanera', otherKinds: ['cultural', 'road'] },
         ...{ kind: 'trade', resource: 'Sal', states: [{ slug: 'rome' }, { slug: 'Bética' }] },
         legs: [{ line: { type: 'LineString', coordinates: flat } }],
       },

@@ -29,6 +29,19 @@ interface ResourceDetails {
  * The tables of packages/db/migrations. A `daterange` and a geometry travel as text, so queries
  * convert them with the functions of PostgreSQL and PostGIS.
  */
+/** The six classes of routes, of which `road` is all that is transport, and the rivers. */
+export type RouteKind =
+  'road' | 'river' | 'trade' | 'military' | 'exploration' | 'migration' | 'cultural';
+/** What a leg of a route is like. */
+interface LegDetails {
+  medium: Generated<'land' | 'sea' | 'river' | 'rail'>;
+  certainty: Generated<'known' | 'approximate' | 'supposed'>;
+  /** As its line is drawn, or the other way. */
+  direction: Generated<'forward' | 'backward' | 'both' | 'none'>;
+  /** From 1 to 3. */
+  importance: Generated<number>;
+}
+
 export interface Schema {
   source: {
     id: string;
@@ -236,12 +249,12 @@ export interface Schema {
     used_by_id: GeneratedAlways<string>;
     refers_to_id: GeneratedAlways<string | null>;
   };
-  /** A road, a river or a trade route, which is not an entity. */
+  /** A route or a river, which is not an entity. */
   route_version: {
     id: string;
     route_id: string;
     slug: string;
-    kind: 'road' | 'river' | 'trade';
+    kind: RouteKind;
     name_es: string;
     name_en: string | null;
     valid: string;
@@ -255,20 +268,27 @@ export interface Schema {
     description: string | null;
     /** The main thing that was taken along it, in Spanish. */
     resource: string | null;
+    subtype: string | null;
+    other_kinds: Generated<RouteKind[]>;
   };
+  /** What a route of a class can be. Administrators add the ones that are missing. */
+  route_subtype: { code: string; kind: RouteKind; name: string; custom: Generated<boolean> };
   /** A view: the current version of each route. */
   route: {
     id: GeneratedAlways<string>;
     version_id: GeneratedAlways<string>;
     slug: GeneratedAlways<string>;
-    kind: GeneratedAlways<'road' | 'river' | 'trade'>;
+    kind: GeneratedAlways<RouteKind>;
     name_es: GeneratedAlways<string>;
     name_en: GeneratedAlways<string | null>;
     valid: GeneratedAlways<string>;
     description: GeneratedAlways<string | null>;
     resource: GeneratedAlways<string | null>;
+    subtype: GeneratedAlways<string | null>;
+    subtype_name: GeneratedAlways<string | null>;
+    other_kinds: GeneratedAlways<RouteKind[]>;
   };
-  route_leg: { version_id: string; position: number; geom: string; valid: string };
+  route_leg: LegDetails & { version_id: string; position: number; geom: string; valid: string };
   route_state: { version_id: string; position: number; entity_id: string; valid: string };
   /** A video, an article, a monograph or a 3D reconstruction, which is not an entity. */
   resource_version: ResourceDetails & {
@@ -671,16 +691,23 @@ export interface Schema {
   };
   change_route: {
     change_id: string;
-    kind: 'road' | 'river' | 'trade';
+    kind: RouteKind;
     name_es: string;
     name_en: string | null;
     valid: string;
     holds: boolean;
     description: string | null;
     resource: string | null;
+    subtype: string | null;
+    other_kinds: Generated<RouteKind[]>;
   };
   /** The years are null for all the ones of the route, here and in its states. */
-  change_route_leg: { change_id: string; position: number; geom: string; valid: string | null };
+  change_route_leg: LegDetails & {
+    change_id: string;
+    position: number;
+    geom: string;
+    valid: string | null;
+  };
   change_route_state: {
     change_id: string;
     position: number;

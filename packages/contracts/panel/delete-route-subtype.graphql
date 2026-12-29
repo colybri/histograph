@@ -1,0 +1,3 @@
+mutation DeleteRouteSubtype($code: String!) {
+  deleteRouteSubtype(code: $code)
+}

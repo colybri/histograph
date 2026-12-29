@@ -1,4 +1,5 @@
 import { toAstronomicalYear, toHistoricalYear } from '@histograph/domain';
+import type { RouteClass, RouteKind } from './data.ts';
 
 /**
  * The year in the address of the page, so that a view can be shared. It is written as people
@@ -11,6 +12,13 @@ export function readYear(search: string): number | undefined {
   return toAstronomicalYear(year < 0 ? { era: 'BC', year: -year } : { era: 'AD', year });
 }
 
+/** In the order in which they are listed. */
+export const ROUTE_CLASSES: readonly RouteClass[] = [
+  ...(['trade', 'military', 'exploration', 'migration', 'cultural', 'road'] as const),
+];
+export const layerOfRoute = (kind: RouteKind) =>
+  kind === 'river' ? 'rivers' : (`routes-${kind}` as const);
+
 /** What the map can also draw, apart from the states. Each one is only loaded when it is on. */
 export const LAYERS = [
   'cities',
@@ -18,21 +26,34 @@ export const LAYERS = [
   'disputes',
   'toponyms',
   'ethnonyms',
-  'routes',
+  'rivers',
+  'routes-trade',
+  'routes-military',
+  'routes-exploration',
+  'routes-migration',
+  'routes-cultural',
+  'routes-road',
   'events',
   'relief',
 ] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** The ones that nobody sees until they turn them on, so that the map is not too full. */
-export const OFF_AT_FIRST: readonly Layer[] = ['toponyms', 'ethnonyms', 'routes', 'events'];
+export const OFF_AT_FIRST: readonly Layer[] = [
+  ...(['toponyms', 'ethnonyms', 'rivers'] as const),
+  ...[...ROUTE_CLASSES.map(layerOfRoute), 'events' as const],
+];
+/** One layer had all of them, and there can be links to it. */
+const ALL_ROUTES = 'routes';
 
 /** The layers that are off. The address says what changes: `?without=cities,relief&with=toponyms`. */
 export function readHidden(search: string): Layer[] {
   const params = new URLSearchParams(search);
   const [off = [], on = []] = ['without', 'with'].map((name) => params.get(name)?.split(','));
+  const isOn = (layer: Layer) =>
+    on.includes(layer) || (on.includes(ALL_ROUTES) && /^(rivers$|routes-)/.test(layer));
   return LAYERS.filter((layer) =>
-    OFF_AT_FIRST.includes(layer) ? !on.includes(layer) : off.includes(layer),
+    OFF_AT_FIRST.includes(layer) ? !isOn(layer) : off.includes(layer),
   );
 }
 

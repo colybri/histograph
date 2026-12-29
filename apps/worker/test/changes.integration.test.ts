@@ -827,6 +827,12 @@ it('leaves a resource to the state that takes the place of its own', async () =>
   expect(await resources()).toEqual(['los-caminos|Los caminos|50|neighbour']);
 });
 
+const ofSea = {
+  medium: 'sea' as const,
+  certainty: 'known' as const,
+  direction: 'forward' as const,
+  importance: 3,
+};
 async function publishRoute(
   name: string,
   state: string,
@@ -853,6 +859,7 @@ async function publishRoute(
     .insertInto('change_route')
     .values({
       ...{ change_id: id, kind: 'road', name_es: name, name_en: null, holds },
+      ...{ subtype: 'paved_road', other_kinds: ['trade'] },
       ...{ description: 'Por la costa.', resource: 'Sal' },
       valid: toPostgresRange(...of),
     })
@@ -862,7 +869,7 @@ async function publishRoute(
     .values(
       [
         { geom: 'SRID=4326;LINESTRING(1 1, 2 2, 5 2)', valid: null },
-        { geom: 'SRID=4326;LINESTRING(5 2, 8 4)', valid: toPostgresRange(160, 170) },
+        { geom: 'SRID=4326;LINESTRING(5 2, 8 4)', valid: toPostgresRange(160, 170), ...ofSea },
         // After the end of the map.
         { geom: 'SRID=4326;LINESTRING(8 4, 9 9)', valid: toPostgresRange(250, 260) },
       ].map((leg, position) => ({ change_id: id, position, ...leg })),
@@ -887,9 +894,13 @@ it('adds a road, changes it, takes it away, and gives back each version', async 
   ];
   const first = {
     ...{ slug: 'via-alta', name: 'Vía Alta', kind: 'road', from: 150, to: 200 },
+    ...{ subtype: 'Calzada', otherKinds: ['trade'] },
     ...{ description: 'Por la costa.', resource: 'Sal' },
     legs: [
-      { line, from: 150, to: 200 },
+      {
+        ...{ line, from: 150, to: 200, medium: 'land', certainty: 'approximate' },
+        ...{ direction: 'none', importance: 2 },
+      },
       {
         line: [
           [5, 2],
@@ -897,6 +908,7 @@ it('adds a road, changes it, takes it away, and gives back each version', async 
         ],
         from: 160,
         to: 170,
+        ...ofSea,
       },
     ],
     states: [{ slug: 'empire', name: 'Empire', from: 150, to: 200 }],

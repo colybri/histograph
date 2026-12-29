@@ -1,16 +1,21 @@
-import type { Database } from '@histograph/db';
+import type { Database, RouteKind } from '@histograph/db';
 import { type RawBuilder, sql } from 'kysely';
 import { isPoint } from './borders.ts';
 import { badInput } from './errors.ts';
 import { type Period, toPeriod, years } from './period.ts';
 
-export type RouteKind = 'road' | 'river' | 'trade';
+export type { RouteKind };
 
-/** A road, a river or a trade route. It is not an entity: it only has legs, years and states. */
+/** A route or a river. It is not an entity: it only has legs, years and states. */
 export interface Route extends Period {
   id: string;
   slug: string;
   kind: RouteKind;
+  /** The code of one of the ones of its class, and its name in Spanish. */
+  subtype: string | null;
+  subtypeName: string | null;
+  /** The other classes that it also belongs to. */
+  otherKinds: RouteKind[];
   name: string;
   englishName: string | null;
   description: string | null;
@@ -22,7 +27,18 @@ export interface LineString {
   type: 'LineString';
   coordinates: number[][];
 }
-export interface RouteLeg extends Period {
+export const MEDIUMS = ['land', 'sea', 'river', 'rail'] as const;
+export const CERTAINTIES = ['known', 'approximate', 'supposed'] as const;
+export const DIRECTIONS = ['forward', 'backward', 'both', 'none'] as const;
+export interface LegDetails {
+  medium: (typeof MEDIUMS)[number];
+  certainty: (typeof CERTAINTIES)[number];
+  /** As its line goes, or the other way. */
+  direction: (typeof DIRECTIONS)[number];
+  /** How thick it is, from 1 to 3. */
+  importance: number;
+}
+export interface RouteLeg extends Period, LegDetails {
   line: LineString;
 }
 export interface RouteState extends Period {
@@ -34,7 +50,8 @@ export interface RouteState extends Period {
 }
 
 const select = sql`
-  SELECT version_id AS id, slug, kind, name_es AS name, name_en AS "englishName", description, resource,
+  SELECT version_id AS id, slug, kind, subtype, subtype_name AS "subtypeName",
+    other_kinds AS "otherKinds", name_es AS name, name_en AS "englishName", description, resource,
     ${years(sql`valid`)}
   FROM route
 `;
@@ -63,8 +80,8 @@ async function legs(
   valid: RawBuilder<unknown>,
   from: RawBuilder<unknown>,
 ): Promise<RouteLeg[]> {
-  const { rows } = await sql<Period & { line: string }>`
-    SELECT ST_AsGeoJSON(geom, 5) AS line, ${years(valid)} FROM ${from} ORDER BY position
+  const { rows } = await sql<Period & LegDetails & { line: string }>`
+    SELECT ST_AsGeoJSON(geom, 5) AS line, medium, certainty, direction, importance, ${years(valid)} FROM ${from} ORDER BY position
   `.execute(database);
   return rows.map(({ line, ...row }) => ({ ...toPeriod(row), line: JSON.parse(line) }));
 }

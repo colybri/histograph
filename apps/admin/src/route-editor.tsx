@@ -2,6 +2,7 @@ import {
   operations,
   type RouteKind,
   type RouteQuery,
+  type RouteSubtypesQuery,
   type RoutesQuery,
 } from '@histograph/contracts/panel';
 import { type Line, LineMap, readLines } from '@histograph/map/editor';
@@ -13,18 +14,24 @@ import { ChangeForm, DescriptionField, TILES_URL, YearsFields } from './change-f
 import { EntityPicker } from './entity-picker.tsx';
 import { ErrorMessage, Field, Fold, useAction } from './form.tsx';
 import t from './i18n/es.json';
+import { ROUTE_CLASSES } from './route-subtypes.tsx';
 import { PasteGeojson } from './shape-fields.tsx';
 import { isOut, SomeYears, toSome, type Years } from './some-years.tsx';
 import { formatPeriod, formatYear } from './years.ts';
 
-const KINDS: RouteKind[] = ['ROAD', 'RIVER', 'TRADE'];
+const KINDS: RouteKind[] = [...ROUTE_CLASSES, 'RIVER'];
 
 /** With a key because they come and go. Its years are nothing if it has all the ones of the route. */
 interface Leg {
   key: number;
   line: Line;
   years: Years | null;
+  details: LegDetails;
 }
+type LegDetails = Pick<Found['legs'][number], 'medium' | 'certainty' | 'direction' | 'importance'>;
+const PLAIN: LegDetails = {
+  ...{ medium: 'LAND', certainty: 'APPROXIMATE', direction: 'NONE', importance: 2 },
+};
 interface State {
   slug: string;
   name: string;
@@ -35,9 +42,13 @@ type Found = Pick<NonNullable<RouteQuery['route']>, 'from' | 'to' | 'legs' | 'st
 let lastKey = 0;
 /** The years of a part, if it does not have all of them. */
 const partOf = (years: Years | null) => years && formatPeriod(years.from, years.to);
-const newLeg = (line: Line, years: Years | null = null): Leg => ({ key: ++lastKey, line, years });
+const newLeg = (line: Line, details: LegDetails, years: Years | null = null): Leg => ({
+  ...{ key: ++lastKey, line, years, details },
+});
 const readLegs = (route: Found): Leg[] =>
-  route.legs.map(({ line, ...years }) => newLeg(line, toSome(years, route)));
+  route.legs.map(({ line, from, to, medium, certainty, direction, importance }) =>
+    newLeg(line, { medium, certainty, direction, importance }, toSome({ from, to }, route)),
+  );
 const readStates = (route: Found): State[] =>
   route.states.flatMap(({ slug, addedBy, name, ...years }) => {
     const own = slug ?? addedBy;
@@ -46,14 +57,17 @@ const readStates = (route: Found): State[] =>
   });
 const toInput = (years: Years | null) => years ?? { from: null, to: null };
 
-/** A road, a river or a trade route: one or several lines with their years, and its states. */
+/** A route or a river: one or several lines with their years, and its states. */
 export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null }) {
   const readOnly = change !== null && !change.editable;
   const before = useBefore();
   const [routes, setRoutes] = useState<RoutesQuery['routes']>([]);
   /** Nothing for a new one. */
   const [slug, setSlug] = useState(change?.slug ?? '');
-  const [kind, setKind] = useState<RouteKind>(change?.routeKind ?? 'ROAD');
+  const [kind, setKind] = useState<RouteKind>(change?.routeKind ?? 'TRADE');
+  const [subtypes, setSubtypes] = useState<RouteSubtypesQuery['routeSubtypes']>([]);
+  const [subtype, setSubtype] = useState(change?.routeSubtype ?? '');
+  const [otherKinds, setOtherKinds] = useState<RouteKind[]>(change?.otherKinds ?? []);
   const [name, setName] = useState(change?.routeName ?? '');
   const [englishName, setEnglishName] = useState(change?.routeEnglishName ?? '');
   const [description, setDescription] = useState(change?.routeDescription ?? '');
@@ -70,7 +84,14 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
   const whole = { from, to };
   // Only when the page opens.
   useEffect(() => {
-    run(async () => setRoutes((await ask(operations.Routes, {})).routes));
+    run(async () => {
+      const [all, known] = await Promise.all([
+        ask(operations.Routes, {}),
+        ask(operations.RouteSubtypes, {}),
+      ]);
+      setRoutes(all.routes);
+      setSubtypes(known.routeSubtypes);
+    });
   }, []);
 
   /** It starts from what the map has, so that only what is wrong has to change. */
@@ -81,6 +102,8 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
       const { route } = await ask(operations.Route, { slug: chosen });
       if (!route) return;
       setKind(route.kind);
+      setSubtype(route.subtype ?? '');
+      setOtherKinds(route.otherKinds);
       setName(route.name);
       setEnglishName(route.englishName ?? '');
       setDescription(route.description ?? '');
@@ -91,8 +114,20 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
       setStates(readStates(route));
     });
   };
+  /** They are like the last one, because most routes are the same all along. */
   const addLines = (added: Line[]) =>
-    setLegs((all) => [...all, ...added.map((line) => newLeg(line))]);
+    setLegs((all) => [...all, ...added.map((line) => newLeg(line, all.at(-1)?.details ?? PLAIN))]);
+  const editLeg = (key: number, edited: Partial<LegDetails>) =>
+    setLegs((all) =>
+      all.map((one) =>
+        one.key === key ? { ...one, details: { ...one.details, ...edited } } : one,
+      ),
+    );
+  const chooseKind = (chosen: RouteKind) => {
+    setKind(chosen);
+    setSubtype('');
+    setOtherKinds((all) => (chosen === 'RIVER' ? [] : all.filter((one) => one !== chosen)));
+  };
 
   return (
     <div className="editor">
@@ -111,7 +146,10 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
           const input = {
             ...common,
             ...{ slug: slug || null, kind, name, englishName, description, resource, holds },
-            legs: legs.map(({ line, years }) => ({ line, ...toInput(years) })),
+            ...{ subtype: subtype || null, otherKinds },
+            legs: legs.map(({ line, years, details }) => ({
+              ...{ line, ...details, ...toInput(years) },
+            })),
             states: states.map(({ slug, years }) => ({ slug, ...toInput(years) })),
           };
           return (await ask(operations.SaveRouteChange, { id, change: input })).saveRouteChange.id;
@@ -149,14 +187,54 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
             ))}
           <label className="field">
             {t.routeKind}
-            <select value={kind} onChange={({ target }) => setKind(target.value as RouteKind)}>
+            <select value={kind} onChange={({ target }) => chooseKind(target.value as RouteKind)}>
               {KINDS.map((value) => (
                 <option key={value} value={value}>
                   {t.routeKinds[value]}
                 </option>
               ))}
             </select>
+            <small>{t.routeKindHints[kind]}</small>
           </label>
+          {kind !== 'RIVER' && (
+            <>
+              <label className="field">
+                {t.optionalSubtype}
+                <select value={subtype} onChange={({ target }) => setSubtype(target.value)}>
+                  <option value="">{t.noSubtype}</option>
+                  {subtypes
+                    .filter((one) => one.kind === kind)
+                    .map(({ code, name }) => (
+                      <option key={code} value={code}>
+                        {name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <Fold
+                title={t.otherKinds}
+                summary={otherKinds.map((one) => t.routeKinds[one]).join(', ') || null}
+              >
+                <small>{t.otherKindsHint}</small>
+                {ROUTE_CLASSES.filter((one) => one !== kind).map((one) => (
+                  <label key={one} className="choice">
+                    <input
+                      type="checkbox"
+                      checked={otherKinds.includes(one)}
+                      onChange={({ target }) =>
+                        setOtherKinds((all) =>
+                          ROUTE_CLASSES.filter((other) =>
+                            other === one ? target.checked : all.includes(other),
+                          ),
+                        )
+                      }
+                    />
+                    {t.routeKinds[one]}
+                  </label>
+                ))}
+              </Fold>
+            </>
+          )}
           <Field
             label={t.spanishName}
             name="routeName"
@@ -237,6 +315,22 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
                 setLegs((all) => all.map((one) => (one.key === leg.key ? { ...one, years } : one)))
               }
             />
+            <LegFields
+              details={leg.details}
+              isRiver={kind === 'RIVER'}
+              onEdit={(edited) => editLeg(leg.key, edited)}
+            />
+            {legs.length > 1 && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  setLegs((all) => all.map((one) => ({ ...one, details: leg.details })))
+                }
+              >
+                {t.sameForAllLegs}
+              </button>
+            )}
             <button
               type="button"
               className="secondary"
@@ -255,6 +349,7 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
           before={before?.lines ?? null}
           lines={lines}
           readOnly={readOnly}
+          directed
           onDraw={(line) => addLines([line])}
           onError={(problem) => {
             console.error(problem);
@@ -263,5 +358,60 @@ export function RouteEditor({ change }: { change: ChangeOf<'RouteChange'> | null
         />
       </section>
     </div>
+  );
+}
+
+/** What a leg goes over, how much is known of it, where it goes and how thick it is. */
+function LegFields({
+  details,
+  isRiver,
+  onEdit,
+}: {
+  details: LegDetails;
+  isRiver: boolean;
+  onEdit: (edited: Partial<LegDetails>) => void;
+}) {
+  const choice = <Value extends string>(
+    label: string,
+    options: Record<Value, string>,
+    value: Value,
+    onChoose: (chosen: Value) => void,
+    hint?: string,
+  ) => (
+    <label className="field">
+      {label}
+      <select value={value} onChange={({ target }) => onChoose(target.value as Value)}>
+        {(Object.keys(options) as Value[]).map((one) => (
+          <option key={one} value={one}>
+            {options[one]}
+          </option>
+        ))}
+      </select>
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+  const { medium, certainty, direction, importance } = details;
+  return (
+    <>
+      {!isRiver &&
+        choice(t.legMedium, t.legMediums, medium, (chosen) => onEdit({ medium: chosen }))}
+      {choice(t.legCertainty, t.legCertainties, certainty, (chosen) =>
+        onEdit({ certainty: chosen }),
+      )}
+      {choice(
+        t.legDirection,
+        t.legDirections,
+        direction,
+        (chosen) => onEdit({ direction: chosen }),
+        t.legDirectionHint,
+      )}
+      {choice(
+        t.legImportance,
+        t.legImportances,
+        String(importance) as '1' | '2' | '3',
+        (chosen) => onEdit({ importance: Number(chosen) }),
+        t.legImportanceHint,
+      )}
+    </>
   );
 }

@@ -6,6 +6,7 @@ import type {
   RouteChangeInput,
   StateChangeInput,
 } from './changes.ts';
+import { CERTAINTIES, DIRECTIONS, MEDIUMS } from './routes.ts';
 import type { StageInput } from './stages.ts';
 
 /** What is wrong with a row. The panel has a sentence for each one. */
@@ -47,7 +48,16 @@ const COLUMNS = [
   ...['kind', 'slug', 'name', 'englishName', 'wikidataId', 'description', 'from', 'to'],
   ...['stage', 'stageEnglishName', 'stageDescription', 'stageFrom', 'stageTo'],
   ...['longitude', 'latitude', 'since', 'precision', 'type', 'object', 'holds'],
-  ...['states', 'resource'],
+  ...[
+    'states',
+    'resource',
+    'subtype',
+    'otherKinds',
+    'medium',
+    'certainty',
+    'direction',
+    'importance',
+  ],
   ...['sourceTitle', 'sourceUrl', 'locator', 'note'],
 ] as const;
 type Column = (typeof COLUMNS)[number];
@@ -57,7 +67,10 @@ const IGNORED = ['id', 'fid'];
 const SINCE = ['founded', 'recorded', 'occupied', 'person', 'capital'] as const;
 const STATE_KINDS = ['state', 'culture', 'region'] as const;
 const PLACE_KINDS = ['city', 'site'] as const;
-const ROUTE_KINDS = ['road', 'river', 'trade'] as const;
+const ROUTE_CLASSES = [
+  ...(['trade', 'military', 'exploration', 'migration', 'cultural', 'road'] as const),
+];
+const ROUTE_KINDS = [...ROUTE_CLASSES, 'river' as const];
 const PRECISIONS = ['approximate', 'moderate', 'legal'] as const;
 const YES = ['true', 'yes', 'sí', 'si', '1'];
 const NO = ['false', 'no', '0'];
@@ -180,12 +193,23 @@ function readRow({ row, values, geometry }: Row): RowChange {
     if (!value) throw new Wrong('missing', column, `"${column}" is empty`);
     return value;
   };
-  const option = <Option extends string>(column: Column, options: readonly Option[]): Option => {
-    const value = required(column).toLowerCase();
-    const found = options.find((name) => name === value);
+  const oneOf = <Option extends string>(
+    column: Column,
+    value: string,
+    options: readonly Option[],
+  ): Option => {
+    const found = options.find((name) => name === value.toLowerCase());
     if (!found) throw new Wrong('not_an_option', column, `It can be ${options.join(', ')}`);
     return found;
   };
+  const option = <Option extends string>(column: Column, options: readonly Option[]): Option =>
+    oneOf(column, required(column), options);
+  /** Several values in one cell. */
+  const list = (column: Column): string[] =>
+    (values[column] ?? '')
+      .split('|')
+      .map((value) => value.trim())
+      .filter(Boolean);
   const entity = () => {
     if (Boolean(values.slug) === Boolean(values.name)) {
       throw new Wrong('slug_or_name', 'slug', 'Either "slug" or "name", and not both');
@@ -235,6 +259,13 @@ function readRow({ row, values, geometry }: Row): RowChange {
     if (values.slug) throw new Wrong('only_new', 'slug', 'A file only brings new routes');
     const flat = withoutHeight(geometry.coordinates);
     const lines = geometry.type === 'LineString' ? [flat] : Array.isArray(flat) ? flat : [];
+    /** The same for all its lines. */
+    const details = {
+      medium: values.medium ? option('medium', MEDIUMS) : null,
+      certainty: values.certainty ? option('certainty', CERTAINTIES) : null,
+      direction: values.direction ? option('direction', DIRECTIONS) : null,
+      importance: values.importance ? Number(option('importance', ['1', '2', '3'])) : null,
+    };
     return {
       ...{ row, kind: 'route' },
       input: {
@@ -243,14 +274,12 @@ function readRow({ row, values, geometry }: Row): RowChange {
         englishName: values.englishName ?? null,
         description: values.description ?? null,
         resource: values.resource ?? null,
+        subtype: values.subtype ?? null,
+        otherKinds: list('otherKinds').map((kind) => oneOf('otherKinds', kind, ROUTE_CLASSES)),
         legs: lines.map((coordinates) => ({
-          line: { type: 'LineString', coordinates },
+          ...{ line: { type: 'LineString', coordinates }, ...details },
         })),
-        states: (values.states ?? '')
-          .split('|')
-          .map((state) => state.trim())
-          .filter(Boolean)
-          .map((slug) => ({ slug })),
+        states: list('states').map((slug) => ({ slug })),
       },
     };
   }

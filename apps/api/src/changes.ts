@@ -30,7 +30,8 @@ import {
   readWhole,
   requireComplete,
 } from './resources.ts';
-import { type RouteKind, readLine } from './routes.ts';
+import { findSubtype } from './route-subtypes.ts';
+import { type LegDetails, type RouteKind, readLine } from './routes.ts';
 import { MAX_DESCRIPTION, readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
 import type { WarKind } from './wars.ts';
@@ -146,6 +147,9 @@ export interface PlaceNameChange extends Common {
 export interface RouteChange extends Common {
   kind: 'route';
   routeKind: RouteKind;
+  routeSubtype: string | null;
+  routeSubtypeName: string | null;
+  otherKinds: RouteKind[];
   routeName: string;
   routeEnglishName: string | null;
   routeDescription: string | null;
@@ -313,6 +317,9 @@ export interface RouteChangeInput extends CommonInput {
   /** Nothing for a new one. */
   slug?: Text;
   kind: RouteKind;
+  /** The code or the name of one of the ones of its class. */
+  subtype?: Text;
+  otherKinds?: RouteKind[] | null | undefined;
   name: string;
   englishName?: Text;
   description?: Text;
@@ -320,7 +327,9 @@ export interface RouteChangeInput extends CommonInput {
   resource?: Text;
   holds: boolean;
   /** The line is GeoJSON, still to be checked. */
-  legs: (SomeYears & { line?: unknown })[];
+  legs: (SomeYears & { line?: unknown } & {
+    [Detail in keyof LegDetails]?: LegDetails[Detail] | null | undefined;
+  })[];
   /** With the id of the change that adds it, if it is not on the map yet. */
   states: (SomeYears & { slug: string })[];
 }
@@ -518,7 +527,8 @@ const select = sql`
     p.kind AS "placeKind", p.name_es AS "placeName", p.name_en AS "placeEnglishName",
     p.holds AS "placeHolds", u.slug AS "usedBySlug", coalesce(${nameOf(sql`u.id`)}, u.slug, '') AS "usedByName",
     f.slug AS "refersToSlug", coalesce(${nameOf(sql`f.id`)}, f.slug) AS "refersToName",
-    w.kind AS "routeKind", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
+    w.kind AS "routeKind", w.subtype AS "routeSubtype", ws.name AS "routeSubtypeName",
+    w.other_kinds AS "otherKinds", w.name_es AS "routeName", w.name_en AS "routeEnglishName",
     w.holds AS "routeHolds", w.description AS "routeDescription", w.resource,
     v.kind AS "eventKind", v.forms, v.name_es AS "eventName", v.name_en AS "eventEnglishName",
     coalesce(v.dated, z.dated, a.dated) AS dated, coalesce(v.calendar, z.calendar, a.calendar) AS calendar,
@@ -544,6 +554,7 @@ const select = sql`
   LEFT JOIN change_dispute d ON d.change_id = c.id
   LEFT JOIN change_place_name p ON p.change_id = c.id
   LEFT JOIN change_route w ON w.change_id = c.id
+  LEFT JOIN route_subtype ws ON ws.code = w.subtype
   LEFT JOIN change_dated_event v ON v.change_id = c.id
   LEFT JOIN change_campaign a ON a.change_id = c.id
   LEFT JOIN war q ON q.id = coalesce(v.war_id, a.war_id)
@@ -929,6 +940,11 @@ export async function savePlaceNameChange(
   );
 }
 
+const readImportance = (importance: number | null | undefined) => {
+  const value = importance ?? 2;
+  if (![1, 2, 3].includes(value)) throw badInput('"importance" goes from 1 to 3');
+  return value;
+};
 const MAX_LEGS = 100;
 const MAX_ROUTE_STATES = 30;
 
@@ -940,8 +956,15 @@ export async function saveRouteChange(
   origin?: Origin,
 ): Promise<RouteChange> {
   const { kind, holds } = input;
+  const others = [...new Set(input.otherKinds ?? [])];
+  if (others.includes(kind) || others.includes('river') || (kind === 'river' && others.length)) {
+    throw badInput('The other classes cannot be its own one, and a river has none', {
+      ...{ column: 'otherKinds', problem: 'not_an_option' },
+    });
+  }
   const row = {
     ...{ kind, holds, name_es: text('name', input.name, 1, 200) },
+    ...{ subtype: await findSubtype(database, kind, input.subtype), other_kinds: others },
     name_en: input.englishName?.trim() ? text('englishName', input.englishName, 1, 200) : null,
     description: text('description', input.description ?? '', 0, MAX_DESCRIPTION) || null,
     resource: text('resource', input.resource ?? '', 0, 300) || null,
@@ -954,10 +977,16 @@ export async function saveRouteChange(
   if (input.states.length < fewest || input.states.length > MAX_ROUTE_STATES) {
     throw badInput(`This route has from ${fewest} to ${MAX_ROUTE_STATES} states`);
   }
-  const legs = input.legs.map(({ line, ...years }, position) => ({
-    ...{ position, valid: toPart(input, years) },
-    geom: sql<string>`ST_GeomFromGeoJSON(${JSON.stringify(readLine(line))})`,
-  }));
+  const legs = input.legs.map(
+    ({ line, medium, certainty, direction, importance, ...years }, i) => ({
+      ...{ position: i, valid: toPart(input, years) },
+      medium: kind === 'river' ? 'river' : (medium ?? 'land'),
+      certainty: certainty ?? 'approximate',
+      direction: direction ?? 'none',
+      importance: readImportance(importance),
+      geom: sql<string>`ST_GeomFromGeoJSON(${JSON.stringify(readLine(line))})`,
+    }),
+  );
   const states = await Promise.all(
     input.states.map(async ({ slug, ...years }, position) => ({
       ...{ position, valid: toPart(input, years) },

@@ -101,6 +101,16 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   await expect(page).toHaveURL(/#[\d.]+\/3\d\.\d+\/1[01]\d/);
 });
 
+test('keeps what was typed before the page came to life', async ({ page }) => {
+  await page.route('**/*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.goto('/?year=1500', { waitUntil: 'commit' });
+  await page.getByRole('searchbox').fill('imperio inca');
+  await expect(page.getByRole('button', { name: /^Imperio inca/ })).toBeVisible();
+});
+
 test('finds a state, goes to its time and shows where its borders come from', async ({ page }) => {
   await open(page, '/?year=1900');
   const search = page.getByRole('searchbox', { name: 'Buscar un estado o una ciudad' });

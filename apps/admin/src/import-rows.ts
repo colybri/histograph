@@ -6,6 +6,7 @@ export const FIELDS = [
   ...['kind', 'slug', 'name', 'englishName', 'wikidataId', 'description', 'from', 'to'],
   ...['stage', 'stageEnglishName', 'stageDescription', 'latitude', 'longitude', 'since'],
   ...['precision', 'type', 'object', 'holds', 'states', 'resource'],
+  ...['subtype', 'otherKinds', 'medium', 'certainty', 'direction', 'importance'],
   ...['sourceTitle', 'sourceUrl', 'locator', 'note'],
 ] as const;
 export type Field = (typeof FIELDS)[number];
@@ -30,10 +31,16 @@ export const FIELDS_OF: Record<Content, readonly Field[]> = {
       'name',
       'englishName',
       'description',
+      'subtype',
+      'otherKinds',
       'resource',
       'from',
       'to',
       'states',
+      'medium',
+      'certainty',
+      'direction',
+      'importance',
     ] as const),
     ...CITED,
   ],
@@ -208,14 +215,24 @@ const LINES = ['LineString', 'MultiLineString'];
 /** Whether it is the borders of something. */
 export const isLand = (geometry: Geometry | null) => LAND.includes(geometry?.type ?? '');
 
-export const ROUTE_KINDS = ['road', 'river', 'trade'] as const;
+export const ROUTE_KINDS = [
+  ...(['trade', 'military', 'exploration', 'migration', 'cultural', 'road', 'river'] as const),
+];
 export type RouteKind = (typeof ROUTE_KINDS)[number];
+const MEANINGS: [RouteKind, RegExp][] = [
+  ['trade', /comerc|trade|miner|mining|trashum|canada/],
+  ['migration', /migra|exodo|deporta|esclav|slave/],
+  ['cultural', /peregrin|pilgrim|relig|cultur/],
+  ['exploration', /explor|descubr|discover/],
+  ['military', /milit|abastec|supply/],
+];
 /** What the word of a file seems to mean, for someone to correct it. */
 export function guessRouteKind(word: string): RouteKind {
   const own = ROUTE_KINDS.find((kind) => kind === word.toLowerCase());
   if (own) return own;
   if (/^(r[ií]o|river)/i.test(word)) return 'river';
-  return /comerc|trade|miner|mining/i.test(word) ? 'trade' : 'road';
+  const seems = MEANINGS.find(([, meaning]) => meaning.test(plain(word)));
+  return seems ? seems[0] : 'road';
 }
 const PHASE = /^(fase|etapa|per[ií]odo|phase|stage|period)\b/i;
 

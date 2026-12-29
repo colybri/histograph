@@ -651,17 +651,20 @@ async function applyRoute(
   const slug = before?.slug ?? (taken.length ? `${base}-${id.slice(0, 8)}` : base);
   await sql`
     INSERT INTO route_version
-      (id, route_id, slug, kind, name_es, name_en, description, resource, valid, holds, change_id,
-        layer, current)
-    SELECT change_id, ${route}, ${slug}, kind, name_es, name_en, description, resource,
+      (id, route_id, slug, kind, subtype, other_kinds, name_es, name_en, description, resource,
+        valid, holds, change_id, layer, current)
+    SELECT change_id, ${route}, ${slug}, kind, subtype, other_kinds, name_es, name_en, description,
+      resource,
       ${valid}::daterange, holds, change_id, ${layer}, false
     FROM change_route WHERE change_id = ${id}
   `.execute(tx);
   // The years end with the map, so a leg can be left without any.
   const years = sql`coalesce(valid, ${valid}::daterange) * ${valid}::daterange`;
   await sql`
-    INSERT INTO route_leg (version_id, position, geom, valid)
-    SELECT change_id, position, geom, ${years} FROM change_route_leg
+    INSERT INTO route_leg
+      (version_id, position, geom, valid, medium, certainty, direction, importance)
+    SELECT change_id, position, geom, ${years}, medium, certainty, direction, importance
+    FROM change_route_leg
     WHERE change_id = ${id} AND NOT isempty(${years})
   `.execute(tx);
   await sql`

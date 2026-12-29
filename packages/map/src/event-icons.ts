@@ -1,5 +1,5 @@
 import type { EventKind } from './data.ts';
-import { PALETTES, sideColour } from './style.ts';
+import { PALETTES } from './style.ts';
 import type { Theme } from './theme.ts';
 
 /** Each drawing fits in a square of 24, so that the kinds can be told without the colour. */
@@ -56,9 +56,9 @@ export function eventIcon(kind: EventKind, theme: Theme): ImageData {
   return context.getImageData(0, 0, width, height);
 }
 
-/** The head of the arrow of an army, which points to the north. Drawn at twice its size. */
-export function arrowIcon(side: number, theme: Theme): ImageData {
-  const { ink, paper } = PALETTES[theme];
+/** The head of an arrow, which points to the north. Drawn at twice its size. */
+export function arrowIcon(colour: string, theme: Theme): ImageData {
+  const { paper } = PALETTES[theme];
   const size = 48;
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext('2d');
@@ -68,7 +68,7 @@ export function arrowIcon(side: number, theme: Theme): ImageData {
   context.lineWidth = 7;
   context.strokeStyle = paper;
   context.stroke(head);
-  context.fillStyle = side > 0 ? sideColour(side) : ink;
+  context.fillStyle = colour;
   context.fill(head);
   return context.getImageData(0, 0, size, size);
 }

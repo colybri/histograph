@@ -732,7 +732,8 @@ it('keeps a route, with its legs and its states', async () => {
           id slug name from to
           ... on RouteChange {
             routeKind routeName routeEnglishName routeDescription resource holds
-            legs { line from to } states { slug from to }
+            routeSubtypeName otherKinds
+            legs { line from to medium certainty direction importance } states { slug from to }
           }
         }
       }`,
@@ -742,29 +743,36 @@ it('keeps a route, with its legs and its states', async () => {
     );
   const line = (...coordinates: number[][]) => ({ type: 'LineString', coordinates });
   const [south, north] = [line([12.5, 41.9], [14.2, 41.1]), line([14.2, 41.1], [17.9, 40.6])];
+  const ofSea = { medium: 'SEA', certainty: 'KNOWN', direction: 'FORWARD', importance: 3 };
+  const plain = { medium: 'LAND', certainty: 'APPROXIMATE', direction: 'NONE', importance: 2 };
   const appia = {
     ...{ kind: 'ROAD', name: 'Vía Apia', englishName: 'Appian Way', holds: true },
     ...{ description: 'Hacia Brindisi.', resource: ' ' },
     ...{ from: 1, to: 50, source: draft.source, states: [{ slug: 'rome' }] },
-    legs: [{ line: south }, { line: north, from: 10, to: 40 }],
+    legs: [{ line: south }, { line: north, from: 10, to: 40, ...ofSea }],
+    // In any case and without accents.
+    ...{ subtype: 'calzada', otherKinds: ['TRADE', 'CULTURAL'] },
   };
   const { id, ...saved } = (await send(appia)).data.saveRouteChange;
   expect(saved).toEqual({
     ...{ slug: null, name: 'Vía Apia', from: 1, to: 50, routeKind: 'ROAD', holds: true },
     ...{ routeName: 'Vía Apia', routeEnglishName: 'Appian Way' },
     ...{ routeDescription: 'Hacia Brindisi.', resource: null },
+    ...{ routeSubtypeName: 'Calzada', otherKinds: ['TRADE', 'CULTURAL'] },
     legs: [
-      { line: south, from: 1, to: 50 },
-      { line: north, from: 10, to: 40 },
+      { line: south, from: 1, to: 50, ...plain },
+      { line: north, from: 10, to: 40, ...ofSea },
     ],
     states: [{ slug: 'rome', from: 1, to: 50 }],
   });
   // A river can be of nobody, and a point that repeats does not count.
-  const river = { ...appia, kind: 'RIVER', states: [] };
+  const river = { ...appia, kind: 'RIVER', states: [], subtype: null, otherKinds: [] };
   const doubled = line([1, 1], [1, 1], [2, 2]);
   const again = (await send({ ...river, legs: [{ line: doubled }] }, id)).data.saveRouteChange;
   expect(again).toMatchObject({ routeKind: 'RIVER', states: [] });
-  expect(again.legs).toEqual([{ line: line([1, 1], [2, 2]), from: 1, to: 50 }]);
+  expect(again.legs).toEqual([
+    { line: line([1, 1], [2, 2]), from: 1, to: 50, ...plain, medium: 'RIVER' },
+  ]);
   await send(appia, id);
   for (const wrong of [
     { states: [] },
@@ -776,6 +784,11 @@ it('keeps a route, with its legs and its states', async () => {
     { legs: [{ line: { type: 'Point', coordinates: [1, 1] } }] },
     { legs: [{ line: south, from: 40, to: 30 }] },
     { legs: [{ line: south, to: 51 }] },
+    { legs: [{ line: south, importance: 4 }] },
+    { subtype: 'Trashumancia' },
+    { otherKinds: ['ROAD'] },
+    { otherKinds: ['RIVER'] },
+    { kind: 'RIVER', subtype: null },
     { slug: 'nowhere' },
   ]) {
     expect(code(await send({ ...appia, ...wrong }))).toBe('BAD_INPUT');
@@ -790,14 +803,15 @@ it('keeps a route, with its legs and its states', async () => {
       SELECT change_id, change_id, 'appian-way', kind, name_es, name_en, valid, 1, true, holds, change_id
       FROM change_route WHERE change_id = ${id} RETURNING id, valid
     ), legs AS (
-      INSERT INTO route_leg SELECT id, position, geom, coalesce(l.valid, version.valid)
+      INSERT INTO route_leg SELECT id, position, geom, coalesce(l.valid, version.valid),
+        medium, certainty, direction, importance
       FROM version JOIN change_route_leg l ON change_id = id
     )
     INSERT INTO route_state SELECT id, position, entity_id, coalesce(s.valid, version.valid)
     FROM version JOIN change_route_state s ON change_id = id
   `.execute(panel.database);
   const { data } = await panel.ask(
-    '{ routes { slug kind name } route(slug: "appian-way") { from to legs { line from to } states { slug } } }',
+    '{ routes { slug kind name } route(slug: "appian-way") { from to legs { line from to medium certainty direction importance } states { slug } } }',
   );
   expect(data.routes).toEqual([{ slug: 'appian-way', kind: 'ROAD', name: 'Vía Apia' }]);
   expect(data.route).toEqual({ from: 1, to: 50, legs: saved.legs, states: [{ slug: 'rome' }] });
@@ -808,6 +822,45 @@ it('keeps a route, with its legs and its states', async () => {
   expect(await step('admin', gone.id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
   // The later one needs what this one added.
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
+});
+
+it('lets an administrator add a subtype of route, and take it away while nobody uses it', async () => {
+  const add = (name: string, cookie: string | undefined, kind = 'TRADE') =>
+    panel.ask(
+      `mutation ($kind: RouteKind!, $name: String!) {
+        addRouteSubtype(kind: $kind, name: $name) { code kind name custom }
+      }`,
+      cookie,
+      {},
+      { kind, name },
+    );
+  const remove = (of: string) =>
+    panel.ask(`mutation { deleteRouteSubtype(code: "${of}") }`, people.admin.cookie);
+  expect(code(await add('Del ámbar', people.emma.cookie))).toBe('FORBIDDEN');
+  const { data } = await add(' Del  ámbar ', people.admin.cookie);
+  const own = { code: 'trade_del_ambar', kind: 'TRADE', name: 'Del ámbar', custom: true };
+  expect(data.addRouteSubtype).toEqual(own);
+  expect(code(await add('del ambar', people.admin.cookie))).toBe('SUBTYPE_EXISTS');
+  expect(code(await add('Del ámbar', people.admin.cookie, 'RIVER'))).toBe('BAD_INPUT');
+  const all = (await panel.ask('{ routeSubtypes { code kind name custom } }')).data.routeSubtypes;
+  expect(all).toContainEqual(own);
+  expect(all).toContainEqual({
+    ...{ code: 'transhumance', kind: 'TRADE', name: 'Trashumancia', custom: false },
+  });
+
+  expect(code(await remove('transhumance'))).toBe('BAD_INPUT');
+  await sql`
+    WITH added AS (
+      INSERT INTO change (author_id, new_name_es, source_title, locator)
+      SELECT id, 'Ruta', 'Un atlas', '' FROM member LIMIT 1 RETURNING id
+    )
+    INSERT INTO change_route (change_id, kind, subtype, name_es, valid, holds)
+    SELECT id, 'trade', ${own.code}, 'Ruta', '[0100-01-01,0200-01-01)', true FROM added
+  `.execute(panel.database);
+  expect(code(await remove(own.code))).toBe('SUBTYPE_IN_USE');
+  await sql`DELETE FROM change_route WHERE subtype = ${own.code}`.execute(panel.database);
+  await sql`DELETE FROM change WHERE new_name_es = 'Ruta'`.execute(panel.database);
+  expect((await remove(own.code)).data.deleteRouteSubtype).toBe(own.code);
 });
 
 it('keeps an event, with its date and who took part', async () => {

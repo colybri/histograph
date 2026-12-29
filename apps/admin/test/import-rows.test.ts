@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import {
   type CommonSettings,
   freshSettings,
+  guessRouteKind,
   outsideBorders,
   readItems,
   readTable,
@@ -151,6 +152,20 @@ it('gives the routes the states of the same files, in the years that they share'
     'El Argar|rome',
     'rome',
   ]);
+  // The words of the files of others say more than their kind.
+  for (const [word, kind] of [
+    ['Ruta comercial', 'trade'],
+    ['Cañada', 'trade'],
+    ['Éxodo', 'migration'],
+    ['peregrinación', 'cultural'],
+    ['Exploración', 'exploration'],
+    ['Línea de abastecimiento', 'military'],
+    ['Río navegable', 'river'],
+    ['ferrocarril', 'road'],
+    ['cultural', 'cultural'],
+  ]) {
+    expect(guessRouteKind(word as string)).toBe(kind);
+  }
   // A river can be of nobody.
   const rivers = read({ ownStates: false, routeKinds: { corredor_fluvial: 'river' } });
   expect(rivers.problems).toEqual([]);

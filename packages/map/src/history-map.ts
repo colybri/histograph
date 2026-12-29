@@ -3,6 +3,7 @@ import {
   addProtocol,
   type ExpressionSpecification,
   type GeoJSONSource,
+  type LineLayerSpecification,
   LngLat,
   LngLatBounds,
   Map as MapLibre,
@@ -13,7 +14,7 @@ import {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
 import './map-fonts.css';
-import { LAYERS, type Layer, OFF_AT_FIRST } from './address.ts';
+import { LAYERS, type Layer, layerOfRoute, OFF_AT_FIRST, ROUTE_CLASSES } from './address.ts';
 import { citiesInYear, toCityFeatures } from './cities.ts';
 import {
   type Campaign,
@@ -32,6 +33,7 @@ import {
   fetchWars,
   type HistoricalEvent,
   inYear,
+  type Leg,
   type Manifest,
   type PlaceKind,
   type PlaceName,
@@ -46,9 +48,11 @@ import {
 import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { changeFrom } from './evolution.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
-import { advance, doneBy } from './march.ts';
+import { advance, doneBy, headsOf, lengthOf } from './march.ts';
+import { ROUTE_KINDS, routeIcon } from './route-icons.ts';
 import type { Bounds } from './silhouettes.ts';
 import {
+  armyColour,
   borderColour,
   MAX_SIDES,
   PALETTES,
@@ -70,14 +74,12 @@ setWorkerUrl(workerUrl);
 addProtocol('pmtiles', new Protocol().tile);
 
 const EQUATOR_KM = 40_075;
-const ROUTE_KINDS: readonly RouteKind[] = ['river', 'trade', 'road'];
-/** What tells the kinds of routes apart, besides the colour. */
-const ROUTE_LINES: Record<RouteKind, { width: number; dashes?: number[] }> = {
-  road: { width: 2.2 },
-  river: { width: 3.4 },
-  trade: { width: 2.2, dashes: [3, 1.5] },
-};
-const ROUTE_LAYERS = ROUTE_KINDS.map((kind) => `routes-${kind}`);
+/** How thick a leg is with each importance. */
+const LEG_WIDTHS: Record<number, number> = { 1: 1.2, 2: 2.2, 3: 4.2 };
+/** What someone can press. */
+const ROUTE_LAYERS = ['routes-marks', 'routes-heads', 'routes-land', 'routes-water'];
+/** One source for all of them, whose legs are the ones of the layers that are on. */
+const ROUTES: readonly Layer[] = [...ROUTE_CLASSES, 'river' as const].map(layerOfRoute);
 /** What the map draws for each layer. */
 const DRAWN: Record<Layer, string[]> = {
   cities: ['cities'],
@@ -85,7 +87,13 @@ const DRAWN: Record<Layer, string[]> = {
   disputes: ['disputes', 'disputes-border'],
   toponyms: ['toponyms'],
   ethnonyms: ['ethnonyms'],
-  routes: ['routes-casing', ...ROUTE_LAYERS, 'routes-names'],
+  rivers: [],
+  'routes-trade': [],
+  'routes-military': [],
+  'routes-exploration': [],
+  'routes-migration': [],
+  'routes-cultural': [],
+  'routes-road': [],
   events: ['campaigns-casing', 'campaigns', 'campaigns-heads', 'events'],
   relief: ['relief'],
 };
@@ -177,6 +185,7 @@ export class HistoryMap {
   readonly #placeNamesShown = new Map<PlaceNameKind, string>();
   #routes: Route[] | undefined;
   #routesShown = '';
+  #routesLoading: Promise<void> | undefined;
   #events: HistoricalEvent[] | undefined;
   #eventsShown = '';
   /** The first day of each event. */
@@ -536,7 +545,13 @@ export class HistoryMap {
         disputes: () => this.#addDisputes(),
         toponyms: () => this.#addPlaceNames('toponyms'),
         ethnonyms: () => this.#addPlaceNames('ethnonyms'),
-        routes: () => this.#addRoutes(),
+        rivers: () => this.#addRoutes(),
+        'routes-trade': () => this.#addRoutes(),
+        'routes-military': () => this.#addRoutes(),
+        'routes-exploration': () => this.#addRoutes(),
+        'routes-migration': () => this.#addRoutes(),
+        'routes-cultural': () => this.#addRoutes(),
+        'routes-road': () => this.#addRoutes(),
         events: () => this.#addEvents(),
         relief: () => this.#addRelief(),
       }[layer]();
@@ -555,6 +570,7 @@ export class HistoryMap {
         this.#map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
       }
     }
+    if (ROUTES.includes(layer)) this.#showRoutes();
     const place = PLACES.find((kind) => kind === layer);
     if (on && place) void this.#showPlaces(place);
   }
@@ -801,7 +817,16 @@ export class HistoryMap {
     });
   }
 
-  async #addRoutes(): Promise<void> {
+  /** Once for all their layers. */
+  #addRoutes(): Promise<void> {
+    this.#routesLoading ??= this.#loadRoutes().catch((error) => {
+      this.#routesLoading = undefined;
+      throw error;
+    });
+    return this.#routesLoading;
+  }
+
+  async #loadRoutes(): Promise<void> {
     const { tilesUrl, manifest, onRoutes } = this.#options;
     const routes = await fetchRoutes(tilesUrl, manifest);
     if (this.#removed) return;
@@ -810,62 +835,114 @@ export class HistoryMap {
       data: { type: 'FeatureCollection', features: [] },
     });
     const layout = { 'line-join': 'round', 'line-cap': 'butt' } as const;
-    const widthOf = (width: number): ExpressionSpecification => [
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      ...[2, width * 0.7],
-      ...[8, width * 1.8],
-    ];
-    // Over the relief and the sea, which some trade routes cross, and under the cities.
-    this.#map.addLayer(
-      {
-        id: 'routes-casing',
-        type: 'line',
-        source: 'routes',
-        layout,
-        paint: { 'line-color': themed('paper'), 'line-opacity': 0.8, 'line-width': widthOf(4.6) },
-      },
-      UNDER_PLACES,
-    );
-    for (const kind of ROUTE_KINDS) {
-      const { width, dashes } = ROUTE_LINES[kind];
+    /** Some times the width of the leg, and some pixels more. */
+    const widthOf = (times: number, more = 0): ExpressionSpecification => {
+      const at = (zoomed: number): ExpressionSpecification => [
+        '*',
+        ['+', ['*', ['get', 'width'], times], more],
+        zoomed,
+      ];
+      return ['interpolate', ['linear'], ['zoom'], 2, at(0.7), 8, at(1.8)];
+    };
+    const colour = [
+      'match',
+      ['get', 'kind'],
+      ...ROUTE_KINDS.flatMap((kind) => [kind, themed(kind)]),
+      themed('ink'),
+    ] as unknown as ExpressionSpecification;
+    const isVague: ExpressionSpecification = ['get', 'vague'];
+    const isWater: ExpressionSpecification = ['get', 'water'];
+    // Over the relief and the sea, which some routes cross, and under the cities.
+    const line = (
+      id: string,
+      filter: ExpressionSpecification,
+      paint: NonNullable<LineLayerSpecification['paint']>,
+    ) =>
       this.#map.addLayer(
         {
-          id: `routes-${kind}`,
-          type: 'line',
-          source: 'routes',
-          filter: ['==', ['get', 'kind'], kind],
-          layout,
-          paint: {
-            'line-color': themed(kind),
-            'line-width': widthOf(width),
-            ...(dashes && { 'line-dasharray': dashes }),
-          },
+          ...{ id, type: 'line', source: 'routes', layout, paint },
+          filter: ['all', ['==', ['geometry-type'], 'LineString'], filter],
         },
         UNDER_PLACES,
       );
+    line('routes-casing', ['!', isVague], {
+      ...{ 'line-color': themed('paper'), 'line-opacity': 0.8, 'line-width': widthOf(1, 2.4) },
+    });
+    // What nobody knows exactly is blurred, like the borders.
+    line('routes-blur', isVague, {
+      ...{ 'line-color': colour, 'line-opacity': 0.45, 'line-width': widthOf(1.4, 5) },
+      'line-blur': widthOf(0.7, 2.5),
+    });
+    for (const [id, filter, dashes] of [
+      ['routes-land', ['!', isWater], undefined],
+      ['routes-water', isWater, [3, 1.5]],
+    ] as [string, ExpressionSpecification, number[] | undefined][]) {
+      line(id, filter, {
+        ...{ 'line-color': colour, 'line-width': widthOf(1) },
+        'line-opacity': ['case', isVague, 0.75, 1],
+        ...(dashes && { 'line-dasharray': dashes }),
+      });
     }
+    this.#map.addLayer(
+      {
+        id: 'routes-heads',
+        type: 'symbol',
+        source: 'routes',
+        filter: ['==', ['geometry-type'], 'Point'],
+        layout: {
+          'icon-image': ['concat', 'head-', ['get', 'kind']],
+          'icon-rotate': ['get', 'bearing'],
+          'icon-rotation-alignment': 'map',
+          'icon-size': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            2,
+            ['+', 0.3, ['*', ['get', 'width'], 0.08]],
+            8,
+            ['+', 0.6, ['*', ['get', 'width'], 0.18]],
+          ],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      },
+      UNDER_PLACES,
+    );
+    this.#map.addLayer(
+      {
+        id: 'routes-marks',
+        type: 'symbol',
+        source: 'routes',
+        filter: ['all', ['==', ['geometry-type'], 'LineString'], ['get', 'marked']],
+        layout: {
+          'symbol-placement': 'line-center',
+          'icon-image': ['concat', 'route-', ['get', 'kind']],
+          'icon-rotation-alignment': 'viewport',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.9, 8, 1.3],
+          // One for each route, which has to be told from the others without the colour.
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      },
+      UNDER_PLACES,
+    );
     this.#map.addLayer(
       {
         id: 'routes-names',
         type: 'symbol',
         source: 'routes',
+        filter: ['==', ['geometry-type'], 'LineString'],
         layout: {
           'symbol-placement': 'line',
           'text-field': ['get', 'name'],
           'text-font': themedFont('smallFont'),
           'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 8, 16],
-          'text-offset': [0, -0.9],
+          // Clear of the mark.
+          'text-offset': [0, -1.5],
           'text-padding': 3,
         },
         paint: {
-          'text-color': [
-            'match',
-            ['get', 'kind'],
-            ...ROUTE_KINDS.flatMap((kind) => [kind, themed(kind)]),
-            themed('ink'),
-          ] as unknown as ExpressionSpecification,
+          'text-color': colour,
           'text-halo-color': themed('halo'),
           'text-halo-width': 1.4,
         },
@@ -879,9 +956,12 @@ export class HistoryMap {
 
   #showRoutes(): void {
     if (!this.#routes) return;
+    const isOn = (kind: RouteKind) => !this.#hidden.has(layerOfRoute(kind));
     const legs = inYear(
-      this.#routes.flatMap(({ name, kind, legs }, route) =>
-        legs.map((leg, i) => ({ ...leg, properties: { name, kind, route }, key: `${route}.${i}` })),
+      this.#routes.flatMap(({ name, kind, otherKinds, legs }, route) =>
+        [kind, ...otherKinds].some(isOn)
+          ? legs.map((leg, i) => ({ ...leg, name, kind, route, key: `${route}.${i}` }))
+          : [],
       ),
       this.#year,
     );
@@ -889,13 +969,30 @@ export class HistoryMap {
     if (shown === this.#routesShown) return;
     this.#routesShown = shown;
     this.#setBusy(true);
+    const marked = longestOfEach(legs);
     this.#map.getSource<GeoJSONSource>('routes')?.setData({
       type: 'FeatureCollection',
-      features: legs.map(({ line, properties }) => ({
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: line },
-        properties,
-      })),
+      features: legs.flatMap(({ line, name, kind, route, key, ...leg }) => {
+        const properties = {
+          ...{ name, kind, route, width: LEG_WIDTHS[leg.importance] ?? 2.2 },
+          marked: marked.has(key),
+          vague: leg.certainty !== 'known',
+          // A river is itself, and nobody crosses the land along it.
+          water: kind !== 'river' && (leg.medium === 'sea' || leg.medium === 'river'),
+        };
+        return [
+          {
+            type: 'Feature' as const,
+            geometry: { type: 'LineString' as const, coordinates: line },
+            properties,
+          },
+          ...headsOf(line, leg.direction).map(({ point, bearing }) => ({
+            type: 'Feature' as const,
+            geometry: { type: 'Point' as const, coordinates: point },
+            properties: { ...properties, bearing },
+          })),
+        ];
+      }),
     });
   }
 
@@ -1244,6 +1341,16 @@ export class HistoryMap {
 }
 
 /** What the map draws that is not a letter, a line or a colour. */
+/** The keys of the longest leg of each route. */
+function longestOfEach(legs: readonly { line: Leg['line']; route: number; key: string }[]) {
+  const best = new Map<number, { key: string; length: number }>();
+  for (const { line, route, key } of legs) {
+    const length = lengthOf(line);
+    if (length > (best.get(route)?.length ?? -1)) best.set(route, { key, length });
+  }
+  return new Set([...best.values()].map(({ key }) => key));
+}
+
 function images(theme: Theme): [id: string, image: ImageData][] {
   const colours = PALETTES[theme];
   return [
@@ -1254,7 +1361,11 @@ function images(theme: Theme): [id: string, image: ImageData][] {
     ...EVENT_KINDS.map((kind): [string, ImageData] => [kind, eventIcon(kind, theme)]),
     ...Array.from({ length: MAX_SIDES + 1 }, (_, side): [string, ImageData] => [
       `arrow-${side}`,
-      arrowIcon(side, theme),
+      arrowIcon(armyColour(side, theme), theme),
+    ]),
+    ...ROUTE_KINDS.flatMap((kind): [string, ImageData][] => [
+      [`route-${kind}`, routeIcon(kind, theme)],
+      [`head-${kind}`, arrowIcon(colours[kind], theme)],
     ]),
   ];
 }

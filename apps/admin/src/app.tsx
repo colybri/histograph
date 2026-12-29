@@ -12,6 +12,7 @@ import { MergePage } from './merge.tsx';
 import { Navigation } from './navigation.tsx';
 import { ChangePassword, ChoosePassword } from './password.tsx';
 import { RelationTypes } from './relation-types.tsx';
+import { RouteSubtypes } from './route-subtypes.tsx';
 import { SignIn } from './sign-in.tsx';
 import { readStart } from './start.ts';
 import { TransferPage } from './transfer.tsx';
@@ -105,6 +106,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
     ...(viewer.role === 'ADMIN' && {
       personas: t.members,
       relaciones: t.relationTypes,
+      rutas: t.routeSubtypes,
       claves: t.apiKeys,
     }),
     contrasena: t.account,
@@ -149,6 +151,7 @@ function Panel({ page, viewer, refresh }: PanelProps) {
         {current === 'cambios' && detail === 'lote' && <BatchPage key={id} id={id} />}
         {current === 'personas' && <Members viewerId={viewer.id} onChange={refresh} />}
         {current === 'relaciones' && <RelationTypes />}
+        {current === 'rutas' && <RouteSubtypes />}
         {current === 'claves' && <ApiKeys />}
         {current === 'contrasena' && <ChangePassword email={viewer.email} />}
         {section === 'ficha' && detail && (

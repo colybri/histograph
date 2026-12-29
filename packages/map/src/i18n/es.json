@@ -71,7 +71,13 @@
     "disputes": "Zonas en disputa",
     "toponyms": "Topónimos",
     "ethnonyms": "Etnónimos",
-    "routes": "Rutas",
+    "rivers": "Ríos con historia",
+    "routes-trade": "Comerciales y económicas",
+    "routes-military": "Militares y estratégicas",
+    "routes-exploration": "Exploración y descubrimiento",
+    "routes-migration": "Migratorias y demográficas",
+    "routes-cultural": "Culturales, religiosas y de peregrinación",
+    "routes-road": "Transporte y comunicación",
     "events": "Guerras, campañas y sucesos",
     "relief": "Relieve"
   },
@@ -84,13 +90,48 @@
     "ethnonyms": "Etnónimo"
   },
   "routeKind": {
-    "road": "Vía",
-    "river": "Río",
-    "trade": "Ruta comercial"
+    "trade": "Ruta comercial y económica",
+    "military": "Ruta militar y estratégica",
+    "exploration": "Ruta de exploración y descubrimiento",
+    "migration": "Ruta migratoria y demográfica",
+    "cultural": "Ruta cultural, religiosa o de peregrinación",
+    "road": "Ruta de transporte y comunicación",
+    "river": "Río"
+  },
+  "routeKindShort": {
+    "trade": "comercial y económica",
+    "military": "militar y estratégica",
+    "exploration": "de exploración y descubrimiento",
+    "migration": "migratoria y demográfica",
+    "cultural": "cultural, religiosa o de peregrinación",
+    "road": "de transporte y comunicación",
+    "river": "río"
+  },
+  "routes": "Rutas",
+  "armies": "Las marchas de los ejércitos se ven con sus guerras:",
+  "routeLegend": {
+    "land": "Por tierra",
+    "water": "Por mar o por río",
+    "vague": "Trazado aproximado o supuesto",
+    "way": "Hacia dónde iba",
+    "thick": "Más importante"
+  },
+  "alsoKinds": "También es",
+  "goesBy": "Va",
+  "medium": {
+    "land": "por tierra",
+    "sea": "por mar",
+    "river": "por río",
+    "rail": "en ferrocarril"
   },
   "routeStates": "Estados",
   "routeResource": "Recurso principal",
-  "approximateRoute": "El trazado es aproximado.",
+  "certainty": {
+    "known": "El trazado es conocido.",
+    "approximate": "El trazado es aproximado.",
+    "supposed": "El trazado es supuesto: no se sabe si pasaba por ahí.",
+    "partlySupposed": "Parte del trazado es supuesta: no se sabe si pasaba por ahí."
+  },
   "months": [
     "enero",
     "febrero",

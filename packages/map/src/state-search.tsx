@@ -8,6 +8,12 @@ export type Found = SearchQuery['search'][number];
 /** What someone types before stopping for a moment is not worth a request. */
 const PAUSE_MS = 250;
 
+function typed(id: string) {
+  if (typeof document === 'undefined') return '';
+  const box = document.getElementById(id);
+  return box instanceof HTMLInputElement ? box.value : '';
+}
+
 export function StateSearch({
   brand,
   apiUrl,
@@ -18,7 +24,8 @@ export function StateSearch({
   onChoose: (state: Found) => void;
 }) {
   const id = useId();
-  const [text, setText] = useState('');
+  // What someone typed before the page came to life is already in the box, and would be lost.
+  const [text, setText] = useState(() => typed(id));
   const [found, setFound] = useState<Found[] | 'searching' | 'failed'>();
   const query = text.trim();
 

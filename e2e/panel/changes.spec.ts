@@ -743,6 +743,8 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   test.setTimeout(240_000);
   await open(page, 'Cambiar una ruta');
   const name = `Vía Apia ${Date.now().toString(36)}`;
+  await page.getByLabel('Qué es').selectOption('Transporte y comunicación');
+  await page.getByLabel('Subtipo (opcional)').selectOption('Calzada');
   await page.getByLabel('Nombre en español').fill(name);
   await page.getByLabel('Primer año', { exact: true }).fill('100');
   await page.getByLabel('Último año', { exact: true }).fill('200');
@@ -780,6 +782,9 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await unfold(second);
   await second.getByLabel('Durante todos los años').uncheck();
   await second.getByLabel('Primer año', { exact: true }).fill('150');
+  await second.getByLabel('Su trazado').selectOption('Conocido');
+  await second.getByLabel('Sentido').selectOption('Los dos');
+  await second.getByLabel('Importancia').selectOption('Principal');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByRole('alert')).toContainText('Añade al menos un estado.');
   await page.getByLabel('Buscar un estado para añadirlo').fill('imperio romano');
@@ -789,11 +794,12 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await page.reload();
   await expect(second.getByLabel('Primer año', { exact: true })).toHaveValue('150');
+  await expect(second.getByLabel('Sentido')).toHaveValue('BOTH');
   // Folded, it says which years it has.
   await expect(second.locator('summary')).toContainText('150 – 200');
   await expect(page.getByRole('group', { name: 'Imperio romano' })).toBeVisible();
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
-  await expect(row(page, name)).toContainText('Vía (ruta nueva)');
+  await expect(row(page, name)).toContainText('Transporte y comunicación (ruta nueva)');
   const see = page.getByRole('link', { name: `Ver: ${name}` });
   await see.click();
   await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
@@ -804,13 +810,17 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   const site = process.env.MAP_URL ?? 'http://localhost:4321';
   await reader.goto(`${site}/?year=160#6/41/15`);
   await reader.getByRole('button', { name: 'Capas' }).click();
-  const layer = reader.getByRole('button', { name: 'Rutas' });
+  await reader.getByRole('button', { name: 'Rutas' }).click();
+  const layer = reader.getByRole('button', { name: 'Transporte y comunicación' });
+  await expectAccessible(reader);
   await expect(layer).toHaveAttribute('aria-pressed', 'false');
   await layer.click();
-  await expect(reader).toHaveURL(/with=routes/);
+  await expect(reader).toHaveURL(/with=routes-road/);
   await reader.getByRole('button', { name: /^Estados en este año/ }).click();
   await reader.getByRole('button', { name }).click();
-  await expect(reader.getByText('Vía, 100 – 200')).toBeVisible();
+  await expect(
+    reader.getByText('Ruta de transporte y comunicación · Calzada, 100 – 200'),
+  ).toBeVisible();
   await expectAccessible(reader);
   await reader.getByRole('button', { name: 'Imperio romano' }).first().click();
   await expect(reader.getByRole('heading', { name: 'Imperio romano' })).toBeVisible();

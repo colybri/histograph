@@ -93,11 +93,18 @@ it('says which state loses the city that another one takes', () => {
 it('says that a route goes another way although the rest is the same', () => {
   const route = (coordinates: number[][]) => ({
     ...{ name: 'Vía', englishName: null, kind: 'ROAD', from: 100, to: 200, states: [] },
-    legs: [{ line: { type: 'LineString', coordinates }, from: 100, to: 200 }],
+    ...{ subtypeName: 'Calzada', otherKinds: ['TRADE'] },
+    legs: [
+      {
+        ...{ line: { type: 'LineString', coordinates }, from: 100, to: 200 },
+        ...{ medium: 'LAND', certainty: 'KNOWN', direction: 'BOTH', importance: 3 },
+      },
+    ],
   });
   const change = (one: ReturnType<typeof route>, holds = true) => ({
     ...{ ...one, __typename: 'RouteChange', holds, name: 'Vía' },
     ...{ routeKind: one.kind, routeName: one.name, routeEnglishName: '' },
+    routeSubtypeName: one.subtypeName,
   });
   const [old, moved] = [
     route([
@@ -115,7 +122,20 @@ it('says that a route goes another way although the rest is the same', () => {
     );
   expect(changed(change(old))).toEqual([]);
   expect(changed(change(moved))).toEqual([
-    { label: 'Tramos', before: 'Tramo 1', after: 'Tramo 1 (con otro trazado)' },
+    {
+      label: 'Tramos',
+      before: 'Tramo 1: por tierra, conocido, los dos, principal',
+      after: 'Tramo 1: por tierra, conocido, los dos, principal (con otro trazado)',
+    },
+  ]);
+  const { legs, ...rest } = old;
+  const doubtful = { ...rest, legs: legs.map((leg) => ({ ...leg, certainty: 'SUPPOSED' })) };
+  expect(changed(change(doubtful as typeof old))).toEqual([
+    {
+      label: 'Tramos',
+      before: 'Tramo 1: por tierra, conocido, los dos, principal',
+      after: 'Tramo 1: por tierra, supuesto, los dos, principal',
+    },
   ]);
   expect(changed(change(old, false)).every(({ after }) => after === null)).toBe(true);
 });

@@ -68,14 +68,14 @@ Una región tiene su propio inicio, su final y sus fronteras, y conserva su hist
 
 ## Otras capas del mapa
 
-Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, los yacimientos, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos, las rutas, y las guerras con sus sucesos, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
+Estados y regiones comparten la capa principal. Las demás se encienden y se apagan desde el mapa, y solo se cargan cuando están encendidas. Hoy son las ciudades, los yacimientos, las zonas en disputa y el relieve, que empiezan encendidas, y los topónimos, los etnónimos, los ríos, las seis clases de rutas, cada una con su capa, y las guerras con sus sucesos, que empiezan apagados para no llenar el mapa. La dirección de la página guarda lo que cambia, como en `?without=cities,relief&with=toponyms`.
 
 | Pieza | Qué tiene | Con qué se vincula |
 | --- | --- | --- |
 | Lugar | Un punto, un tipo, inicio y fin. Hoy es una ciudad o un yacimiento, cada uno en su capa. Más adelante, también un castillo o un templo | Un estado, una región o los dos. El vínculo puede cambiar o terminar |
 | Topónimo | Un nombre en un punto aproximado, inicio y fin. Sin fronteras ni evolución | El estado que usaba ese nombre y, si se sabe, el lugar o la región a que se refiere |
 | Etnónimo | Lo mismo que un topónimo, pero nombra a un pueblo | Igual que un topónimo |
-| Ruta | Un tipo y uno o varios tramos con sus años. Puede ser una vía, un río o una ruta comercial | Uno o varios estados, salvo un río, que puede no tener ninguno |
+| Ruta | Una clase principal, otras secundarias, un subtipo y uno o varios tramos con sus años. Las clases son comercial, militar, de exploración, migratoria, cultural y de transporte. Cada tramo dice por dónde va, cuánto se sabe de su trazado, su sentido y su importancia. Los ríos se guardan igual, pero no son rutas | Uno o varios estados, salvo un río, que puede no tener ninguno |
 | Suceso | Lugar, fecha tan exacta como la fuente, resultado y participantes con papeles distintos | Los que participan. Una guerra, un asedio o una campaña. Puede causar un vínculo, como un tratado que inicia una alianza |
 | Guerra | Un tipo, inicio, final, resultado y al menos dos bandos | Los miembros de cada bando, con sus fechas, y una guerra mayor |
 | Campaña | Inicio, final, quién la dirigió, resultado y los movimientos de un ejército | Una guerra, un solo bando y varias batallas |

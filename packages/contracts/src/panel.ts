@@ -278,6 +278,24 @@ export type KindChangeInput = {
   slug: string;
 };
 
+/** How much is known of where a leg went. */
+export type LegCertainty =
+  | 'APPROXIMATE'
+  | 'KNOWN'
+  /** It may not have been there. */
+  | 'SUPPOSED';
+
+export type LegDirection =
+  | 'BACKWARD'
+  | 'BOTH'
+  /** As its line is drawn. */
+  | 'FORWARD'
+  /** Nobody has said it, or it does not matter. */
+  | 'NONE';
+
+/** What a leg goes over. */
+export type LegMedium = 'LAND' | 'RAIL' | 'RIVER' | 'SEA';
+
 /** Each one can do what the ones before it can. */
 export type MemberRole =
   /** Publishes them, and manages the members. */
@@ -471,6 +489,8 @@ export type RouteChangeInput = {
   /** In Spanish. */
   name: string;
   note: string | null | undefined;
+  /** The other classes that it also belongs to. A river has none. */
+  otherKinds: Array<RouteKind> | null | undefined;
   /** The main thing that was taken along it, in Spanish. */
   resource: string | null | undefined;
   /** Nothing for a new one. */
@@ -478,20 +498,39 @@ export type RouteChangeInput = {
   source: SourceInput;
   /** The ones that it belonged to, or that used it. Only a river can have none. */
   states: Array<RouteStateInput>;
+  /** One of the codes in `routeSubtypes`, of its class. Its name also works. */
+  subtype: string | null | undefined;
   to: number;
 };
 
 export type RouteKind =
-  /** The only one that can have no states. */
+  /** Of culture, religion or pilgrimage. */
+  | 'CULTURAL'
+  /** Exploration and discovery. */
+  | 'EXPLORATION'
+  /** Movements of people. */
+  | 'MIGRATION'
+  /** Such as a supply line. The way of an army is a campaign. */
+  | 'MILITARY'
+  /** It is not a route and has no class. The only one that can have no states. */
   | 'RIVER'
+  /** All that is transport and communication: a road, a railway, a canal. */
   | 'ROAD'
-  /** A trade route. */
+  /** Trade and economy. */
   | 'TRADE';
 
 export type RouteLegInput = {
+  /** Approximate without it. */
+  certainty: LegCertainty | null | undefined;
+  /** None without it. */
+  direction: LegDirection | null | undefined;
   /** Nothing for the first year of the route. */
   from: number | null | undefined;
+  /** How thick the map draws it: 1 the least, and 3 the most. 2 without it. */
+  importance: number | null | undefined;
   line: { type: 'LineString'; coordinates: number[][] };
+  /** By land without it, and a river by itself. */
+  medium: LegMedium | null | undefined;
   /** Nothing for the last one. */
   to: number | null | undefined;
 };
@@ -644,6 +683,13 @@ export type AddRelationTypeMutationVariables = Exact<{
 }>;
 
 export type AddRelationTypeMutation = { addRelationType: { code: string } };
+
+export type AddRouteSubtypeMutationVariables = Exact<{
+  kind: RouteKind;
+  name: string;
+}>;
+
+export type AddRouteSubtypeMutation = { addRouteSubtype: { code: string } };
 
 export type ApiKeysQueryVariables = Exact<{ [key: string]: never }>;
 
@@ -1030,6 +1076,9 @@ export type ChangeQuery = {
     | {
         __typename: 'RouteChange';
         routeKind: RouteKind;
+        routeSubtype: string | null;
+        routeSubtypeName: string | null;
+        otherKinds: Array<RouteKind>;
         routeName: string;
         routeEnglishName: string | null;
         routeDescription: string | null;
@@ -1051,6 +1100,10 @@ export type ChangeQuery = {
           line: { type: 'LineString'; coordinates: number[][] };
           from: number;
           to: number;
+          medium: LegMedium;
+          certainty: LegCertainty;
+          direction: LegDirection;
+          importance: number;
         }>;
         states: Array<{
           slug: string | null;
@@ -1518,6 +1571,12 @@ export type DeleteRelationTypeMutationVariables = Exact<{
 }>;
 
 export type DeleteRelationTypeMutation = { deleteRelationType: string };
+
+export type DeleteRouteSubtypeMutationVariables = Exact<{
+  code: string;
+}>;
+
+export type DeleteRouteSubtypeMutation = { deleteRouteSubtype: string };
 
 export type DisputeQueryVariables = Exact<{
   slug: string;
@@ -2008,6 +2067,12 @@ export type RevokeApiKeyMutationVariables = Exact<{
 
 export type RevokeApiKeyMutation = { revokeApiKey: { id: string } };
 
+export type RouteSubtypesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type RouteSubtypesQuery = {
+  routeSubtypes: Array<{ code: string; kind: RouteKind; name: string; custom: boolean }>;
+};
+
 export type RouteQueryVariables = Exact<{
   slug: string;
 }>;
@@ -2015,6 +2080,9 @@ export type RouteQueryVariables = Exact<{
 export type RouteQuery = {
   route: {
     kind: RouteKind;
+    subtype: string | null;
+    subtypeName: string | null;
+    otherKinds: Array<RouteKind>;
     name: string;
     englishName: string | null;
     description: string | null;
@@ -2025,6 +2093,10 @@ export type RouteQuery = {
       line: { type: 'LineString'; coordinates: number[][] };
       from: number;
       to: number;
+      medium: LegMedium;
+      certainty: LegCertainty;
+      direction: LegDirection;
+      importance: number;
     }>;
     states: Array<{
       slug: string | null;
@@ -2271,6 +2343,11 @@ export const operations = {
       AddRelationTypeMutation,
       AddRelationTypeMutationVariables
     >,
+  AddRouteSubtype:
+    'mutation AddRouteSubtype($kind:RouteKind!$name:String!){addRouteSubtype(kind:$kind name:$name){code}}' as Operation<
+      AddRouteSubtypeMutation,
+      AddRouteSubtypeMutationVariables
+    >,
   ApiKeys:
     'query ApiKeys{apiKeys{id name author canPublish expiresAt lastUsedAt revoked}}' as Operation<
       ApiKeysQuery,
@@ -2301,7 +2378,7 @@ export const operations = {
     CampaignsQueryVariables
   >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug addedBy name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeName routeEnglishName routeDescription resource holds legs{line from to}states{slug addedBy name from to}}...on ResourceChange{resourceKind holds}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug addedBy name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeSubtype routeSubtypeName otherKinds routeName routeEnglishName routeDescription resource holds legs{line from to medium certainty direction importance}states{slug addedBy name from to}}...on ResourceChange{resourceKind holds}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
@@ -2336,6 +2413,11 @@ export const operations = {
     'mutation DeleteRelationType($code:String!){deleteRelationType(code:$code)}' as Operation<
       DeleteRelationTypeMutation,
       DeleteRelationTypeMutationVariables
+    >,
+  DeleteRouteSubtype:
+    'mutation DeleteRouteSubtype($code:String!){deleteRouteSubtype(code:$code)}' as Operation<
+      DeleteRouteSubtypeMutation,
+      DeleteRouteSubtypeMutationVariables
     >,
   Dispute:
     'query Dispute($slug:String!){dispute(slug:$slug){name englishName from to borders parties{role name slug from to}}}' as Operation<
@@ -2430,8 +2512,12 @@ export const operations = {
     RevokeApiKeyMutation,
     RevokeApiKeyMutationVariables
   >,
+  RouteSubtypes: 'query RouteSubtypes{routeSubtypes{code kind name custom}}' as Operation<
+    RouteSubtypesQuery,
+    RouteSubtypesQueryVariables
+  >,
   Route:
-    'query Route($slug:String!){route(slug:$slug){kind name englishName description resource from to legs{line from to}states{slug addedBy name from to}}}' as Operation<
+    'query Route($slug:String!){route(slug:$slug){kind subtype subtypeName otherKinds name englishName description resource from to legs{line from to medium certainty direction importance}states{slug addedBy name from to}}}' as Operation<
       RouteQuery,
       RouteQueryVariables
     >,

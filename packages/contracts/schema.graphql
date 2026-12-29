@@ -1239,6 +1239,34 @@ type LandChange {
   lostKm2: Float!
 }
 
+"""How much is known of where a leg went."""
+enum LegCertainty {
+  APPROXIMATE
+  KNOWN
+
+  """It may not have been there."""
+  SUPPOSED
+}
+
+enum LegDirection {
+  BACKWARD
+  BOTH
+
+  """As its line is drawn."""
+  FORWARD
+
+  """Nobody has said it, or it does not matter."""
+  NONE
+}
+
+"""What a leg goes over."""
+enum LegMedium {
+  LAND
+  RAIL
+  RIVER
+  SEA
+}
+
 """
 A line in GeoJSON: an object with "type" and "coordinates", in degrees.
 """
@@ -1364,6 +1392,14 @@ type Mutation {
     subject: EntityKind!
   ): RelationKinds!
 
+  """Only for administrators."""
+  addRouteSubtype(
+    kind: RouteKind!
+
+    """In Spanish."""
+    name: String!
+  ): RouteSubtype!
+
   """For whoever forgets their password. It cancels the earlier links."""
   createAccessLink(memberId: ID!): AccessLink!
   createApiKey(
@@ -1379,6 +1415,9 @@ type Mutation {
 
   """Only one that a member added and nobody has used. Returns its code."""
   deleteRelationType(code: String!): String!
+
+  """Only one that a member added and nobody has used. Returns its code."""
+  deleteRouteSubtype(code: String!): String!
 
   """
   Prepares as drafts that several states become one: a merge for each of the others, and the stages that keep their names.
@@ -1823,6 +1862,7 @@ type Query {
   """By title."""
   resources: [Resource!]!
   route(slug: String!): Route
+  routeSubtypes: [RouteSubtype!]!
 
   """Of all the years, by name."""
   routes: [Route!]!
@@ -2193,7 +2233,7 @@ enum ResourceKind {
 }
 
 """
-A road, a river or a trade route. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+A route of one of the six classes, or a river. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 type Route {
   """In Spanish."""
@@ -2206,10 +2246,19 @@ type Route {
   """In Spanish."""
   name: String!
 
+  """The other classes that it also belongs to. A river has none."""
+  otherKinds: [RouteKind!]!
+
   """The main thing that was taken along it, in Spanish."""
   resource: String
   slug: String!
   states: [RouteState!]!
+
+  """One of the codes in `routeSubtypes`, of its class."""
+  subtype: String
+
+  """In Spanish."""
+  subtypeName: String
   to: Int!
 }
 
@@ -2250,6 +2299,9 @@ type RouteChange implements Change {
   locator: String!
   name: String!
   note: String!
+
+  """The other classes that it also belongs to. A river has none."""
+  otherKinds: [RouteKind!]!
   problem: ChangeProblem
 
   """The main thing that was taken along it, in Spanish."""
@@ -2262,6 +2314,12 @@ type RouteChange implements Change {
 
   """In Spanish."""
   routeName: String!
+
+  """One of the codes in `routeSubtypes`, of its class."""
+  routeSubtype: String
+
+  """In Spanish."""
+  routeSubtypeName: String
 
   """Of what changes. Nothing if it is not on the map yet."""
   slug: String
@@ -2297,6 +2355,9 @@ input RouteChangeInput {
   name: String!
   note: String
 
+  """The other classes that it also belongs to. A river has none."""
+  otherKinds: [RouteKind!]
+
   """The main thing that was taken along it, in Spanish."""
   resource: String
 
@@ -2308,15 +2369,36 @@ input RouteChangeInput {
   The ones that it belonged to, or that used it. Only a river can have none.
   """
   states: [RouteStateInput!]!
+
+  """
+  One of the codes in `routeSubtypes`, of its class. Its name also works.
+  """
+  subtype: String
   to: Int!
 }
 
 enum RouteKind {
-  """The only one that can have no states."""
+  """Of culture, religion or pilgrimage."""
+  CULTURAL
+
+  """Exploration and discovery."""
+  EXPLORATION
+
+  """Movements of people."""
+  MIGRATION
+
+  """Such as a supply line. The way of an army is a campaign."""
+  MILITARY
+
+  """
+  It is not a route and has no class. The only one that can have no states.
+  """
   RIVER
+
+  """All that is transport and communication: a road, a railway, a canal."""
   ROAD
 
-  """A trade route."""
+  """Trade and economy."""
   TRADE
 }
 
@@ -2324,15 +2406,33 @@ enum RouteKind {
 A part of the route, in some of its years. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
 """
 type RouteLeg {
+  certainty: LegCertainty!
+  direction: LegDirection!
   from: Int!
+
+  """How thick the map draws it: 1 the least, and 3 the most."""
+  importance: Int!
   line: LineString!
+  medium: LegMedium!
   to: Int!
 }
 
 input RouteLegInput {
+  """Approximate without it."""
+  certainty: LegCertainty
+
+  """None without it."""
+  direction: LegDirection
+
   """Nothing for the first year of the route."""
   from: Int
+
+  """How thick the map draws it: 1 the least, and 3 the most. 2 without it."""
+  importance: Int
   line: LineString!
+
+  """By land without it, and a river by itself."""
+  medium: LegMedium
 
   """Nothing for the last one."""
   to: Int
@@ -2363,6 +2463,18 @@ input RouteStateInput {
 
   """Nothing for the last one."""
   to: Int
+}
+
+"""What a route can be inside its class."""
+type RouteSubtype {
+  code: String!
+
+  """Whether a member added it."""
+  custom: Boolean!
+  kind: RouteKind!
+
+  """In Spanish: "Trashumancia"."""
+  name: String!
 }
 
 type RowError {
