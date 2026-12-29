@@ -3,6 +3,7 @@ import {
   addProtocol,
   type ExpressionSpecification,
   type GeoJSONSource,
+  LngLat,
   LngLatBounds,
   Map as MapLibre,
   NavigationControl,
@@ -46,6 +47,7 @@ import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { changeFrom } from './evolution.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
 import { advance, doneBy } from './march.ts';
+import type { Bounds } from './silhouettes.ts';
 import {
   borderColour,
   MAX_SIDES,
@@ -57,6 +59,7 @@ import {
   themedFont,
   wayColour,
   whenExact,
+  whenLit,
   whenOn,
 } from './style.ts';
 import { t } from './text.ts';
@@ -94,6 +97,10 @@ const PLACE_NAMES: readonly PlaceNameKind[] = ['toponyms', 'ethnonyms'];
 /** In pixels. */
 const TOUCH = 8;
 const TERRITORIES_END = 'territories-end';
+/** Closer than this, a small state would lose sight of its neighbours. */
+const FOLLOWING_ZOOM = 6;
+const FOLLOWING_MS = 900;
+type Value = number | ExpressionSpecification;
 
 /** From ADR 0005: the borders are not exact enough to go any closer. */
 const MAX_ZOOM = 8;
@@ -136,6 +143,8 @@ export interface HistoryMapOptions {
   theme?: Theme;
   /** Without them, the page has its own. */
   zoomButtons?: boolean;
+  /** Whoever looks at the map has moved it, and it no longer follows a state. */
+  onRelease?: () => void;
 }
 
 /** The map of one year. Moving inside an epoch, or to the next one, does not use the network. */
@@ -152,6 +161,14 @@ export class HistoryMap {
   #drawn = false;
   /** The states that stand out from the rest, and how. */
   #highlight: ReadonlyMap<string, Look> | null = null;
+  #theme: Theme;
+  /** Whether everything but what stands out is in shadow. */
+  #inShadow = false;
+  /** How much of the left is covered while the map follows the state that stands out. */
+  #following: { left: number } | null = null;
+  /** Where the map is going while it follows it. */
+  #heading: { zoom: number; center: LngLat } | null = null;
+  readonly #bounds = new Map<number, Promise<Map<number, Bounds>>>();
   readonly #places = new Map<PlaceKind, Promise<City[]>>();
   readonly #placesShown = new Map<PlaceKind, string>();
   #disputes: Disputes | undefined;
@@ -177,8 +194,13 @@ export class HistoryMap {
   private constructor(map: MapLibre, options: HistoryMapOptions) {
     this.#map = map;
     this.#options = options;
+    this.#theme = options.theme ?? 'light';
     this.#hidden = new Set(options.hidden ?? OFF_AT_FIRST);
     map.on('idle', () => this.#setBusy(false));
+    // Only what someone does has an event of the browser behind.
+    for (const kind of ['dragstart', 'zoomstart'] as const) {
+      map.on(kind, ({ originalEvent }) => originalEvent && this.#release());
+    }
     map.on('click', ({ point }) => {
       // A finger is wider than the dot of a city.
       const around: [[number, number], [number, number]] = [
@@ -396,15 +418,83 @@ export class HistoryMap {
 
   setTheme(theme: Theme): void {
     if (this.#removed) return;
-    this.#setBusy(true);
-    for (const [key, value] of Object.entries(stateOf(theme))) {
-      this.#map.setGlobalStateProperty(key, value);
-    }
+    this.#theme = theme;
+    this.#paint();
     for (const [id, image] of images(theme)) this.#map.updateImage(id, image);
     this.#map.triggerRepaint();
   }
 
+  #paint(): void {
+    this.#setBusy(true);
+    for (const [key, value] of Object.entries(stateOf(this.#theme, this.#inShadow))) {
+      this.#map.setGlobalStateProperty(key, value);
+    }
+    this.#map.triggerRepaint();
+  }
+
+  /** Keeps the state that stands out in view, whatever its borders are. Null to stop. */
+  follow(place: { left: number } | null): void {
+    this.#following = place;
+    this.#heading = null;
+    void this.#goAfter();
+  }
+
+  #release(): void {
+    if (!this.#following) return;
+    this.follow(null);
+    this.#options.onRelease?.();
+  }
+
+  #boundsIn(index: number): Promise<Map<number, Bounds>> {
+    const { manifest, tilesUrl } = this.#options;
+    const epoch = manifest.epochs[index];
+    const existing = this.#bounds.get(index);
+    if (existing || !epoch) return existing ?? Promise.resolve(new Map());
+    const loading = import('./silhouettes.ts')
+      .then(({ fetchSilhouettes }) => fetchSilhouettes(tilesUrl, epoch))
+      .then((shapes) => new Map([...shapes].map(([id, { bounds }]) => [id, bounds])));
+    this.#bounds.set(index, loading);
+    loading.catch(() => this.#bounds.delete(index));
+    return loading;
+  }
+
+  async #goAfter(): Promise<void> {
+    const following = this.#following;
+    if (!following) return;
+    const [index, year] = [this.#current, this.#year];
+    const [epoch, all] = await Promise.all([
+      this.#epochs.get(index),
+      // Without them the state can be seen all the same, from where the map is.
+      this.#boundsIn(index).catch(() => undefined),
+    ]);
+    if (this.#removed || this.#following !== following || this.#year !== year) return;
+    // The next ones, so that the map does not stop between two epochs.
+    this.#boundsIn(index + 1).catch(() => undefined);
+    const box = new LngLatBounds();
+    for (const territory of epoch?.territories ?? []) {
+      const bounds = all?.get(territory.id);
+      const isThere = territory.from <= year && territory.to >= year;
+      if (bounds && isThere && this.#lookOf(territory) === 0) box.extend(bounds);
+    }
+    if (box.isEmpty()) return;
+    const room = this.#roomFor(following.left, FOLLOWING_ZOOM);
+    // Who moves the map is said over the top of it.
+    room.padding.top += 40;
+    const camera = this.#map.cameraForBounds(box, room);
+    if (!camera?.center || camera.zoom === undefined) return;
+    const [zoom, center] = [camera.zoom, LngLat.convert(camera.center)];
+    const { clientWidth } = this.#map.getContainer();
+    const { x, y } = this.#map.project(center);
+    const now = this.#map.project(this.#heading?.center ?? this.#map.getCenter());
+    const isFar = Math.hypot(x - now.x, y - now.y) > clientWidth / 12;
+    // A small change of its borders does not move the map, or it would never be still.
+    if (this.#heading && !isFar && Math.abs(zoom - this.#heading.zoom) < 0.25) return;
+    this.#heading = { zoom, center };
+    this.#map.easeTo({ center, zoom, duration: FOLLOWING_MS });
+  }
+
   zoom(steps: 1 | -1): void {
+    this.#release();
     this.#map.easeTo({ zoom: Math.round(this.#map.getZoom()) + steps });
   }
 
@@ -471,9 +561,14 @@ export class HistoryMap {
 
   /**
    * Makes some states, with their members and their regions, stand out from the rest: with the
-   * colour of their side in a war, or with their own one if it is 0. Null for none.
+   * colour of their side in a war, or with their own one if it is 0. Null for none. The rest of
+   * the world can also be left in shadow.
    */
-  highlight(states: ReadonlyMap<string, Look> | null): void {
+  highlight(states: ReadonlyMap<string, Look> | null, inShadow = false): void {
+    if (inShadow !== this.#inShadow) {
+      this.#inShadow = inShadow;
+      this.#paint();
+    }
     const write = (all: typeof states) => all && JSON.stringify([...all]);
     if (write(this.#highlight) === write(states)) return;
     this.#highlight = states;
@@ -488,10 +583,17 @@ export class HistoryMap {
     return this.#highlight.get(slug) ?? this.#highlight.get(realmSlug ?? '') ?? DIM;
   };
 
+  /** Its members do not have their borders lit, because they are inside its own. */
+  #isLit = (id: number, { territories }: LoadedEpoch): boolean => {
+    const slug = territories.find((one) => one.id === id)?.slug ?? '';
+    return this.#inShadow && this.#highlight?.get(slug) === 0;
+  };
+
   #showTerritories(index: number, epoch: LoadedEpoch): Territory[] {
     const territories = territoriesIn(epoch.territories, this.#year);
     this.#setBusy(true);
     this.#turnOn(index, epoch, territories);
+    void this.#goAfter();
     this.#map.getSource<GeoJSONSource>('labels')?.setData({
       type: 'FeatureCollection',
       features: toLabels(territories, (one) => this.#lookOf(one) === DIM),
@@ -508,12 +610,19 @@ export class HistoryMap {
     left = 0,
     maxZoom = MAX_ZOOM - 1,
   ): void {
+    this.#map.fitBounds(
+      [west, Math.max(south, -80), east, Math.min(north, 83)],
+      this.#roomFor(left, maxZoom),
+    );
+  }
+
+  #roomFor(left: number, maxZoom: number) {
     const { clientWidth, clientHeight } = this.#map.getContainer();
     const around = Math.min(60, clientWidth / 8, clientHeight / 8);
-    const padding = { top: around, right: around, bottom: around, left: left + around };
-    this.#map.fitBounds([west, Math.max(south, -80), east, Math.min(north, 83)], {
-      ...{ padding, maxZoom },
-    });
+    return {
+      padding: { top: around, right: around, bottom: around, left: left + around },
+      maxZoom,
+    };
   }
 
   /** The shadows are on top of the territories, so that they show through their colours. */
@@ -1062,13 +1171,13 @@ export class HistoryMap {
               // An approximate border is a wide smudge, because it could be anywhere in it.
               'line-width': [
                 ...['interpolate', ['linear'], ['zoom']],
-                ...[0, whenExact(width * 0.4, width * 0.8)],
-                ...[6, whenExact(width * 2, width * 6)],
+                ...[0, whenLit<Value>(2.2, whenExact(width * 0.4, width * 0.8))],
+                ...[6, whenLit<Value>(5, whenExact(width * 2, width * 6))],
               ] as unknown as ExpressionSpecification,
               'line-blur': [
                 ...['interpolate', ['linear'], ['zoom']],
-                ...[0, whenExact(0, width * 0.4)],
-                ...[6, whenExact(0, width * 5)],
+                ...[0, whenLit<Value>(whenExact(0, 0.4), whenExact(0, width * 0.4))],
+                ...[6, whenLit<Value>(whenExact(0, 2), whenExact(0, width * 5))],
               ] as unknown as ExpressionSpecification,
               'line-opacity': whenOn(opacity),
             },
@@ -1116,7 +1225,7 @@ export class HistoryMap {
     const set = (id: number, on: boolean, look: Look) =>
       this.#map.setFeatureState(
         { source, sourceLayer: composed.has(id) ? 'realms' : 'territories', id },
-        { on, dim: look === DIM, side: Math.max(look, 0) },
+        { on, dim: look === DIM, side: Math.max(look, 0), lit: on && this.#isLit(id, epoch) },
       );
     for (const id of epoch.on.keys()) if (!next.has(id)) set(id, false, 0);
     for (const [id, look] of next) if (epoch.on.get(id) !== look) set(id, true, look);

@@ -45,6 +45,9 @@
   "goToLargest": "Ver en el mapa",
   "evolution": "Ver su evolución",
   "stopEvolution": "Salir de la evolución",
+  "exit": "Salir",
+  "follows": "El mapa sigue a",
+  "followAgain": "Volver a seguir a",
   "layers": "Capas",
   "layer": {
     "cities": "Ciudades",

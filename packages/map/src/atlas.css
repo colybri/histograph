@@ -495,6 +495,38 @@
   border-color: var(--accent);
 }
 
+/* Who moves the map during an evolution. */
+.atlas-camera {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  max-width: calc(100% - 2rem);
+  padding: 0.25rem 1rem;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  transform: translateX(-50%);
+}
+
+.atlas .atlas-camera button {
+  min-height: 2.25rem;
+}
+
+.atlas .atlas-follow {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: -0.75rem;
+  padding: 0 0.875rem;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
 .atlas-bottom {
   position: relative;
   grid-area: 2 / 1;
@@ -710,6 +742,16 @@
   /* Leaves some map in sight. */
   .atlas-panels > .atlas-selection {
     max-height: 60%;
+  }
+
+  /* Between the card and the icons. */
+  .atlas-camera {
+    top: auto;
+    bottom: 0.875rem;
+    left: 1rem;
+    max-width: calc(100% - 5.75rem);
+    font-size: 0.875rem;
+    transform: none;
   }
 
   .atlas-controls {
