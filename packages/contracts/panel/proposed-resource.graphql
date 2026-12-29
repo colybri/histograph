@@ -1,0 +1,27 @@
+query ProposedResource($id: ID!) {
+  proposedChange(id: $id) {
+    __typename
+    ... on ResourceChange {
+      proposed {
+        kind
+        title
+        url
+        authors
+        year
+        language
+        publisher
+        minutes
+        doi
+        isbn
+        licence
+        position
+        from
+        to
+        entities {
+          slug
+          name
+        }
+      }
+    }
+  }
+}

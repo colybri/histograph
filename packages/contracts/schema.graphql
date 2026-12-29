@@ -874,6 +874,11 @@ type Entity {
   """In order of time. The cities of a state are apart, in `cities`."""
   relations(first: Int = 200): [Relation!]!
 
+  """
+  What there is to watch or to read about it, by kind and in the order of its card.
+  """
+  resources: [Resource!]!
+
   """The same as `cities`, with its sites."""
   sites(first: Int = 10, year: Int!): StateCities
 
@@ -1465,6 +1470,9 @@ type Mutation {
   saveRelationChange(change: RelationChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
+  saveResourceChange(change: ResourceChangeInput!, id: ID): Change!
+
+  """Creates a draft or, with an id, replaces the content of one."""
   saveRouteChange(change: RouteChangeInput!, id: ID): Change!
 
   """Creates a draft or, with an id, replaces the content of one."""
@@ -1810,6 +1818,10 @@ type Query {
     skip: Int = 0
   ): [Change!]!
   relationTypes: [RelationKinds!]!
+  resource(slug: String!): Resource
+
+  """By title."""
+  resources: [Resource!]!
   route(slug: String!): Route
 
   """Of all the years, by name."""
@@ -1998,6 +2010,186 @@ enum RelationType {
   PART_OF
   PERSONAL_UNION_WITH
   VASSAL_OF
+}
+
+"""Something to watch or to read about what is on the map."""
+type Resource {
+  authors: String
+
+  """Of an article, such as "10.1000/182", without the address of doi.org."""
+  doi: String
+
+  """The cards that have it."""
+  entities: [ResourceCard!]!
+
+  """
+  The first year that it is about. Nothing for all the ones of its cards. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+  """
+  from: Int
+
+  """Of a monograph."""
+  isbn: String
+  kind: ResourceKind!
+
+  """A code of ISO 639, such as "es"."""
+  language: String
+
+  """Of a reconstruction."""
+  licence: String
+
+  """How long a video is."""
+  minutes: Int
+
+  """Its place in its section. The ones without it go after the others."""
+  position: Int
+
+  """
+  The channel of a video, the journal of an article, the publisher of a monograph or the institution of a reconstruction.
+  """
+  publisher: String
+
+  """Nothing for one that is only proposed."""
+  slug: String
+
+  """As it was published, in its language."""
+  title: String!
+  to: Int
+
+  """Only a monograph, or an article with a DOI, can be without it."""
+  url: String
+
+  """When it was published."""
+  year: Int
+}
+
+type ResourceCard {
+  """In Spanish, or in English if there is none."""
+  name: String!
+  slug: String!
+}
+
+"""
+It replaces all that the cards have of the resource. Without years of its own, the ones of the change are the ones of its cards.
+"""
+type ResourceChange implements Change {
+  """
+  The change that adds what this one is about, if it is not on the map yet. It goes instead of its slug.
+  """
+  addedBy: ID
+
+  """The name of the key that sent it. Nothing if it comes from the panel."""
+  apiKey: String
+  author: String!
+
+  """The file or the transfer that it came in."""
+  batchId: ID
+  batchRow: Int
+  deletable: Boolean!
+
+  """Whether the one who asks can edit it."""
+  editable: Boolean!
+  from: Int!
+  history: [ChangeEvent!]!
+
+  """False to take the resource from the cards."""
+  holds: Boolean!
+  id: ID!
+
+  """
+  How many later published changes say something else about the same. Undoing this one leaves them as they are.
+  """
+  laterChanges: Int!
+
+  """The place inside the source."""
+  locator: String!
+  name: String!
+  note: String!
+  problem: ChangeProblem
+  proposed: Resource!
+  resourceKind: ResourceKind!
+
+  """Of what changes. Nothing if it is not on the map yet."""
+  slug: String
+  sourceTitle: String!
+  sourceUrl: String
+  status: ChangeStatus!
+
+  """What the one who asks can do with it now."""
+  steps: [ChangeStep!]!
+  to: Int!
+  updatedAt: String!
+
+  """Whether the map does not show yet what the status says."""
+  updating: Boolean!
+}
+
+"""
+All that the cards will have of the resource. Years are astronomical: 1 is AD 1, 0 is 1 BC and -26 is 27 BC. Both ends are included.
+"""
+input ResourceChangeInput {
+  authors: String
+
+  """Only of an article."""
+  doi: String
+
+  """
+  The slugs of the states, regions, cities and sites whose cards have it.
+  """
+  entities: [String!]!
+
+  """
+  The first year that it is about. Nothing for all the ones of its cards.
+  """
+  from: Int
+
+  """False to take it from the cards."""
+  holds: Boolean!
+
+  """Only of a monograph."""
+  isbn: String
+  kind: ResourceKind!
+
+  """A code of ISO 639, such as "es"."""
+  language: String
+
+  """Only of a reconstruction."""
+  licence: String
+
+  """Only of a video."""
+  minutes: Int
+  note: String
+
+  """Its place in its section. The ones without it go after the others."""
+  position: Int
+
+  """
+  The channel of a video, the journal of an article, the publisher of a monograph or the institution of a reconstruction.
+  """
+  publisher: String
+
+  """Nothing for a new one."""
+  slug: String
+
+  """As it was published, in its language."""
+  title: String!
+
+  """With the first one, or neither."""
+  to: Int
+
+  """Only a monograph, or an article with a DOI, can be without it."""
+  url: String
+
+  """When it was published."""
+  year: Int
+}
+
+enum ResourceKind {
+  ARTICLE
+  MONOGRAPH
+
+  """A 3D reconstruction."""
+  RECONSTRUCTION
+  VIDEO
 }
 
 """

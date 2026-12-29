@@ -1,6 +1,10 @@
 import { toHistoricalYear } from '@histograph/domain';
 import t from './i18n/es.json';
 
+const languages = new Intl.DisplayNames('es', { type: 'language' });
+/** Such as "español", for "es". */
+export const languageName = (code: string): string => languages.of(code) ?? code;
+
 export function formatYear(astronomicalYear: number): string {
   const { era, year } = toHistoricalYear(astronomicalYear);
   return era === 'BC' ? `${year} ${t.bc}` : String(year);

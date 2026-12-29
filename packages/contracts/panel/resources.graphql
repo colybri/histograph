@@ -1,0 +1,8 @@
+query Resources {
+  resources {
+    slug
+    kind
+    title
+    year
+  }
+}

@@ -35,6 +35,7 @@ import {
   type NameChange,
   type PlaceNameChange,
   type RelationChange,
+  type ResourceChange,
   type RouteChange,
   type StagesChange,
   type StateChange,
@@ -49,6 +50,7 @@ import {
   saveNameChange,
   savePlaceNameChange,
   saveRelationChange,
+  saveResourceChange,
   saveRouteChange,
   saveStagesChange,
   saveStateChange,
@@ -105,6 +107,7 @@ import {
   listRelationTypes,
   type RelationKind,
 } from './relation-types.ts';
+import { findResource, listResources, type Resource, resourceOfChange } from './resources.ts';
 import {
   findRoute,
   legsOfRoute,
@@ -351,6 +354,61 @@ const DatedNameType = builder.objectRef<DatedName>('DatedName').implement({
   }),
 });
 
+const ResourceKindType = builder.enumType('ResourceKind', {
+  values: {
+    VIDEO: { value: 'video' },
+    ARTICLE: { value: 'article' },
+    MONOGRAPH: { value: 'monograph' },
+    RECONSTRUCTION: { value: 'reconstruction', description: 'A 3D reconstruction.' },
+  },
+} as const);
+const PUBLISHER =
+  'The channel of a video, the journal of an article, the publisher of a monograph or the institution of a reconstruction.';
+const LANGUAGE = 'A code of ISO 639, such as "es".';
+const POSITION = 'Its place in its section. The ones without it go after the others.';
+const ResourceCardType = builder.objectRef<Resource['entities'][number]>('ResourceCard').implement({
+  fields: (t) => ({
+    slug: t.exposeString('slug'),
+    name: t.exposeString('name', { description: 'In Spanish, or in English if there is none.' }),
+  }),
+});
+const ResourceType = builder.objectRef<Resource>('Resource').implement({
+  description: 'Something to watch or to read about what is on the map.',
+  fields: (t) => ({
+    slug: t.exposeString('slug', {
+      nullable: true,
+      description: 'Nothing for one that is only proposed.',
+    }),
+    kind: t.field({ type: ResourceKindType, resolve: ({ kind }) => kind }),
+    title: t.exposeString('title', { description: 'As it was published, in its language.' }),
+    url: t.exposeString('url', {
+      nullable: true,
+      description: 'Only a monograph, or an article with a DOI, can be without it.',
+    }),
+    authors: t.exposeString('authors', { nullable: true }),
+    year: t.exposeInt('year', { nullable: true, description: 'When it was published.' }),
+    language: t.exposeString('language', { nullable: true, description: LANGUAGE }),
+    publisher: t.exposeString('publisher', { nullable: true, description: PUBLISHER }),
+    minutes: t.exposeInt('minutes', { nullable: true, description: 'How long a video is.' }),
+    doi: t.exposeString('doi', {
+      nullable: true,
+      description: 'Of an article, such as "10.1000/182", without the address of doi.org.',
+    }),
+    isbn: t.exposeString('isbn', { nullable: true, description: 'Of a monograph.' }),
+    licence: t.exposeString('licence', { nullable: true, description: 'Of a reconstruction.' }),
+    position: t.exposeInt('position', { nullable: true, description: POSITION }),
+    from: t.exposeInt('from', {
+      nullable: true,
+      description: `The first year that it is about. Nothing for all the ones of its cards. ${YEAR}`,
+    }),
+    to: t.exposeInt('to', { nullable: true }),
+    entities: t.expose('entities', {
+      type: [ResourceCardType],
+      description: 'The cards that have it.',
+    }),
+  }),
+});
+
 EntityType.implement({
   description: 'A state, a region, a name that groups several states, a city or a site.',
   fields: (t) => ({
@@ -477,6 +535,13 @@ EntityType.implement({
       description: 'Only of a state. The ones with the same parent never share a year.',
       resolve: ({ id }, _args, { loaders }) => loaders.stages.load(id),
     }),
+    resources: t.field({
+      type: [ResourceType],
+      description:
+        'What there is to watch or to read about it, by kind and in the order of its card.',
+      complexity: { field: 1, multiplier: 20 },
+      resolve: ({ id }, _args, { loaders }) => loaders.resources.load(id),
+    }),
     relations: t.field({
       type: [RelationObject],
       description: 'In order of time. The cities of a state are apart, in `cities`.',
@@ -567,6 +632,7 @@ const ChangeType = builder.interfaceRef<Change>('Change').implement({
       ...{ name: 'NameChange', colour: 'ColourChange', dispute: 'DisputeChange' },
       ...{ stages: 'StagesChange', kind: 'KindChange', merge: 'MergeChange' },
       description: 'DescriptionChange',
+      resource: 'ResourceChange',
       ...{ placeName: 'PlaceNameChange', route: 'RouteChange', event: 'EventChange' },
       war: 'WarChange',
       campaign: 'CampaignChange',
@@ -831,6 +897,23 @@ builder.objectRef<PlaceNameChange>('PlaceNameChange').implement({
     refersToName: t.exposeString('refersToName', { nullable: true, description: 'In Spanish.' }),
     holds: t.exposeBoolean('placeHolds', {
       description: 'False to take the name from the map.',
+    }),
+  }),
+});
+
+builder.objectRef<ResourceChange>('ResourceChange').implement({
+  description:
+    'It replaces all that the cards have of the resource. Without years of its own, the ones of the change are the ones of its cards.',
+  interfaces: [ChangeType],
+  fields: (t) => ({
+    resourceKind: t.field({ type: ResourceKindType, resolve: ({ resourceKind }) => resourceKind }),
+    holds: t.exposeBoolean('resourceHolds', {
+      description: 'False to take the resource from the cards.',
+    }),
+    proposed: t.field({
+      type: ResourceType,
+      complexity: 50,
+      resolve: ({ id }, _args, { database }) => resourceOfChange(database, id),
     }),
   }),
 });
@@ -1491,6 +1574,37 @@ const PlaceNameChangeInput = builder.inputType('PlaceNameChangeInput', {
   }),
 });
 
+const ResourceChangeInput = builder.inputType('ResourceChangeInput', {
+  description: `All that the cards will have of the resource. ${YEAR}`,
+  fields: (t) => ({
+    slug: t.string({ description: 'Nothing for a new one.' }),
+    kind: t.field({ type: ResourceKindType, required: true }),
+    title: t.string({ required: true, description: 'As it was published, in its language.' }),
+    url: t.string({
+      description: 'Only a monograph, or an article with a DOI, can be without it.',
+    }),
+    authors: t.string(),
+    year: t.int({ description: 'When it was published.' }),
+    language: t.string({ description: LANGUAGE }),
+    publisher: t.string({ description: PUBLISHER }),
+    minutes: t.int({ description: 'Only of a video.' }),
+    doi: t.string({ description: 'Only of an article.' }),
+    isbn: t.string({ description: 'Only of a monograph.' }),
+    licence: t.string({ description: 'Only of a reconstruction.' }),
+    position: t.int({ description: POSITION }),
+    from: t.int({
+      description: 'The first year that it is about. Nothing for all the ones of its cards.',
+    }),
+    to: t.int({ description: 'With the first one, or neither.' }),
+    entities: t.stringList({
+      required: true,
+      description: 'The slugs of the states, regions, cities and sites whose cards have it.',
+    }),
+    holds: t.boolean({ required: true, description: 'False to take it from the cards.' }),
+    note: t.string(),
+  }),
+});
+
 const RouteLegInput = builder.inputType('RouteLegInput', {
   fields: (t) => ({
     line: t.field({ type: LineStringType, required: true }),
@@ -1980,6 +2094,18 @@ builder.queryType({
       args: { slug: t.arg.string({ required: true }) },
       resolve: (_root, { slug }, { database }) => findPlaceName(database, slug),
     }),
+    resources: t.field({
+      type: [ResourceType],
+      description: 'By title.',
+      complexity: { field: 1, multiplier: 50 },
+      resolve: (_root, _args, { database }) => listResources(database),
+    }),
+    resource: t.field({
+      type: ResourceType,
+      nullable: true,
+      args: { slug: t.arg.string({ required: true }) },
+      resolve: (_root, { slug }, { database }) => findResource(database, slug),
+    }),
     routes: t.field({
       type: [RouteType],
       description: 'Of all the years, by name.',
@@ -2209,6 +2335,13 @@ builder.mutationType({
       args: { id: t.arg.id(), change: t.arg({ type: PlaceNameChangeInput, required: true }) },
       resolve: (_root, { id, change }, { viewer, database }) =>
         savePlaceNameChange(database, requireRole(viewer, 'editor'), id ?? null, change),
+    }),
+    saveResourceChange: t.field({
+      type: ChangeType,
+      description: SAVE,
+      args: { id: t.arg.id(), change: t.arg({ type: ResourceChangeInput, required: true }) },
+      resolve: (_root, { id, change }, { viewer, database }) =>
+        saveResourceChange(database, requireRole(viewer, 'editor'), id ?? null, change),
     }),
     saveRouteChange: t.field({
       type: ChangeType,

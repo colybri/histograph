@@ -1,0 +1,5 @@
+mutation SaveResourceChange($id: ID, $change: ResourceChangeInput!) {
+  saveResourceChange(id: $id, change: $change) {
+    id
+  }
+}

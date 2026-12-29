@@ -116,6 +116,7 @@ async function requireEntities(database: Database, id: string): Promise<void> {
         OR EXISTS (SELECT FROM dispute_version WHERE dispute_id = entity_id)
         OR EXISTS (SELECT FROM place_name_version WHERE place_name_id = entity_id)
         OR EXISTS (SELECT FROM route_version WHERE route_id = entity_id)
+        OR EXISTS (SELECT FROM resource_version WHERE resource_id = entity_id)
         OR EXISTS (SELECT FROM event_version WHERE event_id = entity_id)
         OR EXISTS (SELECT FROM war_version WHERE war_id = entity_id)
         OR EXISTS (SELECT FROM campaign_version WHERE campaign_id = entity_id))
@@ -134,6 +135,12 @@ async function requireEntities(database: Database, id: string): Promise<void> {
           OR EXISTS (${mergeOf(sql`s.entity_id`)})
         )
       )
+      AND NOT EXISTS (
+        SELECT FROM change_resource_entity s WHERE s.change_id = c.id AND (
+          NOT EXISTS (SELECT FROM entity WHERE id = s.entity_id)
+          OR EXISTS (${mergeOf(sql`s.entity_id`)})
+        )
+      )
   `.execute(database);
   if (!rows.length) throw fail('NOT_ON_MAP', 'What it changes is no longer on the map');
 }
@@ -148,7 +155,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
         n.valid AS named, n.is_general, n.name_es, n.name_en, h.change_id IS NOT NULL AS is_colour,
         d.change_id IS NOT NULL AS is_dispute, p.change_id IS NOT NULL AS is_place_name,
         w.change_id IS NOT NULL AS is_route, v.change_id IS NOT NULL AS is_event,
-        z.change_id IS NOT NULL AS is_war, a.change_id IS NOT NULL AS is_campaign, k.change_id IS NOT NULL AS is_kind, b.change_id IS NOT NULL AS is_description, g.change_id IS NOT NULL AS is_stages
+        z.change_id IS NOT NULL AS is_war, a.change_id IS NOT NULL AS is_campaign, k.change_id IS NOT NULL AS is_kind, b.change_id IS NOT NULL AS is_description, s.change_id IS NOT NULL AS is_resource, g.change_id IS NOT NULL AS is_stages
       FROM change c
       LEFT JOIN change_territory t ON t.change_id = c.id
       LEFT JOIN change_city y ON y.change_id = c.id
@@ -163,6 +170,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
       LEFT JOIN change_war z ON z.change_id = c.id
       LEFT JOIN change_campaign a ON a.change_id = c.id
       LEFT JOIN change_description b ON b.change_id = c.id
+      LEFT JOIN change_resource s ON s.change_id = c.id
       LEFT JOIN change_stages g ON g.change_id = c.id
       LEFT JOIN relation_type ON code = r.type
       WHERE c.status = 'published'
@@ -174,6 +182,7 @@ export async function countLater(database: Database, change: Change): Promise<nu
       WHEN own.is_dispute THEN later.is_dispute AND later.entity = own.entity
       WHEN own.is_place_name THEN later.is_place_name AND later.entity = own.entity
       WHEN own.is_route THEN later.is_route AND later.entity = own.entity
+      WHEN own.is_resource THEN later.is_resource AND later.entity = own.entity
       WHEN own.is_event THEN later.is_event AND later.entity = own.entity
       WHEN own.is_war THEN later.is_war AND later.entity = own.entity
       WHEN own.is_campaign THEN later.is_campaign AND later.entity = own.entity
@@ -207,6 +216,7 @@ async function requireUnused(database: Database, id: string): Promise<void> {
     WHERE (status = 'published' AND (
         ${id}::uuid IN (entity_id, object_id, into_id, used_by_id, refers_to_id)
         OR EXISTS (SELECT FROM change_route_state WHERE change_id = c.id AND entity_id = ${id})
+        OR EXISTS (SELECT FROM change_resource_entity WHERE change_id = c.id AND entity_id = ${id})
       ))
       OR (c.id = ${id} AND EXISTS (${mergeOf(sql`c.entity_id, r.object_id, m.into_id`)}))
     LIMIT 1

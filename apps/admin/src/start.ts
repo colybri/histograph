@@ -13,6 +13,8 @@ export interface Start {
   /** The other end of a relation, and its type. */
   object?: string | undefined;
   type?: string | undefined;
+  /** The slug of a video or the like, to change it. */
+  resource?: string | undefined;
   /** Both or none. */
   from?: number | undefined;
   to?: number | undefined;
@@ -30,19 +32,21 @@ export function readStart(query = ''): Start {
     entity: values.get('de') ?? undefined,
     object: values.get('a') ?? undefined,
     type: values.get('tipo') ?? undefined,
+    resource: values.get('recurso') ?? undefined,
     ...(from !== undefined && to !== undefined && { from, to }),
   };
 }
 
 export function linkToChange(
   page: string,
-  { card, entity, object, type, from, to }: Start,
+  { card, entity, object, type, resource, from, to }: Start,
 ): string {
   const values = Object.entries({
     ficha: card,
     de: entity,
     a: object,
     tipo: type,
+    recurso: resource,
     desde: from,
     hasta: to,
   });

@@ -4,7 +4,10 @@ import { ApiError } from './api.ts';
 import t from './i18n/es.json';
 
 export function errorText(error: unknown): string {
-  const code = error instanceof ApiError ? error.code : 'UNKNOWN';
+  const { code, column = '' } = error instanceof ApiError ? error : { code: 'UNKNOWN' };
+  if (code === 'BAD_INPUT' && column in t.wrongFields) {
+    return t.wrongFields[column as keyof typeof t.wrongFields];
+  }
   return code in t.errors ? t.errors[code as keyof typeof t.errors] : t.errors.UNKNOWN;
 }
 
@@ -85,7 +88,7 @@ export function YearField({
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   name: string;
-  hint?: string;
+  hint?: string | undefined;
 }
 export function Field({ label, hint, ...input }: FieldProps) {
   const id = useId();

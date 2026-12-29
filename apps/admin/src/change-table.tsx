@@ -43,6 +43,11 @@ function describe(change: Change): string {
     const which = t.routeKinds[change.routeKind];
     return change.slug ? which : `${which} (${t.newRouteMark})`;
   }
+  if (change.__typename === 'ResourceChange') {
+    if (!change.holds) return t.resourceGoes;
+    const which = t.resourceKinds[change.resourceKind];
+    return change.slug ? which : `${which} (${t.newResourceMark})`;
+  }
   if (change.__typename === 'EventChange') {
     if (!change.holds) return t.eventGoes;
     const which = t.eventKinds[change.eventKind];

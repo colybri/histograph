@@ -3,9 +3,12 @@ import type { Operation } from '@histograph/contracts/panel';
 /** A refusal of the API, with the code that says why. */
 export class ApiError extends Error {
   readonly code: string;
-  constructor(code: string, message: string) {
+  /** Which field is wrong, if it is only one. */
+  readonly column: string | undefined;
+  constructor(code: string, message: string, column?: string) {
     super(message);
     this.code = code;
+    this.column = column;
   }
 }
 
@@ -28,7 +31,10 @@ export async function ask<Result, Variables>(
 ): Promise<Result> {
   const { ok, answer } = await post('/graphql', { query: operation, variables }, signal);
   const [error] = answer.errors ?? [];
-  if (error) throw new ApiError(error.extensions?.code ?? 'UNKNOWN', error.message);
+  if (error) {
+    const { code = 'UNKNOWN', column } = error.extensions ?? {};
+    throw new ApiError(code, error.message, column);
+  }
   if (!ok || !answer.data) throw new ApiError('UNKNOWN', 'The API did not answer');
   return answer.data;
 }

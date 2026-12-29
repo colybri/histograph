@@ -175,6 +175,29 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
         />
       </Section>
 
+      <Section title={t.resources} action={link('recurso', t.addResource)}>
+        {card.resources.length === 0 ? (
+          <p>{t.noneYet}</p>
+        ) : (
+          <Table
+            columns={[
+              t.resourceTitle,
+              t.resourceKind,
+              t.authorsShort,
+              ...(canEdit ? [t.actions] : []),
+            ]}
+            rows={card.resources.map(({ slug: resource, kind, title, authors, year }) => [
+              title,
+              t.resourceKinds[kind],
+              [authors, year].filter(Boolean).join(', '),
+              ...(canEdit
+                ? [link('recurso', t.edit, { resource: resource ?? undefined }, title)]
+                : []),
+            ])}
+          />
+        )}
+      </Section>
+
       <ItsChanges slug={slug} />
     </>
   );

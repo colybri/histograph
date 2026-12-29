@@ -318,3 +318,63 @@ describe('search', () => {
     expect(errors[0].message).toMatch('from 1 to 50');
   });
 });
+
+it('gives the resources of a card, by kind and in their order', async () => {
+  const { id: author } = await database
+    .insertInto('member')
+    .values({ name: 'Rita', email: 'rita@example.org', role: 'editor' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const url = 'https://example.org';
+  const all = [
+    { kind: 'video', title: 'Without place', url, n: 200, cards: [1] },
+    { kind: 'video', title: 'Second', url, position: 2, n: 201, cards: [1, 3] },
+    { kind: 'video', title: 'Taken away', url, holds: false, n: 202, cards: [1] },
+    { kind: 'monograph', title: 'A book', about: toPostgresRange(-5, 10), n: 203, cards: [1] },
+  ] as const;
+  for (const { n, cards, ...row } of all) {
+    await database
+      .insertInto('change')
+      .values({
+        ...{ id: id(n), author_id: author, source_title: 'Histograph', locator: '' },
+        ...{ entity_id: null, new_name_es: row.title, new_name_en: null },
+        ...{ new_wikidata_id: null, source_url: null },
+      })
+      .execute();
+    await database
+      .insertInto('resource_version')
+      .values({
+        ...{ holds: true, ...row, id: id(n), resource_id: id(n), change_id: id(n) },
+        ...{ slug: row.title.toLowerCase().replaceAll(' ', '-'), layer: String(n), current: true },
+      })
+      .execute();
+    await database
+      .insertInto('resource_entity')
+      .values(cards.map((card, position) => ({ version_id: id(n), position, entity_id: id(card) })))
+      .execute();
+  }
+  const query = `{
+    entity(slug: "roman-empire") { resources { slug kind from to entities { name } } }
+    other: entity(slug: "dai-viet") { resources { slug } }
+    resources { title }
+    resource(slug: "a-book") { title }
+  }`;
+  const response = await app.inject({ method: 'POST', url: '/graphql', payload: { query } });
+  const none = { from: null, to: null };
+  const rome = { name: 'Imperio romano' };
+  expect(response.json().data).toEqual({
+    entity: {
+      resources: [
+        { slug: 'a-book', kind: 'MONOGRAPH', from: -5, to: 10, entities: [rome] },
+        {
+          ...{ slug: 'second', kind: 'VIDEO', ...none },
+          entities: [rome, { name: 'Reino de Aragón' }],
+        },
+        { slug: 'without-place', kind: 'VIDEO', ...none, entities: [rome] },
+      ],
+    },
+    other: { resources: [] },
+    resources: [{ title: 'A book' }, { title: 'Second' }, { title: 'Without place' }],
+    resource: { title: 'A book' },
+  });
+});
