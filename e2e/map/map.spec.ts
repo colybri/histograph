@@ -96,6 +96,8 @@ test('says what is in a place, on the map and in the list', async ({ page }) => 
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Dinastía Han' }).click();
   await expect(page.getByRole('heading', { name: 'Dinastía Han' })).toBeVisible();
+  // On a phone, the list where it was chosen does not stay over its card.
+  await page.getByRole('button', { name: 'Ver su evolución' }).click({ trial: true });
   await expect(page).toHaveURL(/#[\d.]+\/3\d\.\d+\/1[01]\d/);
 });
 

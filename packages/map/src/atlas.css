@@ -409,6 +409,11 @@
   justify-content: flex-end;
 }
 
+/* Only for what happens inside it: its place is the one of the dock. */
+.atlas-unfolded {
+  display: contents;
+}
+
 .atlas-layers {
   display: flex;
   flex-wrap: wrap;

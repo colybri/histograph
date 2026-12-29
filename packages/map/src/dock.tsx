@@ -1,10 +1,13 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useState } from 'react';
 import { LAYERS, type Layer } from './address.ts';
 import type { Epoch, Territory } from './data.ts';
 import { IconButton } from './icons.tsx';
 import type { Silhouette } from './silhouettes.ts';
 import { colourOf } from './style.ts';
 import { t } from './text.ts';
+
+/** The same as in the styles. */
+const NARROW = '(width < 700px)';
 
 type Open = 'states' | 'events' | 'layers' | 'about';
 
@@ -36,11 +39,19 @@ export function Dock(props: Props) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') setOpen(undefined);
   };
+  // On a narrow screen the list would cover the card of what has just been chosen in it.
+  const onChosen = ({ target }: MouseEvent) => {
+    const isChoice = target instanceof Element && target.closest('button');
+    if (isChoice && matchMedia(NARROW).matches) setOpen(undefined);
+  };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: only to close what its buttons open
     <div className="atlas-dock" onKeyDown={onKeyDown}>
-      {open === 'states' && territories && <States {...props} territories={territories} />}
-      {open === 'events' && <div className="atlas-panel atlas-pop">{events}</div>}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: its buttons already have both */}
+      <div className="atlas-unfolded" onClick={onChosen}>
+        {open === 'states' && territories && <States {...props} territories={territories} />}
+        {open === 'events' && <div className="atlas-panel atlas-pop">{events}</div>}
+      </div>
       {open === 'about' && <p className="atlas-panel atlas-pop">{t.approximate}</p>}
       {territories && territories.length > 0 && (
         <IconButton
