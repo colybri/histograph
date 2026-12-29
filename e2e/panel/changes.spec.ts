@@ -165,10 +165,12 @@ test('compares what a change does with what the map has', async ({ page }) => {
   await page.getByLabel('Título').fill(source);
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(comparison(page)).toContainText(/Gana [\d.]+ km²/);
+  const address = page.url();
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(row(page, 'Reino de Francia').first()).toBeVisible();
 
-  // The last one that someone touched is the first one.
-  await page.getByRole('link', { name: 'Ver: Reino de Francia' }).first().click();
+  // Not from the list, where the other tests also change this state.
+  await page.goto(address);
   await expect(page.getByLabel('Título')).toHaveValue(source);
   await expect(comparison(page).getByRole('row')).toHaveCount(3);
   await expect(comparison(page)).toContainText(/Pierde [\d.]+ km²/);

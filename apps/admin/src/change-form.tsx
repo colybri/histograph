@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { ApiError } from './api.ts';
 import { type Change, type ChangeOf, subjectOf } from './change.ts';
 import { type Entity, EntityPicker } from './entity-picker.tsx';
@@ -268,7 +269,8 @@ export function useYears(change: Change | null, start: Start = {}) {
     propose: (from: number, to: number) => {
       // Whoever is in one of them is about to write, and it would change under their hands.
       const writing = fields.current?.contains(document.activeElement);
-      if (!touched.current && !writing && from <= to) setYears({ from, to });
+      // At once: if it waited for its turn, someone could be writing by then.
+      if (!touched.current && !writing && from <= to) flushSync(() => setYears({ from, to }));
     },
   };
 }
