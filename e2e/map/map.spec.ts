@@ -136,8 +136,8 @@ test('shows all that is known of a state in its extended card', async ({ page })
 
   // They stay while the years go by: the card does not jump.
   await page.getByRole('button', { name: 'Ver su evolución' }).click();
-  await expect(year(page)).not.toHaveText('117 d. C.');
-  const isGone = page.waitForFunction(() => !document.querySelector('.atlas-places'), null, {
+  await expect(year(page)).not.toHaveText('117');
+  const isGone = page.waitForFunction(`!document.querySelector('.atlas-places')`, null, {
     timeout: 4000,
   });
   await expect(isGone).rejects.toThrow('Timeout');
