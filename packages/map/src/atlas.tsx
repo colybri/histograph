@@ -43,7 +43,7 @@ import { Dock } from './dock.tsx';
 import { EventCard } from './event-card.tsx';
 import { changeFrom, Evolution, type Period } from './evolution.ts';
 import type { HistoryMap } from './history-map.ts';
-import { CLOSE, Icon } from './icons.tsx';
+import { CLOSE, Icon, TARGET } from './icons.tsx';
 import { campaignsOf, eventsOf, type March, marchOf, sideOf } from './march.ts';
 import { MarchBar } from './march-bar.tsx';
 import { PlaceNameCard } from './place-name-card.tsx';
@@ -101,6 +101,8 @@ export function Atlas({
   const [extents, setExtents] = useState<{ slug: string; all: Extent[] }>();
   /** The state whose history plays, instead of all of it. */
   const [evolution, setEvolution] = useState<{ slug: string; path: Evolution }>();
+  /** Whether the map goes after its borders. It stops when someone moves it. */
+  const [following, setFollowing] = useState(false);
   const [hidden, setHidden] = useState<readonly Layer[]>(OFF_AT_FIRST);
   const [territories, setTerritories] = useState<Territory[]>();
   /** Null when the place that was pressed is empty. */
@@ -248,6 +250,7 @@ export function Atlas({
         hidden: off,
         theme: readTheme(),
         zoomButtons: false,
+        onRelease: () => setFollowing(false),
       });
       if (cancelled) return created.remove();
       created.cover(bottom.current?.offsetHeight ?? 0);
@@ -365,6 +368,12 @@ export function Atlas({
     return () => cancelAnimationFrame(frame);
   }, [loaded, ready, playing, evolution, speed]);
 
+  /** What the panels cover of the map. On a narrow screen there is nowhere to move it to. */
+  const coveredWidth = useCallback(() => {
+    const covered = panels.current?.offsetWidth ?? 0;
+    return covered < (container.current?.clientWidth ?? 0) / 2 ? covered : 0;
+  }, []);
+
   // It ends when its card does, also because someone chooses something else.
   const evolving = evolution?.slug;
   const isOpen = selected?.slug === evolving || selected?.cardSlug === evolving;
@@ -377,23 +386,24 @@ export function Atlas({
 
   useEffect(() => {
     if (!ready) return;
-    if (!evolving) return;
+    // For whoever does not want things to move, all of its history is in view from the start.
+    if (!evolving || !matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const controller = new AbortController();
     ask(apiUrl, queries.StateExtent, { slug: evolving }, controller.signal).then(
       ({ entity }) => {
         const [west, south, east, north] = entity?.extent ?? [];
         if (west === undefined || south === undefined) return;
         if (east === undefined || north === undefined) return;
-        // On a narrow screen the panels cover all the width, and there is nowhere to move it to.
-        const covered = panels.current?.offsetWidth ?? 0;
-        const isWide = covered < (container.current?.clientWidth ?? 0) / 2;
-        map.current?.frame([west, south, east, north], isWide ? covered : 0);
+        map.current?.frame([west, south, east, north], coveredWidth());
       },
       // It can be seen all the same from where the map is.
       (error) => !controller.signal.aborted && console.warn(error),
     );
     return () => controller.abort();
-  }, [ready, evolving, apiUrl]);
+  }, [ready, evolving, apiUrl, coveredWidth]);
+  useEffect(() => {
+    if (ready) map.current?.follow(evolving && following ? { left: coveredWidth() } : null);
+  }, [ready, evolving, following, coveredWidth]);
 
   // The sides of the war that is open, or of the one of the battle or the campaign that is.
   const showsWars = !hidden.includes('events');
@@ -418,7 +428,8 @@ export function Atlas({
     if (!ready) return;
     const sides = seenWar && inYear([seenWar], year).length ? sidesIn(seenWar, year) : null;
     // Without any of them on the map, everything would be dim.
-    map.current?.highlight(evolving ? new Map([[evolving, 0]]) : sides?.size ? sides : null);
+    if (evolving) map.current?.highlight(new Map([[evolving, 0]]), true);
+    else map.current?.highlight(sides?.size ? sides : null);
   }, [ready, evolving, seenWar, year]);
 
   const evolve = (slug: string, periods: Period[] | null) => {
@@ -430,6 +441,7 @@ export function Atlas({
     target.current = { slug, still: true };
     setYear(path.first);
     setEvolution({ slug, path });
+    setFollowing(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     setPlaying(true);
   };
 
@@ -554,11 +566,6 @@ export function Atlas({
   const openWar = currentWars.find(({ slug }) => slug === warSlug);
   const warCampaigns = openWar ? campaignsOf(campaigns, wars, openWar) : [];
   const warEvents = openWar ? eventsOf(events, wars, openWar, warCampaigns) : [];
-  /** What the panels cover of the map. On a narrow screen there is nowhere to move it to. */
-  const coveredWidth = () => {
-    const covered = panels.current?.offsetWidth ?? 0;
-    return covered < (container.current?.clientWidth ?? 0) / 2 ? covered : 0;
-  };
   const wayOf = ({ movements }: Campaign) => movements.flatMap(({ line }) => line);
   const currentCampaigns = hidden.includes('events') ? [] : inYear(campaigns, year);
   const openCampaign = currentCampaigns.find(({ slug }) => slug === campaignSlug);
@@ -760,6 +767,23 @@ export function Atlas({
             </Selection>
           )}
         </div>
+        {evolving && selected && (
+          <div className="atlas-panel atlas-camera">
+            {following ? (
+              <span>
+                {t.follows} {selected.name}
+              </span>
+            ) : (
+              <button type="button" className="atlas-follow" onClick={() => setFollowing(true)}>
+                <Icon path={TARGET} />
+                {t.followAgain} {selected.name}
+              </button>
+            )}
+            <button type="button" className="atlas-link" onClick={() => evolve(evolving, null)}>
+              {t.exit}
+            </button>
+          </div>
+        )}
         {ready && (
           <Dock
             tilesUrl={tilesUrl}

@@ -43,6 +43,8 @@ interface Palette {
   event: string;
   shadow: string;
   highlight: string;
+  /** Of the borders of the state whose evolution is being seen. */
+  lit: string;
   /** Of the names of the states. */
   font: string[];
   /** Of the rest of the names. */
@@ -66,6 +68,7 @@ export const PALETTES: Record<Theme, Palette> = {
     event: '#9c1236',
     shadow: 'rgba(22, 32, 42, 0.6)',
     highlight: 'rgba(255, 255, 255, 0.6)',
+    lit: '#b3153c',
     font: ['Newsreader Semibold'],
     smallFont: ['Public Medium'],
   },
@@ -85,9 +88,15 @@ export const PALETTES: Record<Theme, Palette> = {
     event: '#ff9d7d',
     shadow: 'rgba(10, 6, 16, 0.85)',
     highlight: 'rgba(255, 240, 230, 0.3)',
+    lit: '#fff3ec',
     font: ['Hanken Semibold'],
     smallFont: ['Hanken Semibold'],
   },
+};
+/** The rest of the world while the evolution of a state is being seen. */
+const IN_SHADOW: Record<Theme, Partial<Palette>> = {
+  light: { land: '#a3acb2', sea: '#87a0a7', water: '#75919a', coast: '#536a73' },
+  dark: { land: '#1f1a2a', sea: '#0c0911', water: '#2a2538', coast: '#3d3650' },
 };
 /** For what is only drawn in one theme: the maps of the panel and the ground of a battle. */
 export const { ink: INK, paper: PAPER, sea: SEA, event: EVENT_INK } = PALETTES.light;
@@ -100,8 +109,12 @@ const byTheme = (light: ExpressionSpecification, dark: ExpressionSpecification) 
 /** The map only takes fonts written in the expression itself. */
 export const themedFont = (key: 'font' | 'smallFont'): ExpressionSpecification =>
   byTheme(['literal', PALETTES.light[key]], ['literal', PALETTES.dark[key]]);
-/** The state of the map with a theme. */
-export const stateOf = (theme: Theme): Record<string, unknown> => ({ theme, ...PALETTES[theme] });
+/** The state of the map with a theme, and in shadow or not. */
+export const stateOf = (theme: Theme, inShadow = false): Record<string, unknown> => ({
+  theme,
+  ...PALETTES[theme],
+  ...(inShadow && IN_SHADOW[theme]),
+});
 
 /** Lit from the north-west, as printed maps are. */
 export const RELIEF: NonNullable<HillshadeLayerSpecification['paint']> = {
@@ -144,8 +157,11 @@ const byColour = (lightness: number[]) =>
     '#888',
   ] as unknown as ExpressionSpecification;
 const territoryColour = byTheme(byColour(PALE), byColour(LIGHTNESS));
+/** One value for the state whose evolution is being seen, and another for the rest. */
+export const whenLit = <T extends number | ExpressionSpecification>(lit: T, other: T) =>
+  ['case', ['boolean', ['feature-state', 'lit'], false], lit, other] as ExpressionSpecification;
 /** Of the borders of a territory. */
-export const borderColour = byTheme(byColour(LIGHTNESS), themed('sea'));
+export const borderColour = whenLit(themed('lit'), byTheme(byColour(LIGHTNESS), themed('sea')));
 
 /** The colour of its side, if there is one, or its own. */
 export const shownColour = [

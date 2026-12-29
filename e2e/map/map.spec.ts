@@ -145,6 +145,29 @@ test('plays the history of a state, with the rest of the map behind', async ({ p
   await expect(page.getByRole('button', { name: 'Reproducir' })).toBeVisible();
 });
 
+test('follows a state through its evolution, until someone moves the map', async ({ page }) => {
+  await open(page, '/?year=117#2/20/-60');
+  await drawn(page);
+  await states(page).click();
+  await page.getByRole('button', { name: 'Imperio romano', exact: true }).click();
+  await page.getByRole('button', { name: `Velocidad ¼` }).click();
+  await page.getByRole('button', { name: 'Ver su evolución' }).click();
+  await expect(page.getByText('El mapa sigue a Imperio romano')).toBeVisible();
+  // To the Mediterranean, from America.
+  await expect(page).toHaveURL(/#[\d.]+\/[34]\d[\d.]*\/[12]?\d(\.|$)/);
+  await expectAccessible(page);
+
+  const again = page.getByRole('button', { name: 'Volver a seguir a Imperio romano' });
+  await expect(again).toBeHidden();
+  await page.getByRole('button', { name: 'Alejar' }).click();
+  await expect(again).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pausa' })).toBeVisible();
+  await again.click();
+  await expect(page.getByText('El mapa sigue a Imperio romano')).toBeVisible();
+  await page.getByRole('button', { name: 'Salir', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reproducir' })).toBeVisible();
+});
+
 test('only loads the layers that are on', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (request) => asked.push(new URL(request.url()).pathname));

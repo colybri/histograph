@@ -7,17 +7,21 @@ import type { Epoch } from './data.ts';
 const ZOOM = 2;
 const TILES = 2 ** ZOOM;
 
+/** In degrees. The east is over 180 when it crosses the antimeridian. */
+export type Bounds = [west: number, south: number, east: number, north: number];
+
 export interface Silhouette {
   /** The path of an SVG, in a box of 24 by 24. */
   path: string;
   hue: number;
   shade: number;
+  bounds: Bounds;
 }
 
 type Rings = [x: number, y: number][][];
 
-/** The path of a shape, as large as the box allows. In units of the world, from 0 to 1. */
-export function toPath(rings: Rings): string {
+/** Rings in units of the world, from 0 to 1, and the box around them. */
+function place(rings: Rings) {
   const xs = rings.flat().map(([x]) => x);
   // A state across the antimeridian would be as wide as the world.
   const wraps = Math.max(...xs) - Math.min(...xs) > 0.5;
@@ -31,14 +35,27 @@ export function toPath(rings: Rings): string {
     north = Math.min(north, y);
     south = Math.max(south, y);
   }
+  return { placed, west, north, east, south };
+}
+
+const latitudeOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+export function boundsOf(rings: Rings): Bounds {
+  const { west, north, east, south } = place(rings);
+  return [west * 360 - 180, latitudeOf(south), east * 360 - 180, latitudeOf(north)];
+}
+
+/** The path of a shape, as large as the box allows. */
+export function toPath(rings: Rings): string {
+  const { placed, west, north, east, south } = place(rings);
   const scale = 20 / Math.max(east - west, south - north, 1e-9);
-  const place = ([x, y]: [number, number]) => [
+  const fit = ([x, y]: [number, number]) => [
     (12 + (x - (west + east) / 2) * scale).toFixed(1),
     (12 + (y - (north + south) / 2) * scale).toFixed(1),
   ];
   return placed
     .map((ring) => {
-      const points = ring.map((point) => place(point).join(' '));
+      const points = ring.map((point) => fit(point).join(' '));
       const distinct = points.filter((point, i) => point !== points[i - 1]);
       return distinct.length > 2 ? `M${distinct.join('L')}z` : '';
     })
@@ -88,6 +105,9 @@ export async function fetchSilhouettes(
     }),
   );
   return new Map(
-    [...found].map(([id, { rings, hue, shade }]) => [id, { path: toPath(rings), hue, shade }]),
+    [...found].map(([id, { rings, hue, shade }]) => [
+      id,
+      { path: toPath(rings), hue, shade, bounds: boundsOf(rings) },
+    ]),
   );
 }

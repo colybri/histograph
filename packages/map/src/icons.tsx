@@ -15,6 +15,7 @@ const PATHS = {
   history: 'M4 4l12 12M20 4L8 16M14 18l4-4M10 18l-4-4M17 17l3 3M7 17l-3 3',
 } as const;
 
+export const TARGET = 'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v5M12 17v5M2 12h5M17 12h5';
 export const CLOSE = 'M6 6l12 12M18 6L6 18';
 
 const LAYER_PATHS: Record<Layer, string> = {

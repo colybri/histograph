@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { toPath } from '../src/silhouettes.ts';
+import { boundsOf, toPath } from '../src/silhouettes.ts';
 
 test('fills the box with a shape, whatever its size', () => {
   const square: [number, number][] = [
@@ -34,4 +34,16 @@ test('leaves out what would not be seen', () => {
     [0.4, 0.4],
   ];
   expect(toPath([far, large]).match(/M/g)).toHaveLength(1);
+});
+
+test('says where a shape is, also across the antimeridian', () => {
+  const strip = (from: number, to: number): [number, number][] => [
+    [from, 0.5],
+    [to, 0.5],
+    [to, 0.6],
+    [from, 0.6],
+  ];
+  const [west, south, east, north] = boundsOf([strip(0.95, 1), strip(0, 0.05)]);
+  expect([west, east, north].map(Math.round)).toEqual([162, 198, 0]);
+  expect(south).toBeCloseTo(-33.6, 0);
 });
