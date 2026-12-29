@@ -11,6 +11,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
+import './map-fonts.css';
 import { LAYERS, type Layer, OFF_AT_FIRST } from './address.ts';
 import { citiesInYear, toCityFeatures } from './cities.ts';
 import {
@@ -45,23 +46,20 @@ import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { MAX_LABEL_SIZE, MIN_LABEL_SIZE, toLabels } from './labels.ts';
 import { advance, doneBy } from './march.ts';
 import {
-  EVENT_INK,
-  FONT,
-  INK,
-  LAND,
+  borderColour,
   MAX_SIDES,
-  NAME_INK,
-  PAPER,
+  PALETTES,
   RELIEF,
-  ROUTE_INK,
-  SEA,
   shownColour,
-  WATER,
+  stateOf,
+  themed,
+  themedFont,
   wayColour,
   whenExact,
   whenOn,
 } from './style.ts';
 import { t } from './text.ts';
+import type { Theme } from './theme.ts';
 import type { Timeline } from './timeline.ts';
 
 setWorkerUrl(workerUrl);
@@ -134,6 +132,7 @@ export interface HistoryMapOptions {
   hidden?: readonly Layer[];
   /** Whether the address of the page keeps the place. */
   hash?: boolean;
+  theme?: Theme;
 }
 
 /** The map of one year. Moving inside an epoch, or to the next one, does not use the network. */
@@ -246,12 +245,12 @@ export class HistoryMap {
   }
 
   static async create(options: HistoryMapOptions): Promise<HistoryMap> {
-    const { container, tilesUrl, manifest } = options;
+    const { container, tilesUrl, manifest, theme = 'light' } = options;
     // The map draws its letters with the fonts of the page, once they are there.
-    await Promise.allSettled([
-      document.fonts.load(`500 16px "${FONT}"`),
-      document.fonts.load(`700 16px "${FONT}"`),
-    ]);
+    const { font, smallFont } = PALETTES[theme];
+    await Promise.allSettled(
+      [...font, ...smallFont].map((name) => document.fonts.load(`16px "${name}"`)),
+    );
     const map = new MapLibre({
       container,
       center: [22, 34],
@@ -270,6 +269,9 @@ export class HistoryMap {
       },
       style: {
         version: 8,
+        state: Object.fromEntries(
+          Object.entries(stateOf(theme)).map(([key, value]) => [key, { default: value }]),
+        ),
         transition: { duration: 0, delay: 0 },
         sources: {
           base: { type: 'vector', url: `pmtiles://${tilesUrl}/${manifest.base}` },
@@ -278,7 +280,7 @@ export class HistoryMap {
           sites: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         },
         layers: [
-          { id: 'land', type: 'background', paint: { 'background-color': LAND } },
+          { id: 'land', type: 'background', paint: { 'background-color': themed('land') } },
           // The territories go before this one, which draws nothing, and the relief after it.
           { id: TERRITORIES_END, type: 'background', layout: { visibility: 'none' } },
           // The water covers the territories, because their coasts are not exact.
@@ -288,7 +290,7 @@ export class HistoryMap {
             source: 'base',
             'source-layer': 'rivers',
             paint: {
-              'line-color': WATER,
+              'line-color': themed('water'),
               'line-opacity': 0.7,
               'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.3, 4, 0.8, 8, 2.2],
             },
@@ -298,21 +300,21 @@ export class HistoryMap {
             type: 'fill',
             source: 'base',
             'source-layer': 'ocean',
-            paint: { 'fill-color': SEA },
+            paint: { 'fill-color': themed('sea') },
           },
           {
             id: 'lakes',
             type: 'fill',
             source: 'base',
             'source-layer': 'lakes',
-            paint: { 'fill-color': WATER },
+            paint: { 'fill-color': themed('water') },
           },
           {
             id: 'coast',
             type: 'line',
             source: 'base',
             'source-layer': 'ocean',
-            paint: { 'line-color': INK, 'line-opacity': 0.35, 'line-width': 0.6 },
+            paint: { 'line-color': themed('coast'), 'line-width': 0.7 },
           },
           // Below the names of the states, which choose their place first.
           ...PLACES.map(
@@ -326,7 +328,7 @@ export class HistoryMap {
                   kind === 'sites' ? 'site' : ['case', ['get', 'capital'], 'capital', 'city'],
                 'icon-allow-overlap': true,
                 'text-field': ['get', 'name'],
-                'text-font': [FONT],
+                'text-font': themedFont('smallFont'),
                 'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 8, 15],
                 'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
                 'text-radial-offset': 0.5,
@@ -336,8 +338,8 @@ export class HistoryMap {
                 'symbol-sort-key': ['get', 'rank'],
               },
               paint: {
-                'text-color': INK,
-                'text-halo-color': 'rgba(246, 239, 223, 0.85)',
+                'text-color': themed('ink'),
+                'text-halo-color': themed('halo'),
                 'text-halo-width': 1.3,
               },
             }),
@@ -349,7 +351,7 @@ export class HistoryMap {
             filter: ['>=', sizeAt(['zoom']), MIN_LABEL_SIZE],
             layout: {
               'text-field': ['get', 'name'],
-              'text-font': [FONT],
+              'text-font': themedFont('font'),
               'text-size': labelSize(),
               'text-max-width': 8,
               'text-letter-spacing': ['case', ['get', 'composed'], 0.12, 0.02],
@@ -359,8 +361,8 @@ export class HistoryMap {
               'symbol-sort-key': ['-', ['get', 'area']],
             },
             paint: {
-              'text-color': INK,
-              'text-halo-color': 'rgba(246, 239, 223, 0.75)',
+              'text-color': themed('ink'),
+              'text-halo-color': themed('halo'),
               'text-halo-width': 1.2,
               'text-opacity': ['case', ['get', 'dim'], 0.35, 1],
             },
@@ -368,14 +370,7 @@ export class HistoryMap {
         ],
       },
     });
-    map.addImage('disputed', stripes(), { pixelRatio: 2 });
-    map.addImage('city', cityIcon(3, false), { pixelRatio: 2 });
-    map.addImage('site', siteIcon(), { pixelRatio: 2 });
-    map.addImage('capital', cityIcon(4.5, true), { pixelRatio: 2 });
-    for (const kind of EVENT_KINDS) map.addImage(kind, eventIcon(kind), { pixelRatio: 2 });
-    for (let side = 0; side <= MAX_SIDES; side++) {
-      map.addImage(`arrow-${side}`, arrowIcon(side), { pixelRatio: 2 });
-    }
+    for (const [id, image] of images(theme)) map.addImage(id, image, { pixelRatio: 2 });
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     await new Promise<void>((resolve, reject) => {
@@ -392,6 +387,16 @@ export class HistoryMap {
   /** For what other modules draw on it. */
   get engine(): MapLibre {
     return this.#map;
+  }
+
+  setTheme(theme: Theme): void {
+    if (this.#removed) return;
+    this.#setBusy(true);
+    for (const [key, value] of Object.entries(stateOf(theme))) {
+      this.#map.setGlobalStateProperty(key, value);
+    }
+    for (const [id, image] of images(theme)) this.#map.updateImage(id, image);
+    this.#map.triggerRepaint();
   }
 
   /** Turns a layer on or off. It is loaded the first time that it is on. */
@@ -567,7 +572,7 @@ export class HistoryMap {
         id: 'disputes-border',
         type: 'line',
         source: 'disputes',
-        paint: { 'line-color': INK, 'line-width': 1.2, 'line-dasharray': [3, 2] },
+        paint: { 'line-color': themed('ink'), 'line-width': 1.2, 'line-dasharray': [3, 2] },
       },
       TERRITORIES_END,
     );
@@ -605,7 +610,7 @@ export class HistoryMap {
         source: kind,
         layout: {
           'text-field': ['get', 'name'],
-          'text-font': [FONT],
+          'text-font': themedFont('smallFont'),
           'text-size': ['interpolate', ['linear'], ['zoom'], 2, 12, 8, 18],
           'text-letter-spacing': kind === 'ethnonyms' ? 0.15 : 0.03,
           'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
@@ -614,8 +619,8 @@ export class HistoryMap {
           'text-padding': 3,
         },
         paint: {
-          'text-color': NAME_INK[kind],
-          'text-halo-color': 'rgba(246, 239, 223, 0.9)',
+          'text-color': themed(kind),
+          'text-halo-color': themed('halo'),
           'text-halo-width': 1.4,
         },
       },
@@ -671,7 +676,7 @@ export class HistoryMap {
         type: 'line',
         source: 'routes',
         layout,
-        paint: { 'line-color': PAPER, 'line-opacity': 0.8, 'line-width': widthOf(4.6) },
+        paint: { 'line-color': themed('paper'), 'line-opacity': 0.8, 'line-width': widthOf(4.6) },
       },
       UNDER_PLACES,
     );
@@ -685,7 +690,7 @@ export class HistoryMap {
           filter: ['==', ['get', 'kind'], kind],
           layout,
           paint: {
-            'line-color': ROUTE_INK[kind],
+            'line-color': themed(kind),
             'line-width': widthOf(width),
             ...(dashes && { 'line-dasharray': dashes }),
           },
@@ -701,7 +706,7 @@ export class HistoryMap {
         layout: {
           'symbol-placement': 'line',
           'text-field': ['get', 'name'],
-          'text-font': [FONT],
+          'text-font': themedFont('smallFont'),
           'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 8, 16],
           'text-offset': [0, -0.9],
           'text-padding': 3,
@@ -710,10 +715,10 @@ export class HistoryMap {
           'text-color': [
             'match',
             ['get', 'kind'],
-            ...Object.entries(ROUTE_INK).flat(),
-            INK,
+            ...ROUTE_KINDS.flatMap((kind) => [kind, themed(kind)]),
+            themed('ink'),
           ] as unknown as ExpressionSpecification,
-          'text-halo-color': 'rgba(246, 239, 223, 0.9)',
+          'text-halo-color': themed('halo'),
           'text-halo-width': 1.4,
         },
       },
@@ -770,7 +775,7 @@ export class HistoryMap {
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
           'text-field': ['get', 'name'],
-          'text-font': [FONT],
+          'text-font': themedFont('smallFont'),
           'text-size': ['interpolate', ['linear'], ['zoom'], 2, 12, 8, 16],
           'text-anchor': 'top',
           'text-offset': [0, 0.3],
@@ -779,8 +784,8 @@ export class HistoryMap {
           'text-padding': 3,
         },
         paint: {
-          'text-color': EVENT_INK,
-          'text-halo-color': 'rgba(246, 239, 223, 0.9)',
+          'text-color': themed('event'),
+          'text-halo-color': themed('halo'),
           'text-halo-width': 1.4,
         },
       },
@@ -828,15 +833,15 @@ export class HistoryMap {
     const layout = { 'line-join': 'round', 'line-cap': 'round' } as const;
     // Wide enough to be seen over a state with the colour of the same side.
     for (const [id, colour, width] of [
-      ['campaigns-casing', PAPER, 3.6],
-      ['campaigns', ['get', 'colour'], 2],
+      ['campaigns-casing', themed('paper'), 3.6],
+      ['campaigns', wayColour, 2],
     ] as const) {
       this.#map.addLayer(
         {
           ...{ id, type: 'line', source: 'campaigns', layout },
           filter: ['==', ['geometry-type'], 'LineString'],
           paint: {
-            'line-color': colour as ExpressionSpecification | string,
+            'line-color': colour,
             'line-width': ['interpolate', ['linear'], ['zoom'], 2, width, 8, width * 2.5],
           },
         },
@@ -885,7 +890,7 @@ export class HistoryMap {
       features: ways.flatMap(({ campaign, side, part, line }) => {
         const way = advance(line, part);
         if (!way) return [];
-        const properties = { campaign, side, colour: wayColour(side), bearing: way.bearing };
+        const properties = { campaign, side, bearing: way.bearing };
         return [
           { type: 'LineString' as const, coordinates: way.line },
           { type: 'Point' as const, coordinates: way.line.at(-1) ?? [] },
@@ -1024,7 +1029,7 @@ export class HistoryMap {
             'source-layer': layer,
             layout: { 'line-join': 'round' },
             paint: {
-              'line-color': INK,
+              'line-color': borderColour,
               // An approximate border is a wide smudge, because it could be anywhere in it.
               'line-width': [
                 ...['interpolate', ['linear'], ['zoom']],
@@ -1090,15 +1095,35 @@ export class HistoryMap {
   }
 }
 
+/** What the map draws that is not a letter, a line or a colour. */
+function images(theme: Theme): [id: string, image: ImageData][] {
+  const colours = PALETTES[theme];
+  return [
+    ['disputed', stripes(colours)],
+    ['city', cityIcon(3, false, colours)],
+    ['site', siteIcon(colours)],
+    ['capital', cityIcon(4.5, true, colours)],
+    ...EVENT_KINDS.map((kind): [string, ImageData] => [kind, eventIcon(kind, theme)]),
+    ...Array.from({ length: MAX_SIDES + 1 }, (_, side): [string, ImageData] => [
+      `arrow-${side}`,
+      arrowIcon(side, theme),
+    ]),
+  ];
+}
+interface Inks {
+  ink: string;
+  paper: string;
+}
+
 /** Diagonal lines, which leave the colours below in sight. A square that repeats without seams. */
-function stripes(): ImageData {
+function stripes({ ink, paper }: Inks): ImageData {
   const size = 16;
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('The browser cannot draw');
   for (const [colour, width, shift] of [
-    [PAPER, 3, 2.5],
-    [INK, 2.5, 0],
+    [paper, 3, 2.5],
+    [ink, 2.5, 0],
   ] as const) {
     context.strokeStyle = colour;
     context.lineWidth = width;
@@ -1112,9 +1137,8 @@ function stripes(): ImageData {
   return context.getImageData(0, 0, size, size);
 }
 
-/** A dot with a ring, or two rings for a capital. Drawn at twice its size. */
 /** A mound, which nobody takes for a city. Drawn at twice its size. */
-function siteIcon(): ImageData {
+function siteIcon({ ink, paper }: Inks): ImageData {
   const size = 20;
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext('2d');
@@ -1122,14 +1146,15 @@ function siteIcon(): ImageData {
   const mound = new Path2D('M10 3 L18 16 H2 Z');
   context.lineJoin = 'round';
   context.lineWidth = 3;
-  context.strokeStyle = PAPER;
+  context.strokeStyle = paper;
   context.stroke(mound);
-  context.fillStyle = INK;
+  context.fillStyle = ink;
   context.fill(mound);
   return context.getImageData(0, 0, size, size);
 }
 
-function cityIcon(radius: number, capital: boolean): ImageData {
+/** A dot with a ring, or two rings for a capital. Drawn at twice its size. */
+function cityIcon(radius: number, capital: boolean, { ink, paper }: Inks): ImageData {
   const size = Math.ceil(radius * 4) + 4;
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext('2d');
@@ -1140,9 +1165,9 @@ function cityIcon(radius: number, capital: boolean): ImageData {
     context.fillStyle = colour;
     context.fill();
   };
-  circle(radius, INK);
-  circle(radius - 1, PAPER);
-  if (capital) circle(radius - 2.2, INK);
+  circle(radius, ink);
+  circle(radius - 1, paper);
+  if (capital) circle(radius - 2.2, ink);
   return context.getImageData(0, 0, size, size);
 }
 

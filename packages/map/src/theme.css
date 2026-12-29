@@ -1,0 +1,43 @@
+/*
+ * The two looks of Histograph. The attribute goes in the html element, and the first one is also
+ * for the pages that do not choose.
+ */
+:root {
+  --card: #fff;
+  --soft: #eff2f4;
+  --line: #d5d9dc;
+  --edge: #16202a;
+  --ink: #16202a;
+  --mute: #55616d;
+  --accent: #b3153c;
+  --on-accent: #fff;
+  --sea: #d3e8ea;
+  --radius: 3px;
+  --radius-large: 0;
+  --shadow: none;
+  --ui: "Public Sans Variable", system-ui, sans-serif;
+  --display: "Newsreader Variable", georgia, serif;
+  --display-weight: 500;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --card: #262031;
+  --soft: #352d44;
+  --line: #443b54;
+  --edge: #443b54;
+  --ink: #f4effa;
+  --mute: #b9afc8;
+  --accent: #ff8f6b;
+  --on-accent: #2a120a;
+  --sea: #17121f;
+  --radius: 14px;
+  --radius-large: 18px;
+  --shadow: 0 2px 10px rgb(0 0 0 / 35%);
+  --ui: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --display: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --display-weight: 800;
+
+  color-scheme: dark;
+}

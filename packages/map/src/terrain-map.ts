@@ -1,3 +1,4 @@
+import './map-fonts.css';
 import {
   addProtocol,
   type ExpressionSpecification,
@@ -11,7 +12,7 @@ import { Protocol } from 'pmtiles';
 import type { Campaign, Ground, HistoricalEvent, Terrain } from './data.ts';
 import { arrowIcon, EVENT_KINDS, eventIcon } from './event-icons.ts';
 import { advance } from './march.ts';
-import { EVENT_INK, FONT, MAX_SIDES, PAPER, SEA, wayColour } from './style.ts';
+import { EVENT_INK, FONT, INK, MAX_SIDES, PAPER, SEA, sideColour } from './style.ts';
 import { t } from './text.ts';
 
 setWorkerUrl(workerUrl);
@@ -53,7 +54,7 @@ export class TerrainMap {
 
   static async create(options: TerrainMapOptions): Promise<TerrainMap> {
     const { container, tilesUrl, terrain, ground, event, nearby, ways } = options;
-    await Promise.allSettled([document.fonts.load(`700 16px "${FONT}"`)]);
+    await Promise.allSettled([document.fonts.load(`16px "${FONT}"`)]);
     const heights = {
       type: 'raster-dem' as const,
       tiles: [`pmtiles://${tilesUrl}/${ground.tiles}/{z}/{x}/{y}`],
@@ -167,16 +168,16 @@ export class TerrainMap {
             },
             paint: {
               'text-color': EVENT_INK,
-              'text-halo-color': 'rgba(246, 239, 223, 0.95)',
+              'text-halo-color': 'rgba(255, 255, 255, 0.95)',
               'text-halo-width': 1.6,
             },
           },
         ],
       },
     });
-    for (const kind of EVENT_KINDS) map.addImage(kind, eventIcon(kind), { pixelRatio: 2 });
+    for (const kind of EVENT_KINDS) map.addImage(kind, eventIcon(kind, 'light'), { pixelRatio: 2 });
     for (let side = 0; side <= MAX_SIDES; side++) {
-      map.addImage(`arrow-${side}`, arrowIcon(side), { pixelRatio: 2 });
+      map.addImage(`arrow-${side}`, arrowIcon(side, 'light'), { pixelRatio: 2 });
     }
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new ScaleControl({ maxWidth: 120 }), 'bottom-left');
@@ -243,7 +244,7 @@ const toWays = (ways: TerrainMapOptions['ways']) =>
     campaign.movements.flatMap(({ line }) => {
       const way = advance(line, 1);
       if (!way) return [];
-      const properties = { side, colour: wayColour(side), bearing: way.bearing };
+      const properties = { side, colour: side > 0 ? sideColour(side) : INK, bearing: way.bearing };
       return [
         { type: 'LineString' as const, coordinates: way.line },
         { type: 'Point' as const, coordinates: way.line.at(-1) ?? [] },

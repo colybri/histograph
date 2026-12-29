@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, HillshadeLayerSpecification } from 'maplibre-gl';
+import type { Theme } from './theme.ts';
 
 /** Twelve hues that stay apart from the sea and the bare land, as [hue, saturation]. */
 export const HUES: [number, number][] = [
@@ -16,35 +17,107 @@ export const HUES: [number, number][] = [
   [305, 26],
 ];
 /** The members of an empire share its hue: the middle shade is the one of independent states. */
-export const LIGHTNESS = [44, 55, 66];
+export const LIGHTNESS = [42, 52, 62];
+/** With the light theme the land is pale, and the colour is in the borders. */
+const PALE = [76, 83, 89];
 
-export const SEA = '#1d4256';
-export const LAND = '#e9dfc9';
-export const WATER = '#3a6d85';
-/** Of the names of places and of peoples, to tell them from the ones of states and cities. */
-export const NAME_INK = { toponyms: '#7a3418', ethnonyms: '#4a3473' };
-/** Of the routes. The lines of each kind are also different, without counting on the colour. */
-export const ROUTE_INK = { road: '#8a2b12', river: '#14507a', trade: '#6b4a00' };
-/** Of the marks of the events, whose drawings tell their kinds apart. */
-export const EVENT_INK = '#7d1a1a';
-export const INK = '#2a1d14';
-export const PAPER = '#f6efdf';
-export const FONT = 'Alegreya Sans';
+/** What the map draws with. The style reads each colour from the state of the map: see `themed`. */
+interface Palette {
+  land: string;
+  sea: string;
+  /** Of rivers and lakes. */
+  water: string;
+  coast: string;
+  ink: string;
+  /** Around the names, and inside the marks. */
+  paper: string;
+  halo: string;
+  /** Of the names of places and of peoples, to tell them from the ones of states and cities. */
+  toponyms: string;
+  ethnonyms: string;
+  /** Of the routes. The lines of each kind are also different, without counting on the colour. */
+  road: string;
+  river: string;
+  trade: string;
+  /** Of the marks of the events, whose drawings tell their kinds apart. */
+  event: string;
+  shadow: string;
+  highlight: string;
+  /** Of the names of the states. */
+  font: string[];
+  /** Of the rest of the names. */
+  smallFont: string[];
+}
+
+export const PALETTES: Record<Theme, Palette> = {
+  light: {
+    land: '#fafaf7',
+    sea: '#d3e8ea',
+    water: '#7db2bc',
+    coast: '#33616c',
+    ink: '#16202a',
+    paper: '#ffffff',
+    halo: 'rgba(255, 255, 255, 0.88)',
+    toponyms: '#7a3d0c',
+    ethnonyms: '#4b2c83',
+    road: '#8a2b12',
+    river: '#14507a',
+    trade: '#6b4a00',
+    event: '#9c1236',
+    shadow: 'rgba(22, 32, 42, 0.6)',
+    highlight: 'rgba(255, 255, 255, 0.6)',
+    font: ['Newsreader Semibold'],
+    smallFont: ['Public Medium'],
+  },
+  dark: {
+    land: '#39324a',
+    sea: '#17121f',
+    water: '#4c4663',
+    coast: '#7f759a',
+    ink: '#ffffff',
+    paper: '#17121f',
+    halo: 'rgba(23, 18, 31, 0.82)',
+    toponyms: '#ffe2b8',
+    ethnonyms: '#d9c6ff',
+    road: '#ffb08f',
+    river: '#8fd0f5',
+    trade: '#ffd86b',
+    event: '#ff9d7d',
+    shadow: 'rgba(10, 6, 16, 0.85)',
+    highlight: 'rgba(255, 240, 230, 0.3)',
+    font: ['Hanken Semibold'],
+    smallFont: ['Hanken Semibold'],
+  },
+};
+/** For what is only drawn in one theme: the maps of the panel and the ground of a battle. */
+export const { ink: INK, paper: PAPER, sea: SEA, event: EVENT_INK } = PALETTES.light;
+export const FONT = 'Public Medium';
+
+/** Reads it from the state of the map, so that changing the theme only changes that state. */
+export const themed = (key: keyof Palette): ExpressionSpecification => ['global-state', key];
+const byTheme = (light: ExpressionSpecification, dark: ExpressionSpecification) =>
+  ['case', ['==', ['global-state', 'theme'], 'dark'], dark, light] as ExpressionSpecification;
+/** The map only takes fonts written in the expression itself. */
+export const themedFont = (key: 'font' | 'smallFont'): ExpressionSpecification =>
+  byTheme(['literal', PALETTES.light[key]], ['literal', PALETTES.dark[key]]);
+/** The state of the map with a theme. */
+export const stateOf = (theme: Theme): Record<string, unknown> => ({ theme, ...PALETTES[theme] });
 
 /** Lit from the north-west, as printed maps are. */
 export const RELIEF: NonNullable<HillshadeLayerSpecification['paint']> = {
   'hillshade-method': 'standard',
   'hillshade-illumination-direction': 315,
   'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 0, 0.55, 4, 0.5, 8, 0.4],
-  'hillshade-shadow-color': 'rgba(42, 29, 20, 0.85)',
-  'hillshade-highlight-color': 'rgba(255, 248, 230, 0.55)',
-  'hillshade-accent-color': 'rgba(42, 29, 20, 0.35)',
+  'hillshade-shadow-color': themed('shadow'),
+  'hillshade-highlight-color': themed('highlight'),
+  'hillshade-accent-color': themed('shadow'),
 };
 
-export const colourOf = (hue: number, shade: number): string => {
+const hsl = (hue: number, lightness = 52): string => {
   const [h, s] = HUES[hue] ?? [0, 0];
-  return `hsl(${h}, ${s}%, ${LIGHTNESS[shade] ?? 55}%)`;
+  return `hsl(${h}, ${s}%, ${lightness}%)`;
 };
+export const colourOf = (hue: number, shade: number): string => hsl(hue, LIGHTNESS[shade]);
 
 /** The most sides that a war has. */
 export const MAX_SIDES = 10;
@@ -53,17 +126,26 @@ const SIDES = ['#2b6496', '#b23a24', '#4f7a34', '#7b4f93', '#b07a1c', '#3f7f7c']
 /** Counting from 1. */
 export const sideColour = (side: number): string => SIDES[(side - 1) % SIDES.length] ?? INK;
 /** Of the way of an army: the one of its side, or the ink if it has none, which is 0. */
-export const wayColour = (side: number): string => (side > 0 ? sideColour(side) : INK);
+export const wayColour = [
+  'match',
+  ['get', 'side'],
+  ...Array.from({ length: MAX_SIDES }, (_, i) => [i + 1, sideColour(i + 1)]).flat(),
+  themed('ink'),
+] as unknown as ExpressionSpecification;
 
 /** Reads `hue` and `shade` from the tiles. */
-export const territoryColour = [
-  'match',
-  ['+', ['*', ['get', 'hue'], LIGHTNESS.length], ['get', 'shade']],
-  ...HUES.flatMap((_, hue) =>
-    LIGHTNESS.flatMap((_, shade) => [hue * LIGHTNESS.length + shade, colourOf(hue, shade)]),
-  ),
-  '#888',
-] as unknown as ExpressionSpecification;
+const byColour = (lightness: number[]) =>
+  [
+    'match',
+    ['+', ['*', ['get', 'hue'], LIGHTNESS.length], ['get', 'shade']],
+    ...HUES.flatMap((_, hue) =>
+      lightness.flatMap((value, shade) => [hue * LIGHTNESS.length + shade, hsl(hue, value)]),
+    ),
+    '#888',
+  ] as unknown as ExpressionSpecification;
+const territoryColour = byTheme(byColour(PALE), byColour(LIGHTNESS));
+/** Of the borders of a territory. */
+export const borderColour = byTheme(byColour(LIGHTNESS), themed('sea'));
 
 /** The colour of its side, if there is one, or its own. */
 export const shownColour = [

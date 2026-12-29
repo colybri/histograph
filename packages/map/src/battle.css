@@ -1,25 +1,12 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
-@import "@fontsource/alegreya-sans/latin-400.css";
-@import "@fontsource/alegreya-sans/latin-500.css";
-@import "@fontsource/alegreya-sans/latin-700.css";
-@import "@fontsource/alegreya-sans/latin-ext-500.css";
 
 .battle {
-  --paper: #f6efdf;
-  --paper-dark: #e9dec4;
-  --ink: #1d2a30;
-  --accent: #8f2c1a;
-
   display: grid;
   grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
   height: 100%;
-  background: var(--paper);
+  background: var(--card);
   color: var(--ink);
-  color-scheme: light;
-  font:
-    500 1.0625rem / 1.45 "Alegreya Sans",
-    system-ui,
-    sans-serif;
+  font: 500 1rem / 1.45 var(--ui);
 }
 
 .battle-message {
@@ -37,14 +24,14 @@
   padding: 0.25rem 0.75rem;
   font: inherit;
   color: inherit;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--mute);
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
 .battle button[aria-pressed="true"] {
-  color: var(--paper);
+  color: var(--card);
   background: var(--ink);
 }
 
@@ -66,7 +53,8 @@
 .battle h1,
 .battle h2 {
   margin: 0.75rem 0 0.25rem;
-  font-weight: 700;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
   line-height: 1.15;
 }
 
@@ -88,7 +76,7 @@
 
 .battle dl > div {
   padding: 0.5rem 0;
-  border-top: 1px solid var(--paper-dark);
+  border-top: 1px solid var(--line);
 }
 
 .battle dt {
@@ -113,7 +101,7 @@
   gap: 0.5rem;
   min-width: 0;
   padding: 0 1rem 0.5rem;
-  background: var(--paper-dark);
+  background: var(--soft);
 }
 
 .battle section > p {
@@ -132,7 +120,7 @@
   min-height: 20rem;
   font: inherit;
   background: #a9c3cc;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 /* The controls of the map keep their own look. */

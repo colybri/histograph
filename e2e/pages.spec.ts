@@ -17,6 +17,23 @@ test('the site says when the map does not load, and lets try again', async ({ pa
   await expect.poll(() => attempts).toBe(2);
 });
 
+test('the site follows the theme of the system until the visitor chooses one', async ({ page }) => {
+  await page.route('**/manifest.json', (route) => route.abort());
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('http://127.0.0.1:4321');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Pasar al tema claro' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: 'Pasar al tema oscuro' })).toBeVisible();
+
+  // The choice also holds in the rest of the pages.
+  await page.goto('http://127.0.0.1:4321/fuentes');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+});
+
 test('the site names its sources with the notices that they ask for', async ({ page }) => {
   await page.goto('http://127.0.0.1:4321/fuentes');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fuentes y licencias');

@@ -1,46 +1,59 @@
 ---
 import { Atlas } from '@histograph/map';
+import Logo from '../components/Logo.astro';
+import ThemeButton from '../components/ThemeButton.astro';
 import t from '../i18n/es.json';
+import Page from '../layouts/Page.astro';
 
 const tilesUrl = import.meta.env.PUBLIC_TILES_URL ?? 'http://localhost:8333/tiles';
 const apiUrl = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3000';
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={t.description} />
-    <link rel="icon" href="data:," />
-    <link rel="preload" href={`${tilesUrl}/manifest.json`} as="fetch" crossorigin="anonymous" />
-    <title>{t.title}</title>
-  </head>
-  <body>
-    <header><h1>{t.title}</h1></header>
-    <main><Atlas client:load tilesUrl={tilesUrl} apiUrl={apiUrl} /></main>
-  </body>
-</html>
+<Page title={t.title} description={t.description}>
+  <link
+    slot="head"
+    rel="preload"
+    href={`${tilesUrl}/manifest.json`}
+    as="fetch"
+    crossorigin="anonymous"
+  />
+  <header>
+    <Logo />
+    <h1>{t.title}</h1>
+    <ThemeButton />
+  </header>
+  <main><Atlas client:load tilesUrl={tilesUrl} apiUrl={apiUrl} /></main>
+</Page>
 
 <style>
-  html,
-  body {
+  :global(html),
+  :global(body) {
     height: 100%;
     margin: 0;
   }
 
-  body {
+  :global(body) {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     height: 100dvh;
-    background: #1d4256;
+    color: var(--ink);
+    background: var(--sea);
+  }
+
+  header {
+    display: flex;
+    gap: 0.625rem;
+    align-items: center;
+    padding: 0.125rem 0.5rem 0.125rem 1rem;
+    background: var(--card);
+    border-bottom: 1px solid var(--edge);
   }
 
   h1 {
+    flex: 1;
     margin: 0;
-    padding: 0.375rem 1rem;
-    color: #f6efdf;
-    font: 700 1.125rem / 1.4 'Alegreya Sans', system-ui, sans-serif;
+    font: 800 1.25rem / 1.4 'Hanken Grotesk Variable', system-ui, sans-serif;
+    letter-spacing: -0.01em;
   }
 
   main {
