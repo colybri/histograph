@@ -146,6 +146,10 @@ test('changes the borders and the relations of a state from its card', async ({ 
   await page.reload();
   await page.getByRole('link', { name: 'Ficha de Reino de Francia' }).click();
   await expect(page.getByRole('region', { name: 'Cambios' })).toContainText('1010 – 1017');
+  const parts = page.getByRole('navigation', { name: 'Partes de la ficha' });
+  await parts.getByRole('button', { name: 'Relaciones' }).click();
+  await expect(page.getByRole('heading', { name: 'Relaciones' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Relaciones' })).toBeInViewport();
 });
 
 test('compares what a change does with what the map has', async ({ page }) => {

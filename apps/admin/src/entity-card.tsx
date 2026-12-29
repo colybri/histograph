@@ -53,6 +53,15 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
         {text}
       </a>
     );
+  const titles = [
+    t.descriptionTitle,
+    t.names,
+    ...(isState ? [t.stages] : []),
+    isPlace ? t.place : t.bordersTitle,
+    ...(isState && colour ? [t.colour] : []),
+    t.relations,
+    t.changes,
+  ];
   return (
     <>
       <p>
@@ -72,6 +81,8 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
           {isState ? link('union', t.mergeWithOthers) : link('traspaso', t.passToAnother)}
         </nav>
       )}
+
+      <Parts titles={titles} />
 
       <Section title={t.descriptionTitle} action={link('descripcion', t.newChanges.descripcion)}>
         {card.description ? <p className="description">{card.description}</p> : <p>{t.noneYet}</p>}
@@ -180,6 +191,28 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
   );
 }
 
+/** The way to each part, always in sight. The page goes after the #, so they cannot be links. */
+const Parts = ({ titles }: { titles: string[] }) => (
+  <nav className="parts" aria-label={t.cardParts}>
+    {titles.map((title) => (
+      <button
+        key={title}
+        type="button"
+        className="secondary"
+        onClick={() => {
+          const heading = document.getElementById(idOf(title));
+          heading?.scrollIntoView({ block: 'start' });
+          heading?.focus({ preventScroll: true });
+        }}
+      >
+        {title}
+      </button>
+    ))}
+  </nav>
+);
+
+const idOf = (title: string) => `part-${title}`;
+
 interface SectionProps {
   title: string;
   action: ReactNode;
@@ -188,7 +221,9 @@ interface SectionProps {
 const Section = ({ title, action, children }: SectionProps) => (
   <section aria-label={title}>
     <div className="heading">
-      <h2>{title}</h2>
+      <h2 id={idOf(title)} tabIndex={-1}>
+        {title}
+      </h2>
       {action}
     </div>
     {children}
@@ -204,7 +239,9 @@ function ItsChanges({ slug }: { slug: string }) {
   );
   return (
     <section aria-label={t.changes}>
-      <h2>{t.changes}</h2>
+      <h2 id={idOf(t.changes)} tabIndex={-1}>
+        {t.changes}
+      </h2>
       <ErrorMessage>{error}</ErrorMessage>
       {!list && !error && <p>{t.loading}</p>}
       {list?.length === 0 && <p>{t.noneYet}</p>}

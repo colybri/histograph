@@ -5,6 +5,7 @@
   "email": "Correo",
   "password": "Contraseña",
   "signIn": "Entrar",
+  "cardParts": "Partes de la ficha",
   "signOut": "Salir",
   "toDark": "Pasar al tema oscuro",
   "toLight": "Pasar al tema claro",
