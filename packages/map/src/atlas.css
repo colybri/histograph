@@ -368,11 +368,13 @@
   overflow-y: auto;
 }
 
-.atlas-sections > section {
+.atlas-sections > section,
+.atlas-kind {
   padding-block: 1rem 0.25rem;
 }
 
-.atlas-sections h3 {
+.atlas-sections h3,
+.atlas-kind h3 {
   margin: 0 0 0.375rem;
   font: var(--display-weight) 1.25rem / 1.2 var(--display);
 }
@@ -398,6 +400,25 @@
 
 .atlas-sections .atlas-places button:hover {
   background: var(--soft);
+}
+
+/* Each one is a title to press, with its details below. */
+.atlas-panel .atlas-resources {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atlas-resources cite {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.atlas-resources small {
+  display: block;
+  color: var(--mute);
 }
 
 .atlas-stages {

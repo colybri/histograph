@@ -3,6 +3,7 @@ import { Citations } from './citations.tsx';
 import type { PlaceKind } from './data.ts';
 import { Description } from './description.tsx';
 import { Relations } from './relations.tsx';
+import { Resources, useResources } from './resources.tsx';
 import { formatPeriod, formatYear, t } from './text.ts';
 import { useCard } from './use-card.ts';
 
@@ -27,6 +28,7 @@ export default function CityCard({
   onGoToCity: (slug: string, kind?: PlaceKind) => void;
 }) {
   const card = useCard(apiUrl, queries.CityCard, { slug });
+  const kinds = useResources(apiUrl, slug);
   if (card === 'loading') return <p role="status">{t.cardLoading}</p>;
   if (card === 'failed' || !card.entity?.city) return <p role="status">{t.cardFailed}</p>;
 
@@ -68,6 +70,12 @@ export default function CityCard({
           </div>
         )}
       </dl>
+      {kinds.map(({ title, resources }) => (
+        <section key={title} className="atlas-kind">
+          <h3>{title}</h3>
+          <Resources resources={resources} />
+        </section>
+      ))}
       <details>
         <summary>{t.cityStates}</summary>
         <ul>
