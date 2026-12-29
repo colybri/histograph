@@ -128,3 +128,23 @@ it('joins the years of the states that merge', () => {
     ['España', '51 – 99', '1 – 99'],
   ]);
 });
+
+it('compares a book with the one that the cards have, in all that it says', () => {
+  const book = {
+    ...{ kind: 'MONOGRAPH', title: 'Roma', url: null, authors: 'A. Autora', year: 1998 },
+    ...{ language: 'es', publisher: null, minutes: null, doi: null, isbn: null, licence: null },
+    ...{ position: null, from: null, to: null, entities: [{ slug: 'rome', name: 'Roma' }] },
+  };
+  const change = { __typename: 'ResourceChange', holds: true };
+  const proposed = { ...book, language: 'en', position: 1, from: -10, to: 20 };
+  const changed = rows({ ...change, proposed }, { resource: book }).filter(
+    ([, before, after]) => before !== after,
+  );
+  expect(changed).toEqual([
+    ['Idioma', 'español', 'inglés'],
+    ['Años de los que trata', 'Todos los de sus fichas', '11 a. C. – 20'],
+    ['Orden en su sección', null, '1'],
+  ]);
+  const gone = rows({ ...change, holds: false, proposed }, { resource: book });
+  expect(gone).toContainEqual(['Título', 'Roma', null]);
+});

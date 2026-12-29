@@ -5,6 +5,7 @@ import type {
   EntityKind,
   EventQuery,
   PlaceNameQuery,
+  ResourceQuery,
   RouteQuery,
   WarQuery,
 } from '@histograph/contracts/panel';
@@ -13,7 +14,7 @@ import { formatDate, formatDating } from '@histograph/map/text';
 import type { Change, ChangeOf } from './change.ts';
 import t from './i18n/es.json';
 import type { Years } from './some-years.tsx';
-import { formatPeriod, formatPoint } from './years.ts';
+import { formatPeriod, formatPoint, languageName } from './years.ts';
 
 export type Colour = { hue: number; shade: number };
 /** Several lines are a list. Null if there is nothing. */
@@ -32,6 +33,7 @@ export interface Found {
   dispute?: DisputeQuery['dispute'];
   placeName?: PlaceNameQuery['placeName'];
   route?: RouteQuery['route'];
+  resource?: ResourceQuery['resource'];
   event?: EventQuery['event'];
   war?: WarQuery['war'];
   campaign?: CampaignQuery['campaign'];
@@ -156,6 +158,8 @@ function rowsOfChange(change: Change, found: Found): Row[] {
       return comparePlaceName(change, found.placeName);
     case 'RouteChange':
       return compareRoute(change, found.route);
+    case 'ResourceChange':
+      return compareResource(change, found.resource);
     case 'EventChange':
       return compareEvent(change, found.event);
     case 'WarChange':
@@ -352,6 +356,32 @@ function compareRoute(
   ]);
   const shape = (one?: Pick<Route, 'legs'> | null) => one?.legs.map(({ line }) => line);
   return withShape(rows, t.legs, shape(now), shape(change));
+}
+
+type Resource = NonNullable<ResourceQuery['resource']>;
+function compareResource(
+  { holds, proposed }: ChangeOf<'ResourceChange'>,
+  now: ResourceQuery['resource'] | undefined,
+): Row[] {
+  return rowsOf<Resource>(now, holds ? proposed : null, (one) => [
+    [t.resourceKind, t.resourceKinds[one.kind]],
+    [t.resourceTitle, one.title],
+    [t.webAddress, one.url],
+    [t.resourceCards, lines(one.entities.map(({ name }) => name))],
+    [t.authorsShort, one.authors],
+    [t.publisherShort, one.publisher],
+    [t.minutesShort, one.minutes === null ? null : String(one.minutes)],
+    ['DOI', one.doi],
+    ['ISBN', one.isbn],
+    [t.licenceShort, one.licence],
+    [t.publicationYearShort, one.year === null ? null : String(one.year)],
+    [t.language, one.language && languageName(one.language)],
+    [
+      t.resourceYears,
+      one.from !== null && one.to !== null ? formatPeriod(one.from, one.to) : t.allCardYears,
+    ],
+    [t.resourcePosition, one.position === null ? null : String(one.position)],
+  ]);
 }
 
 type Dated = Pick<NonNullable<WarQuery['war']>, 'first' | 'last' | 'approximate' | 'calendar'>;

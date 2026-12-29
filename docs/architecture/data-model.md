@@ -171,6 +171,17 @@ Una cultura arqueológica, como El Argar, es un estado con `is_culture`. El mapa
 
 Un estado, una región, una ciudad o un yacimiento puede tener una descripción en español, que se lee en su ficha. No tiene años: cuenta la última, que está en `entity`, y `description_version` guarda todas. Su fuente es la del cambio que la escribió. Cada etapa puede tener también la suya, en `stage`.
 
+## Recursos
+
+Un recurso es un vídeo, un artículo, una monografía o una reconstrucción 3D sobre lo que hay en el mapa. No es una entidad: `resource_version` guarda su tipo, su título, su dirección web, sus autores, su año, su idioma y lo propio de su tipo, y `resource_entity`, las fichas en las que sale, que pueden ser varias. No tiene que ver con el `resource` de una ruta, que es lo que se llevaba por ella.
+
+- Una monografía, o un artículo con DOI, puede no tener dirección web. Los demás la necesitan. De una reconstrucción solo se guarda el enlace, no el modelo.
+- `about` son los años de los que trata. Sin ellos, trata de todos los de sus fichas.
+- No cita una fuente, porque lo es él mismo.
+- Si un estado se une a otro, sus recursos pasan a la ficha del que lo recibió.
+
+La API los da en `resources`, dentro de cada entidad, ordenados por tipo y por `position`. No están en los ficheros del mapa, así que publicar uno no los vuelve a generar.
+
 ## Relaciones
 
 Los tipos viven en una tabla, `relation_type`, con su nombre desde cada lado: «Vasallo de» y «Sus vasallos». Los administradores añaden otros desde el panel, y las fichas del mapa los muestran sin cambiar el código. Un tipo solo se puede borrar si nadie lo ha usado, y los del proyecto no se borran, porque el mapa se apoya en ellos. Los primeros son `part_of`, `belongs_to_group`, `vassal_of`, `nominal_vassal_of`, `allied_with`, `personal_union_with`, `located_in` y `capital_of`. Después llegarán otros como `sucede_a`, `hijo_de`, `casado_con`, `pertenece_a_casa` y `combate_en`. Cada tipo declara qué clases de entidad admite, y la API rechaza las combinaciones sin sentido.
@@ -208,6 +219,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_war`: todo lo que el mapa tendrá de una guerra, con sus bandos en `change_war_side` y sus miembros en `change_war_member`. Con `holds` a falso, la quita.
 - `change_campaign`: todo lo que el mapa tendrá de una campaña, con sus movimientos en `change_campaign_movement` y sus sucesos en `change_campaign_event`. Con `holds` a falso, la quita.
 - `change_dated_event`: todo lo que el mapa tendrá de un suceso, con sus participantes en `change_dated_event_party`. Con `holds` a falso, lo quita. No se llama `change_event` porque así se llama el historial.
+- `change_resource`: todo lo que las fichas tendrán de un recurso, con ellas en `change_resource_entity`. Con `holds` a falso, lo quita. No cita una fuente.
 - `change_description`: la descripción de una entidad, o ninguna para quitar la que tiene.
 - `change_kind`: si una entidad es un estado, una cultura arqueológica o una región. Tampoco cita una fuente.
 - `change_merge`: el estado o la región que recibe lo de otro, que sale del mapa.
@@ -233,7 +245,7 @@ El worker aplica los cambios en el orden en que se publicaron:
 
 - Las filas que crea un cambio llevan su `change_id`. Un estado o una ciudad nuevos toman el identificador del cambio que los añade.
 - Deshacer uno es quitar sus versiones y calcular otra vez `shown`. Vuelve lo que había debajo, y lo que dicen los cambios posteriores se queda como está. El panel avisa si los hay.
-- De una ciudad, de una zona en disputa, de un topónimo, de un etnónimo, de una ruta, de un suceso o de las etapas de un estado solo cuenta la última versión entera, la que tiene `current`.
+- De una ciudad, de una zona en disputa, de un topónimo, de un etnónimo, de una ruta, de un recurso, de un suceso o de las etapas de un estado solo cuenta la última versión entera, la que tiene `current`.
 - Un nombre que llega a un extremo de la vida de lo que nombra no tiene límite por ese lado. Así sigue siendo el último, y vale también para los años que se añadan después. El `slug` no cambia con el nombre, para que las direcciones sigan funcionando.
 - Un color no tiene años: cuenta el último, que está en `entity`. `colour_version` guarda los anteriores, incluido el de la importación. Lo mismo hacen `kind_version` con la clase, estado o región, y `general_name_version` con el nombre general.
 - Que una relación no existió también es una versión, con `holds` a falso. Tapa a las anteriores y no se ve.

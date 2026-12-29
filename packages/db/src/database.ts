@@ -3,6 +3,28 @@ import pg from 'pg';
 
 type Status = 'draft' | 'review' | 'published';
 
+interface ResourceDetails {
+  kind: 'video' | 'article' | 'monograph' | 'reconstruction';
+  /** In its own language. */
+  title: string;
+  url: Generated<string | null>;
+  authors: Generated<string | null>;
+  /** When it was published. */
+  year: Generated<number | null>;
+  /** ISO 639. */
+  language: Generated<string | null>;
+  /** The channel, the journal, the publisher or the institution, according to its kind. */
+  publisher: Generated<string | null>;
+  minutes: Generated<number | null>;
+  doi: Generated<string | null>;
+  isbn: Generated<string | null>;
+  licence: Generated<string | null>;
+  /** Its place in its section. */
+  position: Generated<number | null>;
+  /** The years that it is about. Null for all the ones of its cards. */
+  about: Generated<string | null>;
+}
+
 /**
  * The tables of packages/db/migrations. A `daterange` and a geometry travel as text, so queries
  * convert them with the functions of PostgreSQL and PostGIS.
@@ -248,6 +270,26 @@ export interface Schema {
   };
   route_leg: { version_id: string; position: number; geom: string; valid: string };
   route_state: { version_id: string; position: number; entity_id: string; valid: string };
+  /** A video, an article, a monograph or a 3D reconstruction, which is not an entity. */
+  resource_version: ResourceDetails & {
+    id: string;
+    resource_id: string;
+    slug: string;
+    layer: string;
+    /** The one that counts: each resource has one. */
+    current: boolean;
+    /** False when it says that no card has it. */
+    holds: boolean;
+    change_id: string;
+  };
+  /** The cards that have it. */
+  resource_entity: { version_id: string; position: number; entity_id: string };
+  /** A view: the current version of each resource. */
+  resource: {
+    [Column in keyof ResourceDetails | 'id' | 'version_id' | 'slug']: GeneratedAlways<
+      Column extends keyof ResourceDetails ? ResourceDetails[Column] : string
+    >;
+  };
   /** What happened in a place on a date, which is not an entity. */
   event_version: {
     id: string;
@@ -645,6 +687,13 @@ export interface Schema {
     entity_id: string;
     valid: string | null;
   };
+  change_resource: ResourceDetails & {
+    change_id: string;
+    /** The years that it is about or, without them, the ones of its cards. */
+    valid: string;
+    holds: boolean;
+  };
+  change_resource_entity: { change_id: string; position: number; entity_id: string };
   /** Not to be taken for `change_event`, the history of a change. */
   change_dated_event: {
     change_id: string;

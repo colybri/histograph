@@ -750,6 +750,83 @@ it('waits for the state that used a name', async () => {
 });
 
 /** A change of a road with two legs, the second one only in some years. Without `route`, a new one. */
+async function publishResource(
+  title: string,
+  cards: string[],
+  { resource, holds = true }: { resource?: string; holds?: boolean } = {},
+): Promise<string> {
+  const { id } = await database
+    .insertInto('change')
+    .values({
+      ...{ author_id: author, entity_id: resource ?? null, new_wikidata_id: null },
+      ...{ new_name_es: resource ? null : title, new_name_en: null },
+      ...{ source_title: 'Histograph', source_url: null, locator: '' },
+      ...{ status: 'published', published_at: new Date(Date.UTC(2026, 0, 1, 0, minute++)) },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await database
+    .insertInto('change_resource')
+    .values({
+      ...{ change_id: id, kind: 'video', title, holds, url: 'https://example.org' },
+      ...{ minutes: 50, valid: toPostgresRange(1, 200) },
+    })
+    .execute();
+  await database
+    .insertInto('change_resource_entity')
+    .values(cards.map((entity_id, position) => ({ change_id: id, position, entity_id })))
+    .execute();
+  return id;
+}
+const resources = async () =>
+  (
+    await sql<{ line: string }>`
+      SELECT concat_ws('|', r.slug, title, minutes, (
+        SELECT string_agg(e.slug, ',' ORDER BY position) FROM resource_entity
+        JOIN entity e ON e.id = current_entity(entity_id) WHERE version_id = r.version_id
+      )) AS line FROM resource r ORDER BY r.slug
+    `.execute(database)
+  ).rows.map(({ line }) => line);
+
+it('adds a video to some cards, changes it, takes it away, and gives back each version', async () => {
+  const before = await everything();
+  const [empire, neighbour] = [await idOf('empire'), await idOf('neighbour')];
+  const added = await publishResource('Los caminos', [empire]);
+  await updateMap(database, storage);
+  expect(await resources()).toEqual(['los-caminos|Los caminos|50|empire']);
+
+  // It keeps its address.
+  const changed = await publishResource('Las vías', [neighbour, empire], { resource: added });
+  await updateMap(database, storage);
+  expect(await resources()).toEqual(['los-caminos|Las vías|50|neighbour,empire']);
+  const gone = await publishResource('Las vías', [empire], { resource: added, holds: false });
+  await updateMap(database, storage);
+  expect(await resources()).toEqual([]);
+
+  await undo(gone);
+  expect(await resources()).toEqual(['los-caminos|Las vías|50|neighbour,empire']);
+  await undo(changed);
+  expect(await resources()).toEqual(['los-caminos|Los caminos|50|empire']);
+  const other = await publishResource('Los caminos', [neighbour]);
+  await updateMap(database, storage);
+  expect(await resources()).toEqual([
+    'los-caminos|Los caminos|50|empire',
+    `los-caminos-${other.slice(0, 8)}|Los caminos|50|neighbour`,
+  ]);
+  await undo(other);
+  await undo(added);
+  expect(await everything()).toEqual(before);
+});
+
+it('leaves a resource to the state that takes the place of its own', async () => {
+  await publishResource('Los caminos', [await idOf('neighbour')]);
+  const merge = await publish({ entity: 'neighbour', into: 'empire' });
+  await updateMap(database, storage);
+  expect(await resources()).toEqual(['los-caminos|Los caminos|50|empire']);
+  await undo(merge);
+  expect(await resources()).toEqual(['los-caminos|Los caminos|50|neighbour']);
+});
+
 async function publishRoute(
   name: string,
   state: string,

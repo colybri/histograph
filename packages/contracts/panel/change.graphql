@@ -96,6 +96,10 @@ query Change($id: ID!) {
         to
       }
     }
+    ... on ResourceChange {
+      resourceKind
+      holds
+    }
     ... on EventChange {
       eventKind
       forms

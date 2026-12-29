@@ -3,7 +3,7 @@ import { colourOf, GAINED, LOST } from '@histograph/map/editor';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { ask } from './api.ts';
 import { type Before, BeforeContext } from './before.ts';
-import type { Change } from './change.ts';
+import { type Change, readChange } from './change.ts';
 import { compare, divide, type Found, formatKm2, isSame, type Value } from './compare.ts';
 import { ErrorMessage, useAction } from './form.tsx';
 import t from './i18n/es.json';
@@ -12,7 +12,7 @@ import { formatPeriod } from './years.ts';
 
 /** Only what is not on the map yet can be compared with it. */
 export async function readComparison(id: string) {
-  const { proposedChange: change } = await ask(operations.Change, { id });
+  const change = await readChange(id);
   return change && { change, found: await findOnMap(change) };
 }
 
@@ -26,6 +26,8 @@ async function findOnMap(change: Change): Promise<Found> {
       return ask(operations.PlaceName, { slug });
     case 'RouteChange':
       return ask(operations.Route, { slug });
+    case 'ResourceChange':
+      return ask(operations.Resource, { slug });
     case 'EventChange':
       return ask(operations.Event, { slug });
     case 'WarChange':

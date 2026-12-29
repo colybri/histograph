@@ -46,6 +46,10 @@ query Changes($first: Int!, $skip: Int, $batch: ID, $filter: ChangeFilter) {
       routeKind
       holds
     }
+    ... on ResourceChange {
+      resourceKind
+      holds
+    }
     ... on EventChange {
       eventKind
       holds

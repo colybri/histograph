@@ -22,6 +22,14 @@ import type { BattleForm, EventKind, EventParty } from './events.ts';
 import { isId } from './members.ts';
 import { type Period, toPeriod, years } from './period.ts';
 import type { PlaceName } from './place-names.ts';
+import {
+  type ResourceKind,
+  readDoi,
+  readIsbn,
+  readLanguage,
+  readWhole,
+  requireComplete,
+} from './resources.ts';
 import { type RouteKind, readLine } from './routes.ts';
 import { MAX_DESCRIPTION, readStages, type StageInput } from './stages.ts';
 import { inTransaction } from './transaction.ts';
@@ -188,6 +196,12 @@ export interface CampaignChange extends Common, Dating {
   result: string | null;
   campaignHolds: boolean;
 }
+/** All that the cards will have of a resource. */
+export interface ResourceChange extends Common {
+  kind: 'resource';
+  resourceKind: ResourceKind;
+  resourceHolds: boolean;
+}
 /** All the stages of a state. */
 export interface StagesChange extends Common {
   kind: 'stages';
@@ -211,6 +225,7 @@ export type Change =
   | EventChange
   | WarChange
   | CampaignChange
+  | ResourceChange
   | StagesChange
   | DescriptionChange
   | MergeChange;
@@ -308,6 +323,29 @@ export interface RouteChangeInput extends CommonInput {
   legs: (SomeYears & { line?: unknown })[];
   /** With the id of the change that adds it, if it is not on the map yet. */
   states: (SomeYears & { slug: string })[];
+}
+export interface ResourceChangeInput {
+  /** Nothing for a new one. */
+  slug?: Text;
+  kind: ResourceKind;
+  title: string;
+  url?: Text;
+  authors?: Text;
+  year?: number | null | undefined;
+  language?: Text;
+  publisher?: Text;
+  minutes?: number | null | undefined;
+  doi?: Text;
+  isbn?: Text;
+  licence?: Text;
+  position?: number | null | undefined;
+  /** Both or none. */
+  from?: number | null | undefined;
+  to?: number | null | undefined;
+  /** The slugs of its cards. */
+  entities: readonly string[];
+  holds: boolean;
+  note?: Text;
 }
 interface DateInput {
   year: number;
@@ -446,11 +484,11 @@ const select = sql`
     c.author_id AS "authorId", m.name AS "authorName",
     c.api_key_id AS "apiKeyId", k.name AS "apiKeyName",
     c.batch_id AS "batchId", c.batch_row AS "batchRow",
-    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug, zv.slug, av.slug) AS slug,
-    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, av.name_es, ${nameOf(sql`e.id`)}, e.slug, adding.new_name_es, '') AS name, adding.id AS "addedBy",
+    c.updated_at AS "updatedAt", coalesce(e.slug, dv.slug, pv.slug, wv.slug, vv.slug, zv.slug, av.slug, sv.slug) AS slug,
+    coalesce(c.new_name_es, dv.name_es, pv.name_es, wv.name_es, vv.name_es, zv.name_es, av.name_es, sv.title, ${nameOf(sql`e.id`)}, e.slug, adding.new_name_es, '') AS name, adding.id AS "addedBy",
     c.new_name_en AS "englishName", c.new_wikidata_id AS "wikidataId",
     c.new_description AS "newDescription",
-    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid, j.valid, b.valid)`)},
+    ${years(sql`coalesce(t.valid, y.valid, r.valid, n.valid, h.valid, x.valid, d.valid, p.valid, w.valid, v.valid, z.valid, a.valid, g.valid, j.valid, b.valid, s.valid)`)},
     c.source_title AS "sourceTitle", c.source_url AS "sourceUrl", c.locator, c.note,
     CASE WHEN t.change_id IS NOT NULL THEN 'state'
       WHEN y.change_id IS NOT NULL THEN 'city'
@@ -465,6 +503,7 @@ const select = sql`
       WHEN a.change_id IS NOT NULL THEN 'campaign'
       WHEN j.change_id IS NOT NULL THEN 'merge'
       WHEN b.change_id IS NOT NULL THEN 'description'
+      WHEN s.change_id IS NOT NULL THEN 'resource'
       WHEN g.change_id IS NOT NULL THEN 'stages' ELSE 'relation' END AS kind,
     coalesce(e.kind, CASE WHEN coalesce(adding.new_region, c.new_region) THEN 'region'
       WHEN c.new_site THEN 'site'
@@ -487,6 +526,7 @@ const select = sql`
     coalesce(${nameOf(sql`l.id`)}, l.slug) AS "eventPlaceName",
     q.slug AS "ofWarSlug", q.name_es AS "ofWarName",
     qs.slug AS "ofSiegeSlug", qs.name_es AS "ofSiegeName",
+    s.kind AS "resourceKind", s.holds AS "resourceHolds",
     z.kind AS "warKind", z.name_es AS "warName", z.name_en AS "warEnglishName", z.holds AS "warHolds",
     a.name_es AS "campaignName", a.name_en AS "campaignEnglishName", a.holds AS "campaignHolds",
     a.side_id AS "sideId", ${sideNameOf(sql`a`)} AS "sideName", a.leaders,
@@ -516,6 +556,7 @@ const select = sql`
   LEFT JOIN change_stages g ON g.change_id = c.id
   LEFT JOIN change_merge j ON j.change_id = c.id
   LEFT JOIN change_description b ON b.change_id = c.id
+  LEFT JOIN change_resource s ON s.change_id = c.id
   LEFT JOIN entity i ON i.id = j.into_id
   LEFT JOIN dispute_version dv ON dv.dispute_id = c.entity_id AND dv.current
   LEFT JOIN place_name_version pv ON pv.place_name_id = c.entity_id AND pv.current
@@ -523,13 +564,14 @@ const select = sql`
   LEFT JOIN event_version vv ON vv.event_id = c.entity_id AND vv.current
   LEFT JOIN war_version zv ON zv.war_id = c.entity_id AND zv.current
   LEFT JOIN campaign_version av ON av.campaign_id = c.entity_id AND av.current
+  LEFT JOIN resource_version sv ON sv.resource_id = c.entity_id AND sv.current
   LEFT JOIN relation_type rt ON rt.code = r.type
   LEFT JOIN entity e ON e.id = c.entity_id
   LEFT JOIN entity o ON o.id = r.object_id
   -- What a change adds takes its id. Neither do the ones of a dispute, a route or the like have an
   -- entity, but they are not one.
   LEFT JOIN change adding ON adding.id = c.entity_id AND e.id IS NULL
-    AND coalesce(d.change_id, p.change_id, w.change_id, v.change_id, z.change_id, a.change_id) IS NULL
+    AND coalesce(d.change_id, p.change_id, w.change_id, v.change_id, z.change_id, a.change_id, s.change_id) IS NULL
 `;
 
 /** Which ones of a list someone wants. Nothing asks for all of them. */
@@ -577,8 +619,11 @@ export async function listChanges(
       ${select} WHERE (${looksFor || Boolean(about)} OR c.batch_id IS NULL)
         AND (${status ?? null}::text IS NULL OR c.status = ${status ?? null})
         AND (${author ?? null}::uuid IS NULL OR c.author_id = ${author ?? null})
-        -- Also the ones of what was merged into it, and the ends of its relations.
-        AND (${!about} OR ${subject} IN (current_entity(c.entity_id), current_entity(r.object_id)))
+        -- Also the ones of what was merged into it, the ends of its relations and its resources.
+        AND (${!about} OR ${subject} IN (current_entity(c.entity_id), current_entity(r.object_id))
+          OR ${subject} IN (
+            SELECT current_entity(entity_id) FROM change_resource_entity WHERE change_id = c.id
+          ))
     ) AS listed
     WHERE NOT ${looksFor}
       OR ${hasText(sql`concat_ws(' / ', name, "englishName", "newName", "newEnglishName", "intoName", "objectName", "disputeName", "placeName", "routeName", "eventName", "warName", "campaignName")`, text)}
@@ -953,6 +998,76 @@ export async function saveRouteChange(
   );
 }
 
+const MAX_CARDS = 50;
+
+/** It cites no source: it is one itself. */
+export async function saveResourceChange(
+  database: Database,
+  viewer: Viewer,
+  id: string | null,
+  input: ResourceChangeInput,
+): Promise<ResourceChange> {
+  const { kind, holds, from, to, note } = input;
+  const lastYear = new Date().getUTCFullYear();
+  const optional = (name: 'authors' | 'publisher' | 'licence') =>
+    text(name, input[name] ?? '', 0, 300) || null;
+  const hasYears = typeof from === 'number' && typeof to === 'number';
+  if (!hasYears && (typeof from === 'number' || typeof to === 'number')) {
+    throw badInput('The years that it is about go together', { column: 'from' });
+  }
+  // `save` checks the years, but they are turned into a range before.
+  if (hasYears && to < from) throw badInput('"to" goes after "from"', { column: 'to' });
+  const row = {
+    ...{ kind, holds, title: text('title', input.title, 1, 300) },
+    url: readUrl(input.url, 'url'),
+    authors: optional('authors'),
+    year: readWhole('year', input.year, 1, lastYear + 1),
+    language: readLanguage(input.language),
+    publisher: optional('publisher'),
+    minutes: readWhole('minutes', input.minutes, 1, 10_000),
+    doi: readDoi(input.doi),
+    isbn: readIsbn(input.isbn),
+    licence: optional('licence'),
+    position: readWhole('position', input.position, 1, 1000),
+    about: hasYears ? toPostgresRange(from, to) : null,
+  };
+  requireComplete(row);
+  const slugs = [...new Set(input.entities)];
+  if (!slugs.length || slugs.length > MAX_CARDS) {
+    throw badInput(`A resource is in from 1 to ${MAX_CARDS} cards`, { column: 'entities' });
+  }
+  const kinds = ['polity', 'region', 'city', 'site'];
+  const ids = await Promise.all(slugs.map((slug) => findId(database, slug, kinds, 'entities')));
+  const entity = input.slug
+    ? { ...NOT_NEW, entity_id: await findResourceId(database, input.slug) }
+    : { ...NOT_NEW, entity_id: null, new_name_es: row.title };
+  const period = hasYears ? { from, to } : await livesOf(database, ids);
+  return save(
+    database,
+    viewer,
+    id,
+    'resource',
+    { ...period, source: OWN_SOURCE, note },
+    entity,
+    undefined,
+    async (transaction, change_id, valid) => {
+      await transaction
+        .insertInto('change_resource')
+        .values({ change_id, valid, ...row })
+        .onConflict((conflict) => conflict.column('change_id').doUpdateSet({ valid, ...row }))
+        .execute();
+      await transaction
+        .deleteFrom('change_resource_entity')
+        .where('change_id', '=', change_id)
+        .execute();
+      await transaction
+        .insertInto('change_resource_entity')
+        .values(ids.map((entity_id, position) => ({ change_id, position, entity_id })))
+        .execute();
+    },
+  );
+}
+
 const MAX_EVENT_PARTIES = 30;
 
 export async function saveEventChange(
@@ -1291,6 +1406,18 @@ async function findRouteId(database: Database, slug: string): Promise<string> {
   return found.id;
 }
 
+async function findResourceId(database: Database, slug: string): Promise<string> {
+  const found = await database
+    .selectFrom('resource')
+    .select('id')
+    .where('slug', '=', slug)
+    .executeTakeFirst();
+  if (!found) {
+    throw badInput(`There is no resource "${slug}"`, { column: 'slug', problem: 'not_on_map' });
+  }
+  return found.id;
+}
+
 async function findPlaceNameId(database: Database, slug: string): Promise<string> {
   const found = await database
     .selectFrom('place_name')
@@ -1325,14 +1452,23 @@ const noLand = () => badInput('The borders do not surround any land', { problem:
 
 /** From the first borders of a state to the last ones. */
 async function lifeOf(database: Database, entity: string, slug: string): Promise<Period> {
+  const life = await findLife(database, [entity]);
+  if (!life) throw badInput(`"${slug}" has no years on the map`);
+  return life;
+}
+
+/** From the first one to the last one. Some, such as a group of states, have no years. */
+const livesOf = async (database: Database, entities: string[]): Promise<Period> =>
+  (await findLife(database, entities)) ?? { from: FIRST_YEAR, to: new Date().getUTCFullYear() };
+
+async function findLife(database: Database, entities: string[]): Promise<Period | null> {
   const { rows } = await sql<Period>`
     SELECT ${years(sql`range_merge(range_agg(valid))`)} FROM (
-      SELECT valid FROM map_territory WHERE entity_id = ${entity}
-      UNION ALL SELECT valid FROM city WHERE entity_id = ${entity}
+      SELECT valid FROM map_territory WHERE entity_id = ANY(${entities}::uuid[])
+      UNION ALL SELECT valid FROM city WHERE entity_id = ANY(${entities}::uuid[])
     ) AS periods HAVING count(*) > 0
   `.execute(database);
-  if (!rows[0]) throw badInput(`"${slug}" has no years on the map`);
-  return toPeriod(rows[0]);
+  return rows[0] ? toPeriod(rows[0]) : null;
 }
 
 export async function saveStagesChange(
@@ -1549,7 +1685,7 @@ async function save<Kind extends Change['kind']>(
   const values = {
     ...entity,
     source_title: text('source.title', input.source.title, 1, 300),
-    source_url: readUrl(input.source.url),
+    source_url: readUrl(input.source.url, 'source.url', 'sourceUrl'),
     locator: text('source.locator', input.source.locator, 0, 300),
     note: text('note', input.note ?? '', 0, 2000),
   };
@@ -1691,11 +1827,11 @@ function text(name: string, value: string, min: number, max: number): string {
   return trimmed;
 }
 
-function readUrl(value: string | null | undefined): string | null {
+function readUrl(value: Text, name = 'source.url', column = name): string | null {
   const url = value?.trim();
   if (!url) return null;
   if (url.length > 2000 || !URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
-    throw badInput('"source.url" is not a web address', { column: 'sourceUrl' });
+    throw badInput(`"${name}" is not a web address`, { column });
   }
   return new URL(url).href;
 }

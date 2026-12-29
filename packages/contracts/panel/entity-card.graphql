@@ -38,6 +38,13 @@ query EntityCard($slug: String!) {
       areaKm2
       borderPrecision
     }
+    resources {
+      slug
+      kind
+      title
+      authors
+      year
+    }
     relations {
       typeCode
       label

@@ -647,6 +647,83 @@ it('keeps a name of a place, and the state that used it', async () => {
   expect(await step('admin', id, 'UNDO')).toBe('IN_USE');
 });
 
+it('keeps a resource, with what its kind has and the cards that have it', async () => {
+  const send = (change: object, id?: string) =>
+    panel.ask(
+      `mutation ($id: ID, $change: ResourceChangeInput!) {
+        saveResourceChange(id: $id, change: $change) {
+          id slug name from to sourceTitle
+          ... on ResourceChange {
+            resourceKind holds
+            proposed {
+              slug kind title url authors year language publisher minutes doi isbn licence
+              position from to entities { slug }
+            }
+          }
+        }
+      }`,
+      people.emma.cookie,
+      {},
+      { id, change },
+    );
+  const article = {
+    ...{ kind: 'ARTICLE', title: ' The fall of Rome ', authors: 'A. Author', year: 1998 },
+    ...{ language: 'EN', publisher: 'Journal of Rome', doi: 'https://doi.org/10.1000/182' },
+    ...{ entities: ['rome', 'rome'], holds: true, position: 2 },
+  };
+  const { id, ...saved } = (await send(article)).data.saveResourceChange;
+  expect(saved).toEqual({
+    // The years of its card.
+    ...{ slug: null, name: 'The fall of Rome', from: -26, to: 100, sourceTitle: 'Histograph' },
+    ...{ resourceKind: 'ARTICLE', holds: true },
+    proposed: {
+      ...{ slug: null, kind: 'ARTICLE', title: 'The fall of Rome', url: null },
+      ...{ authors: 'A. Author', year: 1998, language: 'en', publisher: 'Journal of Rome' },
+      ...{ minutes: null, doi: '10.1000/182', isbn: null, licence: null, position: 2 },
+      ...{ from: null, to: null, entities: [{ slug: 'rome' }] },
+    },
+  });
+
+  const video = { ...article, kind: 'VIDEO', doi: null, minutes: 50, url: 'https://example.org/v' };
+  const again = (await send({ ...video, from: -10, to: 20 }, id)).data.saveResourceChange;
+  expect(again).toMatchObject({ from: -10, to: 20, resourceKind: 'VIDEO' });
+  expect(again.proposed).toMatchObject({ minutes: 50, doi: null, from: -10, to: 20 });
+  const book = { ...article, kind: 'MONOGRAPH', doi: null };
+  for (const isbn of ['978-84-376-0494-7', '84-376-0494-X', null]) {
+    expect(code(await send({ ...book, isbn }, id))).toBeUndefined();
+  }
+
+  for (const wrong of [
+    { ...article, title: ' ' },
+    { ...article, doi: '182' },
+    { ...article, doi: null },
+    { ...article, minutes: 5 },
+    { ...article, language: 'Spanish' },
+    { ...article, year: 3000 },
+    { ...article, position: 0 },
+    { ...article, from: 5 },
+    { ...article, from: 5, to: 4 },
+    { ...article, from: -9000, to: 4 },
+    { ...article, url: 'javascript:alert(1)' },
+    { ...article, entities: [] },
+    { ...article, entities: ['atlantis'] },
+    { ...article, slug: 'nothing' },
+    { ...video, url: null },
+    { ...book, isbn: '978-84-376-0494-8' },
+  ]) {
+    expect(code(await send(wrong)), JSON.stringify(wrong)).toBe('BAD_INPUT');
+  }
+
+  await send(article, id);
+  const { data } = await panel.ask(
+    '{ proposedChanges(first: 50, filter: { about: "rome" }) { id } }',
+    people.emma.cookie,
+  );
+  expect(data.proposedChanges).toContainEqual({ id });
+  await step('emma', id, 'SUBMIT');
+  expect(await step('admin', id, 'PUBLISH')).toMatchObject({ status: 'PUBLISHED' });
+});
+
 it('keeps a route, with its legs and its states', async () => {
   const send = (change: object, id?: string) =>
     panel.ask(
