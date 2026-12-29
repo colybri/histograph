@@ -442,6 +442,18 @@ test('puts an article on a card, corrects it from there, and takes it off', asyn
   await expect(page.getByLabel('Cambiar sus datos')).toBeChecked();
   await expect(page.getByRole('button', { name: /^Quitar Imperio inca/ })).toBeVisible();
 
+  await page.goto(`${process.env.MAP_URL ?? 'http://localhost:4321'}/?year=1500`);
+  await page.getByLabel('Buscar').fill('imperio inca');
+  await page.getByRole('button', { name: /^Imperio inca/ }).click();
+  await page.getByRole('button', { name: 'Ficha completa' }).click();
+  await page.getByRole('button', { name: /^Artículos \d+$/ }).click();
+  await expect(page.getByRole('heading', { name: 'Artículos' })).toBeInViewport();
+  await expect(page.getByRole('link', { name: title })).toHaveAttribute(
+    'href',
+    'https://doi.org/10.1000/182',
+  );
+  await expectAccessible(page);
+
   await page.goto(change);
   await page.getByRole('button', { name: 'Quitar del mapa' }).click();
   await expect(row(page, title).first()).toContainText('Deshecho');

@@ -5,6 +5,7 @@ import type { PlaceKind } from './data.ts';
 import { Description } from './description.tsx';
 import type { Period } from './evolution.ts';
 import { Relations } from './relations.tsx';
+import { Resources, useResources } from './resources.tsx';
 import { Stages, stagesIn } from './stages.tsx';
 import { formatArea, formatPeriod, formatYear, t } from './text.ts';
 import { useCard, useLatest } from './use-card.ts';
@@ -121,6 +122,7 @@ function Sections({
   const list = useRef<HTMLDivElement>(null);
   // Without a message when it fails: the rest of the card is still true.
   const { cities, sites } = useLatest(apiUrl, queries.StateCities, { slug, year })?.entity ?? {};
+  const resources = useResources(apiUrl, slug);
   const territory = entity.territories.find(({ from, to }) => from <= year && to >= year);
   const holders = holdersOf(entity);
   const sections: { title: string; count?: number; content: ReactNode }[] = [
@@ -142,6 +144,11 @@ function Sections({
         <Stages stages={entity.stages} year={year} onGo={(first) => onGo(slug, first)} />
       ),
     },
+    ...resources.map(({ title, resources }) => ({
+      title,
+      count: resources.length,
+      content: <Resources resources={resources} />,
+    })),
     {
       title: t.holders,
       count: holders.length,
@@ -170,8 +177,11 @@ function Sections({
 
   const goTo = (title: string) => {
     const section = list.current?.querySelector<HTMLElement>(`[data-section="${title}"]`);
-    section?.scrollIntoView({ block: 'start' });
-    section?.querySelector('h3')?.focus({ preventScroll: true });
+    if (!list.current || !section) return;
+    // Only the list: `scrollIntoView` also moves the card, and takes its name and its buttons away.
+    const { top } = list.current.getBoundingClientRect();
+    list.current.scrollBy({ top: section.getBoundingClientRect().top - top });
+    section.querySelector('h3')?.focus({ preventScroll: true });
   };
   return (
     <>

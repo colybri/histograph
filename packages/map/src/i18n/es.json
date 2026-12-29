@@ -48,6 +48,14 @@
   "parts": "Partes de la ficha",
   "description": "Descripción",
   "sourcesTitle": "Fuentes",
+  "resourceKinds": {
+    "VIDEO": "Vídeos",
+    "ARTICLE": "Artículos",
+    "MONOGRAPH": "Monografías",
+    "RECONSTRUCTION": "Reconstrucción 3D"
+  },
+  "aboutYears": "Trata de",
+  "newTab": "(se abre en otra pestaña)",
   "andMore": "Y además, otras",
   "largest": "Mayor extensión",
   "goToLargest": "Ver en el mapa",

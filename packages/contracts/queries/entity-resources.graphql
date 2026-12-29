@@ -1,0 +1,20 @@
+query EntityResources($slug: String!) {
+  entity(slug: $slug) {
+    resources {
+      slug
+      kind
+      title
+      url
+      authors
+      year
+      language
+      publisher
+      minutes
+      doi
+      isbn
+      licence
+      from
+      to
+    }
+  }
+}

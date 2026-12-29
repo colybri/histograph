@@ -133,6 +133,11 @@ test('shows all that is known of a state in its extended card', async ({ page })
   await expect(cities).toBeFocused();
   await expect(cities).toBeInViewport();
   await expectAccessible(page);
+  // Not even the last one takes the name and the buttons of the card away.
+  await parts.getByRole('button', { name: 'Fuentes' }).click();
+  await expect(page.getByRole('heading', { name: 'Fuentes' })).toBeInViewport();
+  await expect(parts).toBeInViewport({ ratio: 1 });
+  await parts.getByRole('button', { name: /^Ciudades \d+$/ }).click();
 
   // They stay while the years go by: the card does not jump.
   await page.getByRole('button', { name: 'Ver su evolución' }).click();

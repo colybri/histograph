@@ -30,6 +30,13 @@ export type EntityKind =
   /** A place with remains that is not a city, such as a necropolis or a mine. */
   | 'SITE';
 
+export type ResourceKind =
+  | 'ARTICLE'
+  | 'MONOGRAPH'
+  /** A 3D reconstruction. */
+  | 'RECONSTRUCTION'
+  | 'VIDEO';
+
 export type CityCardQueryVariables = Exact<{
   slug: string;
 }>;
@@ -52,6 +59,31 @@ export type CityCardQuery = {
       from: number;
       to: number;
       entity: { slug: string; name: string; kind: EntityKind };
+    }>;
+  } | null;
+};
+
+export type EntityResourcesQueryVariables = Exact<{
+  slug: string;
+}>;
+
+export type EntityResourcesQuery = {
+  entity: {
+    resources: Array<{
+      slug: string | null;
+      kind: ResourceKind;
+      title: string;
+      url: string | null;
+      authors: string | null;
+      year: number | null;
+      language: string | null;
+      publisher: string | null;
+      minutes: number | null;
+      doi: string | null;
+      isbn: string | null;
+      licence: string | null;
+      from: number | null;
+      to: number | null;
     }>;
   } | null;
 };
@@ -144,6 +176,10 @@ export const queries = {
   CityCard: '38a148a2b32d7b8973b37ae2d44a573944a709e152f79df727afe164db34f090' as QueryHash<
     CityCardQuery,
     CityCardQueryVariables
+  >,
+  EntityResources: '861602a9fd712a29f54ee8d56da899763a6147c219059e311275ab101c758cea' as QueryHash<
+    EntityResourcesQuery,
+    EntityResourcesQueryVariables
   >,
   Search: '1aff41c187c27bc7169e8ac618c7af779ba6acacdbfafc50eb254ada67f4460a' as QueryHash<
     SearchQuery,
