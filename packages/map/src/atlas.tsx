@@ -101,6 +101,8 @@ export function Atlas({
   const [extents, setExtents] = useState<{ slug: string; all: Extent[] }>();
   /** The state whose history plays, instead of all of it. */
   const [evolution, setEvolution] = useState<{ slug: string; path: Evolution }>();
+  /** Whether the card of a state shows all that is known. */
+  const [extended, setExtended] = useState(false);
   /** Whether the map goes after its borders. It stops when someone moves it. */
   const [following, setFollowing] = useState(false);
   const [hidden, setHidden] = useState<readonly Layer[]>(OFF_AT_FIRST);
@@ -369,7 +371,7 @@ export function Atlas({
   }, [loaded, ready, playing, evolution, speed]);
 
   /** What the panels cover of the map. On a narrow screen there is nowhere to move it to. */
-  const coveredWidth = useCallback(() => {
+  const coveredWidth = useCallback((_extended?: boolean) => {
     const covered = panels.current?.offsetWidth ?? 0;
     return covered < (container.current?.clientWidth ?? 0) / 2 ? covered : 0;
   }, []);
@@ -402,8 +404,11 @@ export function Atlas({
     return () => controller.abort();
   }, [ready, evolving, apiUrl, coveredWidth]);
   useEffect(() => {
-    if (ready) map.current?.follow(evolving && following ? { left: coveredWidth() } : null);
-  }, [ready, evolving, following, coveredWidth]);
+    if (!ready) return;
+    // The card covers more of the map when it is extended.
+    const left = coveredWidth(extended);
+    map.current?.follow(evolving && following ? { left } : null);
+  }, [ready, evolving, following, extended, coveredWidth]);
 
   // The sides of the war that is open, or of the one of the battle or the campaign that is.
   const showsWars = !hidden.includes('events');
@@ -750,7 +755,11 @@ export function Atlas({
             </section>
           )}
           {selected !== undefined && (
-            <Selection territory={selected} onClose={() => setSelected(undefined)}>
+            <Selection
+              territory={selected}
+              extended={extended}
+              onClose={() => setSelected(undefined)}
+            >
               {selected && (
                 <Suspense fallback={<p>{t.cardLoading}</p>}>
                   <StateCard
@@ -761,6 +770,8 @@ export function Atlas({
                     onGoToCity={(slug, kind) => goToCity(slug, year, kind)}
                     evolving={evolving === selected.cardSlug}
                     onEvolve={(periods) => evolve(selected.cardSlug, periods)}
+                    extended={extended}
+                    onExtend={setExtended}
                   />
                 </Suspense>
               )}
@@ -884,15 +895,19 @@ export function Atlas({
 
 function Selection({
   territory,
+  extended,
   onClose,
   children,
 }: {
   territory: Territory | null;
+  extended: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   return (
-    <section className="atlas-panel atlas-selection">
+    <section
+      className={`atlas-panel atlas-selection${territory && extended ? ' atlas-extended' : ''}`}
+    >
       <CloseButton onClose={onClose} />
       {territory ? (
         <>

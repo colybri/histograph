@@ -153,7 +153,7 @@ export const queries = {
     StateCardQuery,
     StateCardQueryVariables
   >,
-  StateCities: '4849b0ee14d2b0eec118887e21cb7833534a07a4562fc4e508b08a38fe29da17' as QueryHash<
+  StateCities: '27c50824353c067db2d4151ee48f5debed1b492fcce02d2ad34e53ded1f71995' as QueryHash<
     StateCitiesQuery,
     StateCitiesQueryVariables
   >,
