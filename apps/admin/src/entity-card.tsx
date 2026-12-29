@@ -60,6 +60,7 @@ function Sections({ card, canEdit }: { card: Card; canEdit: boolean }) {
     isPlace ? t.place : t.bordersTitle,
     ...(isState && colour ? [t.colour] : []),
     t.relations,
+    t.resources,
     t.changes,
   ];
   return (

@@ -440,6 +440,11 @@ test('puts an article on a card, corrects it from there, and takes it off', asyn
     .getByRole('button', { name: /^Imperio inca/ })
     .first()
     .click();
+  const parts = page.getByRole('navigation', { name: 'Partes de la ficha' });
+  await parts.getByRole('button', { name: 'Vídeos, artículos, monografías y 3D' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Vídeos, artículos, monografías y 3D' }),
+  ).toBeInViewport();
   await page.getByRole('link', { name: `Editar: ${title}` }).click();
   await expect(page.getByLabel('Título')).toHaveValue(title);
   await expect(page.getByLabel('Tipo')).toHaveValue('ARTICLE');
