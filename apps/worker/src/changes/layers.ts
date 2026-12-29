@@ -121,6 +121,7 @@ const WHOLE = {
   dispute_version: sql`dispute_id`,
   place_name_version: sql`place_name_id`,
   route_version: sql`route_id`,
+  resource_version: sql`resource_id`,
   event_version: sql`event_id`,
   war_version: sql`war_id`,
   campaign_version: sql`campaign_id`,

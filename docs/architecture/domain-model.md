@@ -80,6 +80,10 @@ Estados y regiones comparten la capa principal. Las demás se encienden y se apa
 | Guerra | Un tipo, inicio, final, resultado y al menos dos bandos | Los miembros de cada bando, con sus fechas, y una guerra mayor |
 | Campaña | Inicio, final, quién la dirigió, resultado y los movimientos de un ejército | Una guerra, un solo bando y varias batallas |
 
+## Recursos de una ficha
+
+La ficha ampliada de un estado, una región, una ciudad o un yacimiento reúne lo que hay para ver o leer sobre él, en secciones: vídeos, artículos, monografías y reconstrucciones 3D. Una sección vacía no se muestra, y más adelante puede haber otras. Un mismo recurso puede salir en varias fichas y tratar solo de unos años.
+
 ## Guerras y campañas
 
 Mario aprobó este reparto el 28 de diciembre de 2026.
@@ -118,6 +122,7 @@ Todo lo anterior se resuelve editando entidades y vínculos, sin tocar el códig
 | Una región se convierte en estado | Crea el estado y lo une a la región con «da lugar a» |
 | Dos estados sobre una región | Añade los dos vínculos en los mismos años, cada uno con su clase |
 | Añadir un topónimo o un etnónimo | Pone el punto en el mapa, los años y el estado que usaba ese nombre |
+| Añadir un vídeo, un artículo, una monografía o una reconstrucción 3D | Escribe sus datos y elige las fichas en las que sale |
 | Trazar una ruta | Dibuja los tramos con sus años, y enlaza sus estados |
 | Añadir una guerra | Pone sus fechas, sus bandos y quién estuvo en cada uno, y la une a otra mayor si es parte de ella |
 | Trazar una campaña | Dibuja los movimientos de un ejército con sus fechas, y la une a su bando y a sus batallas |

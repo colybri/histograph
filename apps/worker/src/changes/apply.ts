@@ -36,6 +36,7 @@ interface Published {
     | 'dispute'
     | 'placeName'
     | 'route'
+    | 'resource'
     | 'event'
     | 'war'
     | 'campaign'
@@ -126,6 +127,7 @@ const CHANGE_TABLES: { kind: Published['kind']; table: string; dated?: boolean }
   { kind: 'dispute', table: 'change_dispute', dated: true },
   { kind: 'placeName', table: 'change_place_name', dated: true },
   { kind: 'route', table: 'change_route', dated: true },
+  { kind: 'resource', table: 'change_resource' },
   { kind: 'event', table: 'change_dated_event', dated: true },
   { kind: 'war', table: 'change_war', dated: true },
   { kind: 'campaign', table: 'change_campaign', dated: true },
@@ -166,7 +168,9 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
   if (change.valid === 'empty') throw new CannotApply('no_years');
   const { kind, id } = change;
   // These are not an entity: their versions are all that there is of them.
-  const isEntity = !['dispute', 'placeName', 'route', 'event', 'war', 'campaign'].includes(kind);
+  const isEntity = ![
+    ...['dispute', 'placeName', 'route', 'resource', 'event', 'war', 'campaign'],
+  ].includes(kind);
   const entity = change.entityId ?? (isEntity ? await addEntity(tx, change) : id);
   if (isEntity) await requireEntity(tx, entity);
   await tx
@@ -191,6 +195,7 @@ async function apply(tx: Transaction<Schema>, change: Published): Promise<void> 
     ...{ stages: applyStages, kind: applyKind, merge: applyMerge },
     description: applyDescription,
     ...{ placeName: applyPlaceName, route: applyRoute, event: applyEvent },
+    resource: applyResource,
     ...{ war: applyWar, campaign: applyCampaign },
   };
   if (change.newDescription !== null) {
@@ -209,6 +214,7 @@ const TABLES = [
     'dispute_version',
     'place_name_version',
     'route_version',
+    'resource_version',
     'event_version',
     'war_version',
     'campaign_version',
@@ -257,6 +263,8 @@ async function takeAway(tx: Transaction<Schema>, change: Published): Promise<voi
     await stackWhole(tx, 'place_name_version', entity);
   } else if (kind === 'route') {
     await stackWhole(tx, 'route_version', entity);
+  } else if (kind === 'resource') {
+    await stackWhole(tx, 'resource_version', entity);
   } else if (kind === 'event') {
     await stackWhole(tx, 'event_version', entity);
   } else if (kind === 'war') {
@@ -288,6 +296,8 @@ async function redraw(
   { id, kind, type, valid }: Published,
   entity: string,
 ): Promise<void> {
+  // The cards ask the API for them, so the files of the map stay as they are.
+  if (kind === 'resource') return;
   // The map draws the borders, and gives the members of an empire and the regions its colour.
   const drawn =
     kind === 'state' || (type !== null && HOLDING.includes(type))
@@ -367,6 +377,8 @@ async function wakeUp(tx: Transaction<Schema>, id: string): Promise<void> {
       SELECT change_id FROM change_place_name WHERE ${id} IN (used_by_id, refers_to_id)
       UNION ALL
       SELECT change_id FROM change_route_state WHERE entity_id = ${id}
+      UNION ALL
+      SELECT change_id FROM change_resource_entity WHERE entity_id = ${id}
     ))
   `.execute(tx);
 }
@@ -561,6 +573,53 @@ async function applyPlaceName(
   await cite(tx, id, sql`place_name_version_id`, id, locator);
   await stackWhole(tx, 'place_name_version', placeName);
   if (placeName === id) await wakeUp(tx, id);
+}
+
+/** Its last version replaces the others whole, with its cards. */
+async function applyResource(
+  tx: Transaction<Schema>,
+  { id }: Published,
+  resource: string,
+  layer: string,
+): Promise<void> {
+  const before = await tx
+    .selectFrom('resource_version')
+    .select('slug')
+    .where('resource_id', '=', resource)
+    .where('current', '=', true)
+    .executeTakeFirst();
+  if (!before && resource !== id) throw new CannotApply('no_entity');
+  const cards = await tx
+    .selectFrom('change_resource_entity')
+    .select(['position', 'entity_id'])
+    .where('change_id', '=', id)
+    .execute();
+  for (const { entity_id } of cards) await requireEntity(tx, entity_id);
+  const { change_id, valid, ...proposed } = await tx
+    .selectFrom('change_resource')
+    .selectAll()
+    .where('change_id', '=', id)
+    .executeTakeFirstOrThrow();
+  const base = toSlug(proposed.title) || id.slice(0, 8);
+  // Several can have the same title.
+  const taken = await tx
+    .selectFrom('resource_version')
+    .select('id')
+    .where('slug', '=', base)
+    .execute();
+  await tx
+    .insertInto('resource_version')
+    .values({
+      ...{ ...proposed, id, resource_id: resource, change_id, layer, current: false },
+      slug: before?.slug ?? (taken.length ? `${base}-${id.slice(0, 8)}` : base),
+    })
+    .execute();
+  await tx
+    .insertInto('resource_entity')
+    .values(cards.map((card) => ({ version_id: id, ...card })))
+    .execute();
+  await stackWhole(tx, 'resource_version', resource);
+  if (resource === id) await wakeUp(tx, id);
 }
 
 /** Its last version replaces the others whole, with the legs and the states. */

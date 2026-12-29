@@ -29,6 +29,7 @@
     { "id": "estados", "name": "Estados y regiones" },
     { "id": "lugares", "name": "Ciudades, yacimientos, nombres y disputas" },
     { "id": "rutas", "name": "Rutas" },
+    { "id": "recursos", "name": "Recursos" },
     { "id": "guerras", "name": "Guerras, campañas y sucesos" },
     { "id": "fuentes", "name": "Fuentes" },
     { "id": "cambios", "name": "Cambios del panel" },
@@ -236,6 +237,50 @@
         "kind": "Qué es.",
         "description": "Lo que dice su ficha.",
         "resource": "Lo que más se llevaba por ella."
+      }
+    },
+    "resource_version": {
+      "group": "recursos",
+      "text": "Un vídeo, un artículo, una monografía o una reconstrucción 3D. No cita ninguna fuente, porque lo es él mismo.",
+      "columns": {
+        "resource_id": "El recurso, que es el mismo en todas sus versiones.",
+        "kind": "Qué es: vídeo, artículo, monografía o reconstrucción 3D.",
+        "title": "Título, tal como se publicó.",
+        "url": "Dirección web. Solo puede faltar en una monografía o en un artículo con DOI.",
+        "authors": "Autores, separados por comas.",
+        "year": "Año de publicación.",
+        "language": "Idioma, con su código ISO 639.",
+        "publisher": "El canal, la revista, la editorial o la institución, según lo que sea.",
+        "minutes": "Duración, solo de un vídeo.",
+        "doi": "DOI, solo de un artículo.",
+        "isbn": "ISBN, solo de una monografía.",
+        "licence": "Licencia, solo de una reconstrucción.",
+        "position": "Orden en su sección. Los que no lo tienen van detrás.",
+        "about": "Años de los que trata. Vacío para todos los de sus fichas."
+      }
+    },
+    "resource_entity": {
+      "group": "recursos",
+      "text": "Las fichas en las que sale un recurso.",
+      "columns": { "position": "Orden en que se añadieron." }
+    },
+    "resource": {
+      "group": "recursos",
+      "text": "La versión actual de cada recurso.",
+      "columns": {
+        "kind": "Qué es: vídeo, artículo, monografía o reconstrucción 3D.",
+        "title": "Título, tal como se publicó.",
+        "url": "Dirección web. Solo puede faltar en una monografía o en un artículo con DOI.",
+        "authors": "Autores, separados por comas.",
+        "year": "Año de publicación.",
+        "language": "Idioma, con su código ISO 639.",
+        "publisher": "El canal, la revista, la editorial o la institución, según lo que sea.",
+        "minutes": "Duración, solo de un vídeo.",
+        "doi": "DOI, solo de un artículo.",
+        "isbn": "ISBN, solo de una monografía.",
+        "licence": "Licencia, solo de una reconstrucción.",
+        "position": "Orden en su sección. Los que no lo tienen van detrás.",
+        "about": "Años de los que trata. Vacío para todos los de sus fichas."
       }
     },
     "war_version": {
@@ -531,6 +576,31 @@
       "text": "Sus estados y sus regiones.",
       "columns": { "valid": "Sus años. Vacío para todos los de la ruta." }
     },
+    "change_resource": {
+      "group": "cambios",
+      "text": "Todo lo que las fichas tendrán de un recurso.",
+      "columns": {
+        "kind": "Qué es: vídeo, artículo, monografía o reconstrucción 3D.",
+        "title": "Título, tal como se publicó.",
+        "url": "Dirección web. Solo puede faltar en una monografía o en un artículo con DOI.",
+        "authors": "Autores, separados por comas.",
+        "year": "Año de publicación.",
+        "language": "Idioma, con su código ISO 639.",
+        "publisher": "El canal, la revista, la editorial o la institución, según lo que sea.",
+        "minutes": "Duración, solo de un vídeo.",
+        "doi": "DOI, solo de un artículo.",
+        "isbn": "ISBN, solo de una monografía.",
+        "licence": "Licencia, solo de una reconstrucción.",
+        "position": "Orden en su sección. Los que no lo tienen van detrás.",
+        "about": "Años de los que trata. Vacío para todos los de sus fichas.",
+        "valid": "Los años que salen en la lista de cambios: los de los que trata o, si no los dice, los de sus fichas."
+      }
+    },
+    "change_resource_entity": {
+      "group": "cambios",
+      "text": "Las fichas en las que saldrá.",
+      "columns": { "position": "Orden en que se añadieron." }
+    },
     "change_war": {
       "group": "cambios",
       "text": "Todo lo que el mapa tendrá de una guerra.",
@@ -683,6 +753,7 @@
     "change_place_name.used_by_id": "entity.id",
     "change_place_name.refers_to_id": "entity.id",
     "change_route_state.entity_id": "entity.id",
+    "change_resource_entity.entity_id": "entity.id",
     "change_dispute_party.entity_id": "entity.id",
     "campaign_version.war_id": "war_version.war_id",
     "campaign_version.side_id": "war_side.side_id",
@@ -736,6 +807,12 @@
       "title": "Rutas",
       "text": "Una ruta se compone de tramos, y tanto los tramos como los estados pueden tener sus propios años.",
       "columns": [["route_leg", "route_version"], ["route_state"], ["entity"]]
+    },
+    {
+      "id": "recursos",
+      "title": "Recursos",
+      "text": "Un recurso puede salir en varias fichas. Cada una los ordena por tipo.",
+      "columns": [["resource_version"], ["resource_entity"], ["entity"]]
     },
     {
       "id": "fuentes",
@@ -812,6 +889,13 @@
       "map": "Fichas"
     },
     {
+      "editor": "Vídeo, artículo, monografía o 3D",
+      "change": ["change_resource", "change_resource_entity"],
+      "version": ["resource_version", "resource_entity"],
+      "view": ["resource"],
+      "map": "Fichas"
+    },
+    {
       "editor": "Relación",
       "change": ["change_relation"],
       "version": ["entity_relation"],
@@ -881,7 +965,7 @@
       ["estado", "region", "lugar", "nombre", "ruta"],
       ["bando", "guerra", "disputa"],
       ["batalla", "asedio", "tratado"],
-      ["campana", "movimiento", "fuente"]
+      ["campana", "movimiento", "fuente", "recurso"]
     ],
     "nodes": {
       "estado": {
@@ -935,6 +1019,19 @@
         "state": "done",
         "text": "Una vía, un río o una ruta comercial.",
         "rows": [["Tipo", "1"], ["Tramos con años", "1..n"], ["Asociada a", "0..n", "estado"]]
+      },
+      "recurso": {
+        "name": "Recurso",
+        "state": "done",
+        "text": "Un vídeo, un artículo, una monografía o una reconstrucción 3D.",
+        "rows": [
+          ["Tipo y título", "1"],
+          ["Dirección web", "0..1"],
+          ["Años de los que trata", "0..1"],
+          ["Sale en la ficha de", "0..n", "estado"],
+          ["Sale en la ficha de", "0..n", "region"],
+          ["Sale en la ficha de", "0..n", "lugar"]
+        ]
       },
       "disputa": {
         "name": "Zona en disputa",

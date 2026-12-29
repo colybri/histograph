@@ -1,0 +1,22 @@
+query Resource($slug: String!) {
+  resource(slug: $slug) {
+    kind
+    title
+    url
+    authors
+    year
+    language
+    publisher
+    minutes
+    doi
+    isbn
+    licence
+    position
+    from
+    to
+    entities {
+      slug
+      name
+    }
+  }
+}

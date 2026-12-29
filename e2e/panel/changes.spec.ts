@@ -397,6 +397,60 @@ test('publishes a site with its description, sees it on its layer, and takes it 
   await expect(row(page, name).first()).toContainText('Deshecho');
 });
 
+test('puts an article on a card, corrects it from there, and takes it off', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const title = `Artículo de prueba ${info.project.name} ${Date.now().toString(36)}`;
+  await openForm(page, 'Cambiar un vídeo, un artículo, una monografía o un 3D');
+  await page.getByLabel('Tipo').selectOption('Artículo');
+  await page.getByLabel('Título').fill(title);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toContainText('Añade al menos una ficha');
+  await page.getByLabel('Buscar una ficha').fill('imperio inca');
+  await page
+    .getByRole('button', { name: /^Imperio inca/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /^Quitar Imperio inca/ })).toBeVisible();
+  await page.getByLabel('DOI').fill('182');
+  await page.getByLabel('Idioma').selectOption('español');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('alert')).toContainText('El DOI no es válido');
+  await page.getByLabel('DOI').fill('10.1000/182');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  const change = page.url();
+  await page.reload();
+  await expect(page.getByLabel('DOI')).toHaveValue('10.1000/182');
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click();
+  await expect(row(page, title).first()).toContainText('Artículo (nuevo en las fichas)');
+  await page.goto(change);
+  await expect(comparison(page)).toContainText('Imperio inca');
+  await page.getByRole('button', { name: 'Publicar en el mapa' }).click();
+  await expect(row(page, title).first()).toContainText('Publicado');
+  await expect(row(page, title).first()).not.toContainText('actualizando', { timeout: 100_000 });
+
+  await page.getByRole('link', { name: 'Inicio', exact: true }).click();
+  // Both pages have the same search.
+  await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible();
+  await page.getByLabel('Buscar un estado, una región').fill('imperio inca');
+  await page
+    .getByRole('button', { name: /^Imperio inca/ })
+    .first()
+    .click();
+  await page.getByRole('link', { name: `Editar: ${title}` }).click();
+  await expect(page.getByLabel('Título')).toHaveValue(title);
+  await expect(page.getByLabel('Tipo')).toHaveValue('ARTICLE');
+  await expect(page.getByLabel('Cambiar sus datos')).toBeChecked();
+  await expect(page.getByRole('button', { name: /^Quitar Imperio inca/ })).toBeVisible();
+
+  await page.goto(change);
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click();
+  await expect(row(page, title).first()).toContainText('Deshecho');
+});
+
 test('describes a state, and says that it is an archaeological culture', async ({ page }) => {
   await openForm(page, 'Cambiar una descripción');
   await page.getByLabel(/^Buscar un estado, una región, una ciudad/).fill('imperio inca');

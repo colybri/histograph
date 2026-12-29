@@ -4,6 +4,7 @@ import DataLoader from 'dataloader';
 import { sql } from 'kysely';
 import type { Citation } from './citation.ts';
 import { type Period, toPeriod, years } from './period.ts';
+import { type Resource, resourcesOf } from './resources.ts';
 import { type Stage, stagesOf } from './stages.ts';
 
 export interface Entity {
@@ -254,6 +255,8 @@ export function createLoaders(database: Database) {
       const byId = new Map(rows.map((row) => [row.key, row]));
       return ids.map((id) => byId.get(id) ?? null);
     }),
+
+    resources: many<Resource>((ids) => resourcesOf(database, ids)),
 
     citations: many<Citation>(async (ids) => {
       const { rows } = await sql<Citation & { key: string }>`
