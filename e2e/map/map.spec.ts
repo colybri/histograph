@@ -175,8 +175,9 @@ test('plays the history of a state, with the rest of the map behind', async ({ p
 });
 
 test('follows a state through its evolution, until someone moves the map', async ({ page }) => {
-  await open(page, '/?year=117#4/20/-60');
-  await drawn(page);
+  // With less to draw, because each step waits for a map that does not stop.
+  await open(page, '/?year=117&without=cities,relief#4/20/-60');
+  await drawn(page, { relief: false });
   await states(page).click();
   await page.getByRole('button', { name: 'Imperio romano', exact: true }).click();
   await page.getByRole('button', { name: `Velocidad ¼` }).click();
