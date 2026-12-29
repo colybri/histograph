@@ -175,8 +175,9 @@ test('plays the history of a state, with the rest of the map behind', async ({ p
 });
 
 test('follows a state through its evolution, until someone moves the map', async ({ page }) => {
-  await open(page, '/?year=117#4/20/-60');
-  await drawn(page);
+  // With less to draw, because each step waits for a map that does not stop.
+  await open(page, '/?year=117&without=cities,relief#4/20/-60');
+  await drawn(page, { relief: false });
   await states(page).click();
   await page.getByRole('button', { name: 'Imperio romano', exact: true }).click();
   await page.getByRole('button', { name: `Velocidad ¼` }).click();
@@ -324,4 +325,27 @@ test('draws the dark theme', async ({ page }) => {
   await drawn(page);
   await expectAccessible(page);
   await expect(page).toHaveScreenshot('rome-117-dark.png');
+});
+
+test('welcomes whoever comes for the first time, and only then', async ({ page }) => {
+  await page.goto('/');
+  const skip = page.getByRole('button', { name: 'Saltar' });
+  await expect(skip).toBeVisible();
+  // It ends by itself, over a map that can already be used.
+  await expect(skip).toBeHidden({ timeout: 15_000 });
+  await expect(year(page)).toHaveText('117');
+  await page.goto('/');
+  await expect(year(page)).toBeVisible();
+  await expect(skip).toBeHidden();
+
+  await page.evaluate('localStorage.clear()');
+  await page.goto('/');
+  await skip.click();
+  await expect(skip).toBeHidden();
+  await expect(year(page)).toBeVisible();
+});
+
+test('goes straight to what an address shows', async ({ page }) => {
+  await open(page, '/?year=1000');
+  await expect(page.getByRole('button', { name: 'Saltar' })).toBeHidden();
 });

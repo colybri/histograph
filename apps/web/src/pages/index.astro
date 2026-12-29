@@ -17,8 +17,22 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3000';
     as="fetch"
     crossorigin="anonymous"
   />
+  <!-- Before anything is drawn. Not for whoever comes to see something, or does not want movement. -->
+  <script is:inline slot="head">
+    (() => {
+      const { search, hash } = location;
+      if (search || hash || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      try {
+        if (localStorage.getItem('welcomed')) return;
+        localStorage.setItem('welcomed', 'yes');
+        document.documentElement.dataset.welcome = '';
+      } catch {
+        // Without permission to remember it, it would be there every time.
+      }
+    })();
+  </script>
   <main>
-    <Atlas client:load tilesUrl={tilesUrl} apiUrl={apiUrl}>
+    <Atlas client:load welcome tilesUrl={tilesUrl} apiUrl={apiUrl}>
       <Logo />
       <h1>{t.title}</h1>
     </Atlas>
@@ -52,5 +66,9 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3000';
     top: 1rem;
     right: 1rem;
     z-index: 1;
+  }
+
+  :global([data-welcome]) .theme {
+    display: none;
   }
 </style>
