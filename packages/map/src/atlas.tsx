@@ -39,13 +39,16 @@ import {
   type War,
 } from './data.ts';
 import { DisputeCard } from './dispute-card.tsx';
+import { Dock } from './dock.tsx';
 import { EventCard } from './event-card.tsx';
-import { Evolution, type Period } from './evolution.ts';
+import { changeFrom, Evolution, type Period } from './evolution.ts';
 import type { HistoryMap } from './history-map.ts';
+import { CLOSE, Icon } from './icons.tsx';
 import { campaignsOf, eventsOf, type March, marchOf, sideOf } from './march.ts';
 import { MarchBar } from './march-bar.tsx';
 import { PlaceNameCard } from './place-name-card.tsx';
 import { RouteCard } from './route-card.tsx';
+import type { Extent } from './ruler.tsx';
 import { StateSearch } from './state-search.tsx';
 import { formatArea, formatDating, formatPeriod, t } from './text.ts';
 import { readTheme, useTheme } from './theme.ts';
@@ -72,9 +75,19 @@ if (typeof window !== 'undefined') loadEngine().catch(() => undefined);
 /** Playing goes through all of history in two and a half minutes. */
 const EPOCHS_PER_SECOND = 0.25;
 
-export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }) {
+export function Atlas({
+  tilesUrl,
+  apiUrl,
+  children,
+}: {
+  tilesUrl: string;
+  apiUrl: string;
+  /** The name of the site, which goes with the search. */
+  children?: ReactNode;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
   const map = useRef<HistoryMap | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
   const [relief, setRelief] = useState<Relief>();
@@ -83,6 +96,9 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState(START_YEAR);
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  /** What the state that is open covered in each year. */
+  const [extents, setExtents] = useState<{ slug: string; all: Extent[] }>();
   /** The state whose history plays, instead of all of it. */
   const [evolution, setEvolution] = useState<{ slug: string; path: Evolution }>();
   const [hidden, setHidden] = useState<readonly Layer[]>(OFF_AT_FIRST);
@@ -231,8 +247,10 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         onRelief: setRelief,
         hidden: off,
         theme: readTheme(),
+        zoomButtons: false,
       });
       if (cancelled) return created.remove();
+      created.cover(bottom.current?.offsetHeight ?? 0);
       map.current = created;
       setReady(true);
     })().catch((error) => {
@@ -257,6 +275,28 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     selectEvent,
     selectCampaign,
   ]);
+
+  // The timeline is over the map, and its height depends on the screen.
+  useEffect(() => {
+    const bar = bottom.current;
+    if (!ready || !bar) return;
+    const observer = new ResizeObserver(() => map.current?.cover(bar.offsetHeight));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [ready]);
+
+  const openState = selected?.cardSlug;
+  useEffect(() => {
+    if (!openState) return setExtents(undefined);
+    const controller = new AbortController();
+    ask(apiUrl, queries.StateCard, { slug: openState }, controller.signal).then(
+      ({ entity }) => setExtents({ slug: openState, all: entity?.territories ?? [] }),
+      // Its card already says that the API does not answer.
+      (error) => !controller.signal.aborted && console.warn(error),
+    );
+    return () => controller.abort();
+  }, [apiUrl, openState]);
+  const ownExtents = extents?.slug === openState ? extents?.all : undefined;
 
   const theme = useTheme();
   useEffect(() => {
@@ -311,7 +351,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
         return path ? path.yearAt(position) : timeline.yearAt(position / length);
       });
       if (position !== undefined) {
-        position += seconds;
+        position += seconds * speed;
         if (position >= length) {
           setYear(last);
           setPlaying(false);
@@ -323,7 +363,7 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     };
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
-  }, [loaded, ready, playing, evolution]);
+  }, [loaded, ready, playing, evolution, speed]);
 
   // It ends when its card does, also because someone chooses something else.
   const evolving = evolution?.slug;
@@ -436,6 +476,21 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
     setYear(next);
   }, []);
 
+  /** Goes to where the borders of the state that is open change or, without one, any border. */
+  const jump = (direction: 1 | -1) => {
+    if (ownExtents?.length) {
+      return changeYear(
+        loaded?.timeline.clamp(changeFrom(ownExtents, year, direction) ?? year) ?? year,
+      );
+    }
+    map.current?.findChange(year, direction).then(
+      // Someone could have moved meanwhile.
+      (found) => found !== undefined && setYear((now) => (now === year ? found : now)),
+      (error) => console.error(error),
+    );
+    setPlaying(false);
+  };
+
   const showDay = ({ events }: March, day: number | null, next: number) => {
     map.current?.goToDay(day === null ? null : { day, events });
     if (day === null) return;
@@ -453,8 +508,9 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
 
   if (failed) {
     return (
-      <div className="atlas atlas-message" role="alert">
-        <p>{t.failed}</p>
+      <div className="atlas atlas-message">
+        <div className="atlas-brand">{children}</div>
+        <p role="alert">{t.failed}</p>
         <button
           type="button"
           onClick={() => {
@@ -533,30 +589,29 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
 
   return (
     <div className="atlas">
+      <div className="atlas-map" ref={container} />
       <div className="atlas-stage">
-        <div className="atlas-map" ref={container} />
         {!ready && (
           <p className="atlas-loading" role="status">
             {t.loading}
           </p>
         )}
         <div className="atlas-panels" ref={panels}>
-          {ready && (
-            <StateSearch
-              apiUrl={apiUrl}
-              onChoose={({ kind, slug, firstYear, lastYear, largest }) => {
-                if (kind === 'CITY' || kind === 'SITE') {
-                  const [first, last] = [firstYear ?? year, lastYear ?? year];
-                  const then = Math.min(Math.max(year, first), last);
-                  return goToCity(slug, then, kind === 'SITE' ? 'sites' : 'cities');
-                }
-                const peak = largest?.from ?? year;
-                // Stays in this year if the state existed, or goes to its best moment.
-                const alive = (firstYear ?? peak) <= year && (lastYear ?? peak) >= year;
-                go(slug, alive ? year : peak, peak);
-              }}
-            />
-          )}
+          <StateSearch
+            brand={children}
+            apiUrl={apiUrl}
+            onChoose={({ kind, slug, firstYear, lastYear, largest }) => {
+              if (kind === 'CITY' || kind === 'SITE') {
+                const [first, last] = [firstYear ?? year, lastYear ?? year];
+                const then = Math.min(Math.max(year, first), last);
+                return goToCity(slug, then, kind === 'SITE' ? 'sites' : 'cities');
+              }
+              const peak = largest?.from ?? year;
+              // Stays in this year if the state existed, or goes to its best moment.
+              const alive = (firstYear ?? peak) <= year && (lastYear ?? peak) >= year;
+              go(slug, alive ? year : peak, peak);
+            }}
+          />
           <div aria-live="polite">
             {notice && <p className="atlas-panel atlas-notice">{notice}</p>}
             {/* The card itself is too long to be read out whenever something changes in it. */}
@@ -704,75 +759,101 @@ export function Atlas({ tilesUrl, apiUrl }: { tilesUrl: string; apiUrl: string }
               )}
             </Selection>
           )}
-          {territories && territories.length > 0 && (
-            <StateList
-              territories={territories}
-              disputes={currentDisputes}
-              placeNames={currentPlaceNames}
-              routes={currentRoutes}
-              events={currentEvents}
-              wars={currentWars}
-              campaigns={currentCampaigns}
-              onChoose={(territory) => {
-                selectState(territory);
-                map.current?.focus(territory);
-              }}
-              onChooseDispute={(chosen) => {
-                selectDispute(chosen);
-                map.current?.focusDispute(chosen);
-              }}
-              onChoosePlaceName={(kind, chosen) => {
-                selectPlaceName(kind, chosen);
-                map.current?.focusPoint(chosen);
-              }}
-              onChooseRoute={(chosen) => {
-                selectRoute(chosen);
-                map.current?.focusRoute(chosen);
-              }}
-              onChooseEvent={goToEvent}
-              onChooseWar={goToWar}
-              onChooseCampaign={goToCampaign}
-            />
-          )}
-          {!hidden.includes('events') && events.length + wars.length + campaigns.length > 0 && (
-            <EventList
-              events={events}
-              wars={wars}
-              campaigns={campaigns}
-              open={(openEvent ?? openWar ?? openCampaign)?.slug}
-              onChoose={goToEvent}
-              onChooseWar={goToWar}
-              onChooseCampaign={goToCampaign}
-            />
-          )}
-          {ready && <LayerList hidden={hidden} onToggle={toggle} />}
         </div>
+        {ready && (
+          <Dock
+            tilesUrl={tilesUrl}
+            territories={territories}
+            epoch={loaded?.manifest.epochs[loaded.timeline.epochOf(year)]}
+            selected={selected?.slug}
+            onChoose={(territory) => {
+              selectState(territory);
+              map.current?.focus(territory);
+            }}
+            others={
+              <>
+                <NamedList
+                  title={t.disputes}
+                  all={currentDisputes}
+                  onChoose={(chosen) => {
+                    selectDispute(chosen);
+                    map.current?.focusDispute(chosen);
+                  }}
+                />
+                <NamedList title={t.wars} all={currentWars} onChoose={goToWar} />
+                <NamedList title={t.campaigns} all={currentCampaigns} onChoose={goToCampaign} />
+                <NamedList title={t.events} all={currentEvents} onChoose={goToEvent} />
+                <NamedList
+                  title={t.layer.routes}
+                  all={currentRoutes}
+                  onChoose={(chosen) => {
+                    selectRoute(chosen);
+                    map.current?.focusRoute(chosen);
+                  }}
+                />
+                {currentPlaceNames.map(({ kind, placeNames: all }) => (
+                  <NamedList
+                    key={kind}
+                    title={t.layer[kind]}
+                    all={all}
+                    onChoose={(chosen) => {
+                      selectPlaceName(kind, chosen);
+                      map.current?.focusPoint(chosen);
+                    }}
+                  />
+                ))}
+              </>
+            }
+            events={
+              !hidden.includes('events') &&
+              events.length + wars.length + campaigns.length > 0 && (
+                <EventList
+                  events={events}
+                  wars={wars}
+                  campaigns={campaigns}
+                  open={(openEvent ?? openWar ?? openCampaign)?.slug}
+                  onChoose={goToEvent}
+                  onChooseWar={goToWar}
+                  onChooseCampaign={goToCampaign}
+                />
+              )
+            }
+            hidden={hidden}
+            onToggle={toggle}
+            onZoom={(steps) => map.current?.zoom(steps)}
+          />
+        )}
       </div>
-      {loaded && (
-        <>
+      <div className="atlas-bottom" ref={bottom}>
+        {loaded && (
           <TimelineBar
             timeline={loaded.timeline}
             year={year}
+            extents={ownExtents ?? []}
             onChange={changeYear}
+            onJump={jump}
             playing={playing}
             onPlay={setPlaying}
-          />
-          <p className="atlas-sources">
-            {t.approximate} {t.sources}{' '}
-            {[
-              ...loaded.manifest.sources,
-              ...(relief && !hidden.includes('relief') ? [relief.source] : []),
-            ].map(({ url, attribution }, i) => (
-              <span key={url}>
-                {i > 0 && ' · '}
-                <a href={url}>{attribution}</a>
-              </span>
-            ))}
-            {' · '}
-            <a href="/fuentes">{t.licences}</a>
-          </p>
-        </>
-      )}
+            speed={speed}
+            onSpeed={setSpeed}
+          >
+            <p className="atlas-sources">
+              {t.sources}{' '}
+              {[
+                ...loaded.manifest.sources,
+                ...(relief && !hidden.includes('relief') ? [relief.source] : []),
+              ].map(({ url, attribution }, i) => (
+                <span key={url}>
+                  {i > 0 && ' · '}
+                  <a href={url}>{attribution}</a>
+                </span>
+              ))}
+              {' · '}
+              <a href="/fuentes">{t.licences}</a>
+            </p>
+          </TimelineBar>
+        )}
+      </div>
     </div>
   );
 }
@@ -806,110 +887,11 @@ function Selection({
 
 const CloseButton = ({ onClose }: { onClose: () => void }) => (
   <button type="button" className="atlas-close" aria-label={t.close} onClick={onClose}>
-    ×
+    <Icon path={CLOSE} />
   </button>
 );
 
-function LayerList({
-  hidden,
-  onToggle,
-}: {
-  hidden: readonly Layer[];
-  onToggle: (layer: Layer, on: boolean) => void;
-}) {
-  return (
-    <details className="atlas-panel atlas-layers">
-      <summary>{t.layers}</summary>
-      {LAYERS.map((layer) => (
-        <label key={layer}>
-          <input
-            type="checkbox"
-            checked={!hidden.includes(layer)}
-            onChange={({ target }) => onToggle(layer, target.checked)}
-          />
-          {t.layer[layer]}
-        </label>
-      ))}
-    </details>
-  );
-}
-
 const byName = new Intl.Collator('es');
-
-/** The same content as the map, for those who cannot see it or use a pointer. */
-function StateList({
-  territories,
-  disputes,
-  placeNames,
-  routes,
-  events,
-  wars,
-  campaigns,
-  onChoose,
-  onChooseDispute,
-  onChoosePlaceName,
-  onChooseRoute,
-  onChooseEvent,
-  onChooseWar,
-  onChooseCampaign,
-}: {
-  territories: Territory[];
-  disputes: Dispute[];
-  placeNames: { kind: PlaceNameKind; placeNames: PlaceName[] }[];
-  routes: Route[];
-  events: HistoricalEvent[];
-  wars: War[];
-  campaigns: Campaign[];
-  onChoose: (territory: Territory) => void;
-  onChooseDispute: (dispute: Dispute) => void;
-  onChoosePlaceName: (kind: PlaceNameKind, placeName: PlaceName) => void;
-  onChooseRoute: (route: Route) => void;
-  onChooseEvent: (event: HistoricalEvent) => void;
-  onChooseWar: (war: War) => void;
-  onChooseCampaign: (campaign: Campaign) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <details className="atlas-panel" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>
-        {t.states} ({territories.length})
-      </summary>
-      {open && (
-        <ul>
-          {territories
-            .toSorted((a, b) => byName.compare(a.name, b.name))
-            .map((territory) => (
-              <li key={territory.id}>
-                <button type="button" onClick={() => onChoose(territory)}>
-                  {territory.name}
-                  {territory.realm && (territory.region || territory.realm !== territory.name) && (
-                    <small> {territory.realm}</small>
-                  )}
-                </button>
-              </li>
-            ))}
-        </ul>
-      )}
-      {open && (
-        <>
-          <NamedList title={t.disputes} all={disputes} onChoose={onChooseDispute} />
-          <NamedList title={t.wars} all={wars} onChoose={onChooseWar} />
-          <NamedList title={t.campaigns} all={campaigns} onChoose={onChooseCampaign} />
-          <NamedList title={t.events} all={events} onChoose={onChooseEvent} />
-          <NamedList title={t.layer.routes} all={routes} onChoose={onChooseRoute} />
-          {placeNames.map(({ kind, placeNames: all }) => (
-            <NamedList
-              key={kind}
-              title={t.layer[kind]}
-              all={all}
-              onChoose={(chosen) => onChoosePlaceName(kind, chosen)}
-            />
-          ))}
-        </>
-      )}
-    </details>
-  );
-}
 
 /** All of them, because most are only on the map for a year, and nobody would find them. */
 function EventList({
@@ -931,14 +913,14 @@ function EventList({
   onChooseCampaign: (campaign: Campaign) => void;
 }) {
   return (
-    <details className="atlas-panel">
-      <summary>
+    <>
+      <p>
         {t.allEvents} ({events.length + wars.length + campaigns.length})
-      </summary>
+      </p>
       <DatedList title={t.wars} all={wars} open={open} onChoose={onChooseWar} />
       <DatedList title={t.campaigns} all={campaigns} open={open} onChoose={onChooseCampaign} />
       <DatedList title={t.events} all={events} open={open} onChoose={onChoose} />
-    </details>
+    </>
   );
 }
 

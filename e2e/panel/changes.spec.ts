@@ -642,11 +642,12 @@ test('publishes a name of a place, sees it on its layer, and takes it off', asyn
   const reader = await page.context().newPage();
   const site = process.env.MAP_URL ?? 'http://localhost:4321';
   await reader.goto(`${site}/?year=150#6/37.5/-5`);
-  await reader.getByText('Capas').click();
-  await expect(reader.getByLabel('Topónimos')).not.toBeChecked();
-  await reader.getByLabel('Topónimos').check();
+  await reader.getByRole('button', { name: 'Capas' }).click();
+  const layer = reader.getByRole('button', { name: 'Topónimos' });
+  await expect(layer).toHaveAttribute('aria-pressed', 'false');
+  await layer.click();
   await expect(reader).toHaveURL(/with=toponyms/);
-  await reader.getByText(/^Estados en este año/).click();
+  await reader.getByRole('button', { name: /^Estados en este año/ }).click();
   await reader.getByRole('button', { name }).click();
   await expect(reader.getByText('Topónimo, 100 – 200')).toBeVisible();
   await expectAccessible(reader);
@@ -727,11 +728,12 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   const reader = await page.context().newPage();
   const site = process.env.MAP_URL ?? 'http://localhost:4321';
   await reader.goto(`${site}/?year=160#6/41/15`);
-  await reader.getByText('Capas').click();
-  await expect(reader.getByLabel('Rutas')).not.toBeChecked();
-  await reader.getByLabel('Rutas').check();
+  await reader.getByRole('button', { name: 'Capas' }).click();
+  const layer = reader.getByRole('button', { name: 'Rutas' });
+  await expect(layer).toHaveAttribute('aria-pressed', 'false');
+  await layer.click();
   await expect(reader).toHaveURL(/with=routes/);
-  await reader.getByText(/^Estados en este año/).click();
+  await reader.getByRole('button', { name: /^Estados en este año/ }).click();
   await reader.getByRole('button', { name }).click();
   await expect(reader.getByText('Vía, 100 – 200')).toBeVisible();
   await expectAccessible(reader);
@@ -799,11 +801,12 @@ test('publishes a battle with its date, finds it on its layer, and takes it off'
   const reader = await page.context().newPage();
   const site = process.env.MAP_URL ?? 'http://localhost:4321';
   await reader.goto(`${site}/?year=117`);
-  await reader.getByText('Capas').click();
-  await expect(reader.getByLabel('Sucesos')).not.toBeChecked();
-  await reader.getByLabel('Sucesos').check();
+  await reader.getByRole('button', { name: 'Capas' }).click();
+  const layer = reader.getByRole('button', { name: /sucesos$/ });
+  await expect(layer).toHaveAttribute('aria-pressed', 'false');
+  await layer.click();
   await expect(reader).toHaveURL(/with=events/);
-  await reader.getByText(/^Guerras, campañas y sucesos de todos los años/).click();
+  await reader.getByRole('button', { name: /sucesos de todos los años$/ }).click();
   // It goes to its year.
   await reader.getByRole('button', { name }).click();
   await expect(reader).toHaveURL(/year=-216/);
@@ -872,7 +875,7 @@ test('publishes a war with its sides, sees them on the map, and takes it off', a
   const reader = await page.context().newPage();
   const site = process.env.MAP_URL ?? 'http://localhost:4321';
   await reader.goto(`${site}/?year=117&with=events`);
-  await reader.getByText(/^Guerras, campañas y sucesos de todos los años/).click();
+  await reader.getByRole('button', { name: /sucesos de todos los años$/ }).click();
   // It goes to its first year.
   await reader.getByRole('button', { name }).click();
   await expect(reader).toHaveURL(/year=-218/);
@@ -947,7 +950,7 @@ test('publishes a campaign, plays it on the map by months, and takes it off', as
   const reader = await page.context().newPage();
   const site = process.env.MAP_URL ?? 'http://localhost:4321';
   await reader.goto(`${site}/?year=117&with=events`);
-  const all = reader.getByText(/^Guerras, campañas y sucesos de todos los años/);
+  const all = reader.getByRole('button', { name: /sucesos de todos los años$/ });
   await all.click();
   await reader.getByRole('button', { name }).click();
   await all.click();
@@ -965,7 +968,7 @@ test('publishes a campaign, plays it on the map by months, and takes it off', as
   await expect(reader).toHaveURL(/year=-48/);
   await expect(march.getByRole('button', { name: 'Ver avance' })).toBeVisible();
   // Going to another year of it shows that year whole.
-  await reader.getByRole('button', { name: '−1 año' }).click();
+  await reader.getByRole('button', { name: 'Un año atrás' }).click();
   await expect(march.getByRole('status')).toHaveText('Todo el año');
   await reader.close();
 

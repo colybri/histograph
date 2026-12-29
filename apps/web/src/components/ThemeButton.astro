@@ -44,8 +44,8 @@ import t from '../i18n/es.json';
     height: 2.75rem;
     padding: 0;
     color: inherit;
-    background: none;
-    border: 0;
+    background: var(--card);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     cursor: pointer;
   }
@@ -56,7 +56,7 @@ import t from '../i18n/es.json';
 
   button:focus-visible {
     outline: 3px solid var(--accent);
-    outline-offset: -3px;
+    outline-offset: 2px;
   }
 
   span {

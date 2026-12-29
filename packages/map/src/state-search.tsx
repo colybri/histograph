@@ -1,5 +1,5 @@
 import { queries, type SearchQuery } from '@histograph/contracts';
-import { useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { ask } from './api.ts';
 import { formatPeriod, t } from './text.ts';
 
@@ -9,9 +9,11 @@ export type Found = SearchQuery['search'][number];
 const PAUSE_MS = 250;
 
 export function StateSearch({
+  brand,
   apiUrl,
   onChoose,
 }: {
+  brand: ReactNode;
   apiUrl: string;
   onChoose: (state: Found) => void;
 }) {
@@ -54,10 +56,14 @@ export function StateSearch({
           if (Array.isArray(found)) choose(found[0]);
         }}
       >
-        <label htmlFor={id}>{t.search}</label>
+        <div className="atlas-brand">{brand}</div>
+        <label className="atlas-hidden" htmlFor={id}>
+          {t.search}
+        </label>
         <input
           id={id}
           type="search"
+          placeholder={t.searchHint}
           autoComplete="off"
           maxLength={100}
           value={text}

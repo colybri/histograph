@@ -17,46 +17,40 @@ const apiUrl = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3000';
     as="fetch"
     crossorigin="anonymous"
   />
-  <header>
-    <Logo />
-    <h1>{t.title}</h1>
-    <ThemeButton />
-  </header>
-  <main><Atlas client:load tilesUrl={tilesUrl} apiUrl={apiUrl} /></main>
+  <main>
+    <Atlas client:load tilesUrl={tilesUrl} apiUrl={apiUrl}>
+      <Logo />
+      <h1>{t.title}</h1>
+    </Atlas>
+    <div class="theme"><ThemeButton /></div>
+  </main>
 </Page>
 
 <style>
   :global(html),
   :global(body) {
-    height: 100%;
     margin: 0;
-  }
-
-  :global(body) {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    height: 100dvh;
     color: var(--ink);
     background: var(--sea);
   }
 
-  header {
-    display: flex;
-    gap: 0.625rem;
-    align-items: center;
-    padding: 0.125rem 0.5rem 0.125rem 1rem;
-    background: var(--card);
-    border-bottom: 1px solid var(--edge);
+  main {
+    position: relative;
+    height: 100dvh;
+    /* The names of the icons near an edge would make the page wider than a phone. */
+    overflow: hidden;
   }
 
   h1 {
-    flex: 1;
     margin: 0;
-    font: 800 1.25rem / 1.4 'Hanken Grotesk Variable', system-ui, sans-serif;
+    font: 800 1.3125rem / 1 'Hanken Grotesk Variable', system-ui, sans-serif;
     letter-spacing: -0.01em;
   }
 
-  main {
-    min-height: 0;
+  .theme {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1;
   }
 </style>

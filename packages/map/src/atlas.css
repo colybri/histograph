@@ -2,7 +2,9 @@
 
 .atlas {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  /* Nothing of the map goes over the rest of the page. */
+  isolation: isolate;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   height: 100%;
   background: var(--sea);
   color: var(--ink);
@@ -32,13 +34,16 @@
   outline-offset: 2px;
 }
 
+/* Over the map, and only its panels catch the pointer. */
 .atlas-stage {
   position: relative;
+  grid-area: 1 / 1;
+  pointer-events: none;
 }
 
-.atlas-map {
-  position: absolute;
-  inset: 0;
+/* It also goes under the timeline. */
+.atlas .atlas-map {
+  grid-area: 1 / 1 / -1 / -1;
   /* MapLibre has its own font for the controls. */
   font: inherit;
 }
@@ -52,7 +57,7 @@
 }
 
 .atlas-message {
-  grid-template-rows: none;
+  grid-template: none;
   place-content: center;
   justify-items: center;
   gap: 1rem;
@@ -62,11 +67,11 @@
 
 .atlas-panels {
   position: absolute;
-  inset: 0.75rem auto 0.75rem 0.75rem;
+  inset: var(--gap) auto max(var(--gap), 0.75rem) var(--gap);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  width: min(20rem, calc(100% - 4.5rem));
+  gap: min(var(--gap), 0.625rem);
+  width: min(21.75rem, calc(100% - 4.5rem));
   pointer-events: none;
 }
 
@@ -82,11 +87,6 @@
 /* With nothing to see in it, it must not take a gap. */
 .atlas-panels > div:not(:has(.atlas-notice)) {
   position: absolute;
-}
-
-.atlas-panels > details[open] {
-  flex: 0 1 auto;
-  min-height: 8rem;
 }
 
 .atlas-panel {
@@ -125,8 +125,8 @@
   right: 0;
   width: 2.75rem;
   height: 2.75rem;
-  font-size: 1.5rem;
-  line-height: 1;
+  display: grid;
+  place-content: center;
   background: none;
   border: 0;
   cursor: pointer;
@@ -157,18 +157,26 @@
   font-weight: 700;
 }
 
-.atlas-search form {
-  display: grid;
-  gap: 0.25rem;
+.atlas-brand {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
 }
 
-.atlas-search input {
+.atlas-search form {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.atlas input[type="search"] {
+  flex: 1;
   width: 100%;
-  min-height: 2.5rem;
-  padding: 0 0.625rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
   background: var(--card);
   border: 1px solid var(--mute);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
 }
 
 .atlas-hidden {
@@ -229,14 +237,6 @@
 
 .atlas .atlas-evolution:hover {
   background: var(--soft);
-}
-
-.atlas-layers label {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  min-height: 2rem;
-  cursor: pointer;
 }
 
 .atlas-stages {
@@ -306,39 +306,13 @@
   padding-left: 1.25rem;
 }
 
-.atlas-timeline {
-  display: grid;
-  gap: 0.375rem;
-  padding: 0.625rem 1rem 0.25rem;
-  background: var(--card);
-  border-top: 1px solid var(--edge);
-}
-
-.atlas-controls {
+/* The steps of a campaign, and of the timeline. */
+.atlas-steps {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  align-items: center;
+  gap: 0.25rem;
 }
 
-.atlas-year {
-  flex: 1 0 11rem;
-  font-family: var(--display);
-  font-size: 2.5rem;
-  font-weight: var(--display-weight);
-  font-variant-numeric: tabular-nums lining-nums;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.atlas-steps,
-.atlas-goto {
-  display: flex;
-  gap: 0.375rem;
-}
-
-.atlas-steps button,
-.atlas-goto > *,
+.atlas-march .atlas-steps button,
 .atlas-message button {
   min-width: 2.75rem;
   min-height: 2.75rem;
@@ -346,40 +320,356 @@
   background: transparent;
   border: 1px solid var(--mute);
   border-radius: var(--radius);
-}
-
-.atlas-steps button,
-.atlas-goto button,
-.atlas-message button {
   cursor: pointer;
 }
 
-.atlas-steps button:hover,
-.atlas-goto button:hover {
+.atlas-march .atlas-steps button:hover {
   background: var(--soft);
 }
 
-.atlas-steps .atlas-play {
-  min-width: 7rem;
+.atlas .atlas-steps .atlas-play {
   color: var(--on-accent);
   font-weight: 700;
   background: var(--accent);
   border-color: var(--accent);
 }
 
-.atlas-steps .atlas-play:hover {
+.atlas .atlas-steps .atlas-play:hover {
   color: var(--card);
   background: var(--ink);
 }
 
-.atlas-goto input {
-  width: 5rem;
+.atlas .atlas-icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.atlas .atlas-icon:hover {
+  background: var(--soft);
+}
+
+.atlas .atlas-icon[aria-pressed="true"],
+.atlas .atlas-icon[aria-expanded="true"] {
+  color: var(--card);
+  background: var(--ink);
+}
+
+.atlas-tip {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.625rem);
+  z-index: 1;
+  padding: 0.25rem 0.625rem;
+  color: var(--card);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--ink);
+  border-radius: 6px;
+  visibility: hidden;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.atlas-tip-above {
+  top: auto;
+  right: 50%;
+  bottom: calc(100% + 0.625rem);
+  transform: translateX(50%);
+}
+
+/* A finger would leave it there after pressing, and what unfolds already says what it is. */
+.atlas-icon:focus-visible:not([aria-expanded="true"]) > .atlas-tip {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .atlas-icon:hover:not([aria-expanded="true"]) > .atlas-tip {
+    visibility: visible;
+  }
+}
+
+.atlas-dock {
+  position: absolute;
+  inset: 4.75rem 1rem 0.875rem auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+/* Only for what happens inside it: its place is the one of the dock. */
+.atlas-unfolded {
+  display: contents;
+}
+
+.atlas-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.atlas-zoom > :first-child {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.atlas-zoom > :last-child {
+  border-top: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* What an icon unfolds, on its left. */
+.atlas-pop {
+  position: absolute;
+  right: 3.25rem;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(21rem, calc(100vw - 5.25rem));
+  max-height: 100%;
+  padding: 0.875rem;
+  border-radius: var(--radius);
+}
+
+.atlas-pop > * {
+  flex: none;
+}
+
+.atlas-pop > input[type="search"] {
+  flex: none;
+}
+
+.atlas-pointed {
+  min-height: 1.4rem;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-pointed small {
+  color: var(--mute);
+  font-weight: 500;
+}
+
+.atlas-pop .atlas-shapes {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: 0.25rem;
+  min-height: 6rem;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.atlas-pop .atlas-shapes button {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  height: 2.75rem;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+}
+
+.atlas-pop .atlas-shapes button:hover {
+  background: var(--soft);
+}
+
+.atlas-pop .atlas-shapes [aria-current="true"] {
+  border-color: var(--accent);
+}
+
+.atlas-bottom {
+  position: relative;
+  grid-area: 2 / 1;
+  padding: 0 var(--gap) var(--gap);
+  pointer-events: none;
+}
+
+.atlas-timeline {
+  padding: 0.5rem 0 0.375rem;
+  background: var(--card);
+  border: solid var(--edge);
+  border-width: 1px min(1px, var(--gap)) min(1px, var(--gap));
+  border-radius: var(--radius-large);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+.atlas-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0 1.25rem;
+}
+
+.atlas-controls .atlas-icon {
+  background: var(--soft);
+  border: 0;
+}
+
+.atlas-controls .atlas-icon:hover {
+  color: var(--card);
+  background: var(--ink);
+}
+
+.atlas-controls .atlas-play {
+  width: 3.5rem;
+  margin-right: 0.25rem;
+  border-radius: var(--radius-pill);
+}
+
+.atlas-year {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-family: var(--display);
+}
+
+.atlas .atlas-year input {
+  width: 4ch;
+  padding: 0;
+  font-size: 2.75rem;
+  font-weight: var(--display-weight);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  text-align: right;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.atlas .atlas-year button {
+  min-width: 3.25rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.atlas-speeds {
+  display: flex;
+  justify-self: end;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.atlas .atlas-speeds button {
+  width: 2.5rem;
+  height: 2.625rem;
+  padding: 0;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.atlas .atlas-speeds button:hover {
+  background: var(--soft);
+}
+
+.atlas .atlas-speeds [aria-pressed="true"] {
+  color: var(--card);
+  background: var(--ink);
+}
+
+.atlas-speeds button:focus-visible {
+  outline-offset: -3px;
+}
+
+.atlas-ruler {
+  position: relative;
+  height: 5rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.atlas-ruler:active {
+  cursor: grabbing;
+}
+
+.atlas-ruler svg {
+  position: absolute;
+  left: 50%;
+  overflow: visible;
+  fill: var(--accent);
+  fill-opacity: 0.3;
+}
+
+.atlas-ruler span {
+  position: absolute;
+  top: 3.5rem;
+  width: 1px;
+  height: 0.375rem;
+  background: var(--mute);
+}
+
+.atlas-ruler .atlas-tick-ten {
+  height: 0.6875rem;
+}
+
+.atlas-ruler .atlas-tick-fifty {
+  height: 1.5rem;
+}
+
+.atlas-ruler b {
+  position: absolute;
+  bottom: 0;
+  left: 0.3125rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The needle. */
+.atlas-ruler i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.atlas-track {
+  margin: 0 1.25rem;
 }
 
 .atlas-track input {
   display: block;
   width: 100%;
-  height: 1.75rem;
+  height: 1.5rem;
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
@@ -407,10 +697,9 @@
 }
 
 .atlas-sources {
-  padding: 0.125rem 1rem 0.5rem;
+  padding: 0.125rem 1.25rem 0;
   color: var(--mute);
-  font-size: 0.8125rem;
-  background: var(--card);
+  font-size: 0.75rem;
 }
 
 .atlas-sources a {
@@ -420,34 +709,43 @@
 @media (width < 700px) {
   /* Leaves some map in sight. */
   .atlas-panels > .atlas-selection {
-    max-height: 45%;
+    max-height: 60%;
   }
 
-  .atlas-timeline {
+  .atlas-controls {
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 0.5rem;
     padding-inline: 0.75rem;
   }
 
-  .atlas-year {
-    flex-basis: 7rem;
-    font-size: 1.75rem;
-  }
-
   .atlas-steps {
-    flex: 1 0 100%;
+    grid-column: 1 / -1;
     order: 1;
+    justify-content: space-between;
   }
 
-  .atlas-goto input {
-    width: 4.25rem;
+  .atlas .atlas-year input {
+    font-size: 2rem;
   }
 
-  .atlas-steps button {
-    flex: 1;
-    padding: 0;
+  .atlas .atlas-speeds button {
+    width: 2.25rem;
+  }
+
+  .atlas-ruler {
+    display: none;
+  }
+
+  .atlas-track {
+    margin-inline: 0.75rem;
   }
 
   .atlas-marks span:nth-child(even):not(:last-child) {
     display: none;
+  }
+
+  .atlas-layers {
+    max-width: 13rem;
   }
 
   .atlas-sources {
@@ -458,20 +756,4 @@
 /* It keeps the paragraphs of whoever wrote it. */
 .atlas-description {
   white-space: pre-line;
-}
-
-.atlas .maplibregl-ctrl-group {
-  background: var(--card);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  box-shadow: none;
-}
-
-.atlas .maplibregl-ctrl-group button + button {
-  border-top-color: var(--line);
-}
-
-/* Its drawings are black. */
-[data-theme="dark"] .atlas .maplibregl-ctrl-icon {
-  filter: invert(1);
 }
