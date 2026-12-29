@@ -186,6 +186,7 @@ test('brings a new culture with its stages, its sites and its routes, after seei
   await reader.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   await expect(reader.getByText('Cultura arqueológica')).toBeVisible();
   await expect(reader.getByText('Fase 2: Expansión').first()).toBeVisible();
+  await reader.getByRole('button', { name: 'Ficha completa' }).click();
   await expect(reader.getByRole('button', { name: `Poblado ${run}` }).first()).toBeVisible();
   await reader.close();
 

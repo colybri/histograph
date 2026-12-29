@@ -111,7 +111,7 @@ test('finds a state, goes to its time and shows where its borders come from', as
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Imperio aqueménida' })).toBeVisible();
   await expect(year(page)).toHaveText(/^\d+ a\. C\.$/);
-  await page.getByText('De dónde sale esta frontera').click();
+  await page.getByRole('button', { name: 'Ficha completa' }).click();
   await expect(
     page.getByRole('listitem').filter({ hasText: 'Cliopatria (CC BY 4.0)' }),
   ).toBeVisible();
@@ -121,14 +121,39 @@ test('finds a state, goes to its time and shows where its borders come from', as
   await expect(page.getByText('No hay ningún estado ni ciudad con ese nombre')).toBeVisible();
 });
 
+test('shows all that is known of a state in its extended card', async ({ page }) => {
+  await open(page, '/?year=117');
+  await states(page).click();
+  await page.getByRole('button', { name: 'Imperio romano', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Ciudades' })).toBeHidden();
+  await page.getByRole('button', { name: 'Ficha completa' }).click();
+  const parts = page.getByRole('navigation', { name: 'Partes de la ficha' });
+  await parts.getByRole('button', { name: /^Ciudades \d+$/ }).click();
+  const cities = page.getByRole('heading', { name: 'Ciudades' });
+  await expect(cities).toBeFocused();
+  await expect(cities).toBeInViewport();
+  await expectAccessible(page);
+
+  // They stay while the years go by: the card does not jump.
+  await page.getByRole('button', { name: 'Ver su evolución' }).click();
+  await expect(year(page)).not.toHaveText('117 d. C.');
+  const isGone = page.waitForFunction(() => !document.querySelector('.atlas-places'), null, {
+    timeout: 4000,
+  });
+  await expect(isGone).rejects.toThrow('Timeout');
+  await page.getByRole('button', { name: 'Reducir la ficha' }).click();
+  await expect(cities).toBeHidden();
+});
+
 test('plays the history of a state, with the rest of the map behind', async ({ page }) => {
   await open(page, '/?year=1000');
   await page.getByRole('searchbox').fill('reino de mari');
   await page.getByRole('button', { name: /^Reino de Mari/ }).click();
   // One of the states of our own, which come from other sources.
-  await page.getByText('De dónde sale esta frontera').click();
+  await page.getByRole('button', { name: 'Ficha completa' }).click();
   await expect(page.getByRole('link', { name: 'Wikipedia' }).first()).toBeVisible();
   await expect(page.getByText('Mari, Syria')).toBeVisible();
+  await page.getByRole('button', { name: 'Reducir la ficha' }).click();
   const start = page.getByRole('button', { name: 'Ver su evolución' });
   await start.click();
   await expect(page.getByRole('button', { name: 'Pausa' })).toBeVisible();
@@ -200,6 +225,7 @@ test('finds a city, and follows its name and its state through time', async ({ p
   await expect(page.getByRole('heading', { name: 'Estambul' })).toBeVisible();
   await page.getByRole('button', { name: 'Turquía' }).click();
   await expect(page.getByRole('heading', { name: 'Turquía' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ficha completa' }).click();
   await page.getByRole('button', { name: 'Ankara' }).click();
   await expect(page.getByRole('heading', { name: 'Ankara' })).toBeVisible();
   await expect(year(page)).toHaveText('1950');

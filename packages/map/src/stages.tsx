@@ -15,17 +15,18 @@ export function Stages({ stages, year, onGo }: Props) {
   const citations = stages.flatMap(({ citation }) => citation ?? []);
   const seen = new Set<string>();
   return (
-    <details>
-      <summary>{t.stages}</summary>
+    <>
       <Level stages={stages} parent={null} year={year} onGo={onGo} />
-      <p>{t.sources}</p>
-      <Citations
-        citations={citations.filter(({ title, locator }) => {
-          const key = title + locator;
-          return !seen.has(key) && seen.add(key);
-        })}
-      />
-    </details>
+      <details>
+        <summary>{t.stagesSource}</summary>
+        <Citations
+          citations={citations.filter(({ title, locator }) => {
+            const key = title + locator;
+            return !seen.has(key) && seen.add(key);
+          })}
+        />
+      </details>
+    </>
   );
 }
 
