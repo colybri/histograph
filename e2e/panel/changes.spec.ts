@@ -789,6 +789,15 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await expect(page.getByRole('alert')).toContainText('Añade al menos un participante');
   await page.getByLabel('Buscar un estado para añadirlo').fill('imperio romano');
   await page.getByRole('button', { name: /^Imperio romano 31 a. C./ }).click();
+  await unfold(fold(page, 'Mercancías'));
+  await page.getByRole('button', { name: 'Añadir una mercancía' }).click();
+  await page.getByLabel('Qué se llevaba').fill('Trigo');
+  await page.getByLabel('Hacia dónde').selectOption('A la vuelta');
+  await page.getByRole('combobox', { name: 'Por dónde', exact: true }).selectOption('Tramo 2');
+  await unfold(fold(page, 'Cifras'));
+  await page.getByRole('button', { name: 'Añadir una cifra' }).click();
+  await page.getByLabel('Cantidad').fill('1500');
+  await page.getByLabel('Unidad').fill('carros al año');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
@@ -798,6 +807,7 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   // Folded, it says which years it has.
   await expect(second.locator('summary')).toContainText('150 – 200');
   await expect(page.getByRole('group', { name: 'Imperio romano' })).toBeVisible();
+  await expect(fold(page, 'Mercancías').locator('summary')).toContainText('Trigo');
   await page.getByRole('button', { name: 'Enviar a revisión' }).click();
   await expect(row(page, name)).toContainText('Transporte y comunicación (ruta nueva)');
   const see = page.getByRole('link', { name: `Ver: ${name}` });
@@ -821,6 +831,8 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await expect(
     reader.getByText('Ruta de transporte y comunicación · Calzada, 100 – 200'),
   ).toBeVisible();
+  await expect(reader.getByText('Trigo tramo 2, a la vuelta')).toBeVisible();
+  await expect(reader.getByText('1.500 carros al año')).toBeVisible();
   await expectAccessible(reader);
   await reader.getByRole('button', { name: 'Imperio romano' }).first().click();
   await expect(reader.getByRole('heading', { name: 'Imperio romano' })).toBeVisible();
@@ -830,6 +842,29 @@ test('publishes a road with two legs, sees it on its layer, and takes it off', a
   await page.getByRole('button', { name: 'Quitar del mapa' }).click();
   await expect(row(page, name)).toContainText('Deshecho');
   await expect(row(page, name)).not.toContainText('actualizando', { timeout: 100_000 });
+});
+
+test('keeps a draft of a route that gathers others, with its causes', async ({ page }) => {
+  await open(page, 'Cambiar una ruta');
+  await page.getByLabel('Qué es').selectOption('Migratoria y demográfica');
+  await page.getByLabel('Reúne otras rutas').check();
+  await expect(page.getByText('Pegar un GeoJSON')).toBeHidden();
+  await page.getByLabel('Nombre en español').fill('Invasiones bárbaras');
+  await page.getByLabel('Primer año', { exact: true }).fill('376');
+  await page.getByLabel('Último año', { exact: true }).fill('568');
+  await page.getByLabel('Título').fill('Una crónica');
+  await page.getByLabel('Climática').check();
+  await page.getByLabel('Bélica').check();
+  await page.getByLabel('O una persona o un pueblo sin estado').fill('Los godos');
+  await page.getByRole('button', { name: 'Añadir por su nombre' }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Reúne otras rutas')).toBeChecked();
+  await expect(page.getByLabel('Climática')).toBeChecked();
+  await expect(page.getByLabel('Bélica')).toBeChecked();
+  await expect(page.getByLabel('Forzosa')).not.toBeChecked();
 });
 
 test('publishes a voyage with its stages and its stops, plays it, and takes it off', async ({

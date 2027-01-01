@@ -122,7 +122,7 @@ Una ruta es de una de seis clases, que le dan su color en el mapa:
 
 Los ríos se guardan en las mismas tablas, con `river`, pero no son rutas: no tienen clase, y en el mapa van en su propia capa.
 
-Una ruta tampoco es una entidad: `route_version` guarda su clase, su nombre, sus años y, si se saben, su subtipo, las otras clases a las que pertenece (`other_kinds`), su descripción y su recurso principal. Los subtipos están en `route_subtype`, y los administradores añaden los que faltan desde el panel. Las seis clases son fijas, porque el mapa depende de ellas.
+Una ruta tampoco es una entidad: `route_version` guarda su clase, su nombre, sus años y, si se saben, su subtipo, las otras clases a las que pertenece (`other_kinds`) y su descripción. Los subtipos están en `route_subtype`, y los administradores añaden los que faltan desde el panel. Las seis clases son fijas, porque el mapa depende de ellas.
 
 Sus tramos están en `route_leg`, cada uno con una línea, sus años, su fuente si no es la de la ruta, y cuatro datos que deciden cómo se dibuja. Cada rasgo del dibujo significa una sola cosa:
 
@@ -141,6 +141,12 @@ Los tramos se agrupan en etapas (`stage`), que van una detrás de otra, o en ram
 Sus participantes están en `route_state`, también con años. Cada uno es un estado del mapa o solo un nombre, como el de una persona o un pueblo, y puede decir qué hizo: la controló, la construyó, la promovió, la recorrió o la sufrió. Solo un río puede no tener participantes. Si un estado se une a otro, el mapa y la API dan el que lo recibió.
 
 Sus paradas están en `route_stop`, en orden: el origen, las escalas y el destino, con su fecha si se sabe. Cada una es una ciudad o un yacimiento del mapa, o un nombre con su punto.
+
+Lo que se llevaba por ella está en `route_good`, en orden: cada mercancía dice si iba a la ida, a la vuelta o en los dos sentidos, y puede ir por un solo tramo. Las cifras están en `route_figure`, con su cantidad, su unidad, sus años y su fuente si no es la de la ruta. No cambian el dibujo, porque no se pueden comparar toneladas con personas. `resource` repite la primera mercancía, para los programas anteriores a ellas.
+
+Una ruta puede ser parte de otra mayor (`parent_id`), como cada viaje de Colón. La mayor puede no tener tramos propios: entonces está en el mapa en los años en que lo está alguna de las suyas. Al abrirla, cada una tiene su color, y se reproducen juntas las que avanzan. Una ruta no puede ser parte de sí misma, y un río no es parte de ninguna.
+
+Dos datos dependen de la clase, aunque sea secundaria: una migración puede tener una o varias causas (`causes`), que son climática, económica, bélica o forzosa, y una ruta militar puede ser de una guerra (`war_id`).
 
 No vienen de las fuentes importadas: se añaden desde el panel, donde cada línea que se dibuja o se pega es un tramo, o con un fichero. Se publican en un único fichero para todos los años, que el mapa solo pide al encender la capa de una clase o la de los ríos. Una ruta sale con la capa de cualquiera de sus clases. Un año sin tramos no muestra la ruta. La API las da en `routes` y `route`.
 
@@ -204,7 +210,7 @@ Un estado, una región, una ciudad o un yacimiento puede tener una descripción 
 
 ## Recursos
 
-Un recurso es un vídeo, un artículo, una monografía o una reconstrucción 3D sobre lo que hay en el mapa. No es una entidad: `resource_version` guarda su tipo, su título, su dirección web, sus autores, su año, su idioma y lo propio de su tipo, y `resource_entity`, las fichas en las que sale, que pueden ser varias. No tiene que ver con el `resource` de una ruta, que es lo que se llevaba por ella.
+Un recurso es un vídeo, un artículo, una monografía o una reconstrucción 3D sobre lo que hay en el mapa. No es una entidad: `resource_version` guarda su tipo, su título, su dirección web, sus autores, su año, su idioma y lo propio de su tipo, y `resource_entity`, las fichas en las que sale, que pueden ser varias. No tiene que ver con el `resource` de una ruta, que es su primera mercancía.
 
 - Una monografía, o un artículo con DOI, puede no tener dirección web. Los demás la necesitan. De una reconstrucción solo se guarda el enlace, no el modelo.
 - `about` son los años de los que trata. Sin ellos, trata de todos los de sus fichas.
@@ -246,7 +252,7 @@ Lo que se edita en el panel no toca las tablas del mapa: se guarda en `change`, 
 - `change_stages`: todas las etapas que tendrá un estado, que están en `change_stage`.
 - `change_dispute`: todo lo que el mapa tendrá de una zona en disputa, con sus partes en `change_dispute_party`. Con `holds` a falso, la quita.
 - `change_place_name`: todo lo que el mapa tendrá de un topónimo o un etnónimo. Con `holds` a falso, lo quita.
-- `change_route`: todo lo que el mapa tendrá de una ruta, con sus tramos en `change_route_leg`, sus participantes en `change_route_state` y sus paradas en `change_route_stop`. Con `holds` a falso, la quita.
+- `change_route`: todo lo que el mapa tendrá de una ruta, con sus tramos en `change_route_leg`, sus participantes en `change_route_state`, sus paradas en `change_route_stop`, sus mercancías en `change_route_good` y sus cifras en `change_route_figure`. Con `holds` a falso, la quita.
 - `change_war`: todo lo que el mapa tendrá de una guerra, con sus bandos en `change_war_side` y sus miembros en `change_war_member`. Con `holds` a falso, la quita.
 - `change_campaign`: todo lo que el mapa tendrá de una campaña, con sus movimientos en `change_campaign_movement` y sus sucesos en `change_campaign_event`. Con `holds` a falso, la quita.
 - `change_dated_event`: todo lo que el mapa tendrá de un suceso, con sus participantes en `change_dated_event_party`. Con `holds` a falso, lo quita. No se llama `change_event` porque así se llama el historial.

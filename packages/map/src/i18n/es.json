@@ -139,7 +139,24 @@
   "stopRole": { "origin": "origen", "stop": "escala", "destination": "destino" },
   "trips": "Tramos",
   "otherSources": "Otras fuentes",
-  "routeResource": "Recurso principal",
+  "goods": "Qué se llevaba",
+  "goodDirection": {
+    "forward": "a la ida",
+    "backward": "a la vuelta",
+    "both": "en los dos sentidos"
+  },
+  "towards": "hacia",
+  "trip": "tramo",
+  "figures": "Cifras",
+  "causes": "Causas",
+  "cause": {
+    "climatic": "climática",
+    "economic": "económica",
+    "war": "bélica",
+    "forced": "forzosa"
+  },
+  "ofWar": "Guerra",
+  "routeParts": "Rutas que reúne",
   "certainty": {
     "known": "El trazado es conocido.",
     "approximate": "El trazado es aproximado.",

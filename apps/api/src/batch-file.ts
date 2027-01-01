@@ -6,7 +6,7 @@ import type {
   RouteChangeInput,
   StateChangeInput,
 } from './changes.ts';
-import { CERTAINTIES, DIRECTIONS, MEDIUMS } from './routes.ts';
+import { CAUSES, CERTAINTIES, DIRECTIONS, MEDIUMS } from './routes.ts';
 import type { StageInput } from './stages.ts';
 
 /** What is wrong with a row. The panel has a sentence for each one. */
@@ -52,6 +52,7 @@ const COLUMNS = [
     'states',
     'participants',
     'resource',
+    'causes',
     'subtype',
     'otherKinds',
     'medium',
@@ -260,6 +261,7 @@ function readRow({ row, values, geometry }: Row): RowChange {
     if (values.slug) throw new Wrong('only_new', 'slug', 'A file only brings new routes');
     const flat = withoutHeight(geometry.coordinates);
     const lines = geometry.type === 'LineString' ? [flat] : Array.isArray(flat) ? flat : [];
+    if (!lines.length) throw new Wrong('wrong_shape', null, 'A route has at least one line');
     /** The same for all its lines. */
     const details = {
       medium: values.medium ? option('medium', MEDIUMS) : null,
@@ -274,7 +276,8 @@ function readRow({ row, values, geometry }: Row): RowChange {
         ...{ kind: option('kind', ROUTE_KINDS), name: required('name'), holds: true },
         englishName: values.englishName ?? null,
         description: values.description ?? null,
-        resource: values.resource ?? null,
+        goods: list('resource').map((name) => ({ name })),
+        causes: list('causes').map((cause) => oneOf('causes', cause, CAUSES)),
         subtype: values.subtype ?? null,
         otherKinds: list('otherKinds').map((kind) => oneOf('otherKinds', kind, ROUTE_CLASSES)),
         legs: lines.map((coordinates) => ({

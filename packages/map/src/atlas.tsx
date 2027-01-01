@@ -45,7 +45,15 @@ import { EventCard } from './event-card.tsx';
 import { changeFrom, Evolution, type Period } from './evolution.ts';
 import type { HistoryMap } from './history-map.ts';
 import { CLOSE, Icon, TARGET } from './icons.tsx';
-import { campaignsOf, eventsOf, type March, marchOf, marchOfRoute, sideOf } from './march.ts';
+import {
+  campaignsOf,
+  eventsOf,
+  type March,
+  marchOf,
+  marchOfRoute,
+  sideOf,
+  wholeOf,
+} from './march.ts';
 import { MarchBar } from './march-bar.tsx';
 import { PlaceNameCard } from './place-name-card.tsx';
 import { RouteCard } from './route-card.tsx';
@@ -579,14 +587,18 @@ export function Atlas({
     .find(({ kind }) => kind === placeName?.kind)
     ?.placeNames.find(({ slug }) => slug === placeName?.slug);
 
-  // A route without legs in this year is not on the map. A journey can stop for some years.
+  // A route without legs in this year is not on the map. A journey can stop for some years. The
+  // ones of its parts count.
   const currentRoutes = inYear(routes, year).filter(
     (route) =>
       isRouteOn(route, hidden) &&
-      (inYear(route.legs, year).length > 0 || (route.journey && route.slug === routeSlug)),
+      (inYear(route.legs, year).length > 0 ||
+        inYear(wholeOf(route, routes).legs, year).length > 0 ||
+        (route.slug === routeSlug && wholeOf(route, routes).journey)),
   );
   const openRoute = currentRoutes.find(({ slug }) => slug === routeSlug);
-  const routeMarch = openRoute && marchOfRoute(openRoute);
+  const wholeRoute = openRoute && wholeOf(openRoute, routes);
+  const routeMarch = wholeRoute && marchOfRoute(wholeRoute);
 
   const currentEvents = hidden.includes('events') ? [] : inYear(events, year);
   const openEvent = currentEvents.find(({ slug }) => slug === eventSlug);
@@ -618,6 +630,22 @@ export function Atlas({
       [...eventsOf(events, wars, war, own).map(({ point }) => point), ...own.flatMap(wayOf)],
       coveredWidth(),
     );
+  };
+
+  const goToWarOf = (slug: string) => {
+    const war = wars.find((one) => one.slug === slug);
+    if (war) goToWar(war);
+  };
+  /** Also to one of another time, or whose layer is off. */
+  const goToRoute = (route: Route) => {
+    const whole = wholeOf(route, routes);
+    if (!isRouteOn(route, hidden)) toggle(layerOfRoute(route.kind), true);
+    if (!inYear(whole.legs, year).length) {
+      const first = Math.min(...whole.legs.map(({ from }) => from), route.to);
+      changeYear(loaded?.timeline.clamp(first) ?? first);
+    }
+    selectRoute(route);
+    map.current?.focusRoute(whole, coveredWidth());
   };
 
   const notice = !territories
@@ -710,17 +738,21 @@ export function Atlas({
               />
             </section>
           )}
-          {openRoute && territories && (
+          {openRoute && wholeRoute && territories && (
             <section className="atlas-panel atlas-selection">
               <CloseButton onClose={() => setRouteSlug(undefined)} />
               <RouteCard
                 route={openRoute}
+                whole={wholeRoute}
+                routes={routes}
                 year={year}
                 states={territories}
                 onGo={go}
                 onGoToPlace={({ slug, isSite, date }) =>
                   slug && goToCity(slug, date?.year ?? year, isSite ? 'sites' : 'cities')
                 }
+                onGoToRoute={goToRoute}
+                onGoToWar={hidden.includes('events') ? undefined : goToWarOf}
               >
                 {routeMarch && (
                   <MarchBar key={openRoute.slug} march={routeMarch} year={year} onDay={showDay} />
@@ -865,7 +897,7 @@ export function Atlas({
                   all={currentRoutes.filter(({ kind }) => kind !== 'river')}
                   onChoose={(chosen) => {
                     selectRoute(chosen);
-                    map.current?.focusRoute(chosen, coveredWidth());
+                    map.current?.focusRoute(wholeOf(chosen, routes), coveredWidth());
                   }}
                 />
                 <NamedList
@@ -873,7 +905,7 @@ export function Atlas({
                   all={currentRoutes.filter(({ kind }) => kind === 'river')}
                   onChoose={(chosen) => {
                     selectRoute(chosen);
-                    map.current?.focusRoute(chosen, coveredWidth());
+                    map.current?.focusRoute(wholeOf(chosen, routes), coveredWidth());
                   }}
                 />
                 {currentPlaceNames.map(({ kind, placeNames: all }) => (

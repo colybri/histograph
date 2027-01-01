@@ -5,6 +5,7 @@ import {
   addMonths,
   advance,
   campaignsOf,
+  coloursOf,
   dateIn,
   doneBy,
   eventsOf,
@@ -15,6 +16,7 @@ import {
   secondsFor,
   sideOf,
   toGrain,
+  wholeOf,
 } from '../src/march.ts';
 
 const date = (year: number, month: number | null = null, day: number | null = null) => ({
@@ -145,6 +147,39 @@ describe('a route', () => {
       dating: { first: date(-250), last: date(900), calendar: 'julian' },
     });
     expect(marchOfRoute({ ...route, legs: [leg({})] })).toBeNull();
+  });
+
+  it('takes the legs of the ones that are part of it, each with the colour of its part', () => {
+    const route = (slug: string, parent: string | null, legs: Leg[] = []) =>
+      ({
+        slug,
+        parent,
+        legs,
+        stops: [],
+        journey: legs.length > 0,
+        calendar: 'julian',
+      }) as unknown as Route;
+    const [first, second] = [leg({ trip: trip(100, 110) }), leg({ trip: trip(105, 130) })];
+    const all = [
+      route('voyages', null),
+      ...[
+        route('one', 'voyages', [first]),
+        route('two', 'voyages'),
+        route('ship', 'two', [second]),
+      ],
+      // They go round, which the API does not let them do.
+      ...[route('chicken', 'egg'), route('egg', 'chicken')],
+    ];
+    const [voyages, , , , chicken] = all as [Route, Route, Route, Route, Route];
+    const whole = wholeOf(voyages, all);
+    expect(whole).toMatchObject({ legs: [first, second], journey: true });
+    expect(marchOfRoute(whole)?.dating).toMatchObject({ first: date(100), last: date(130) });
+    expect([...coloursOf(voyages, all)]).toEqual([
+      ['one', 1],
+      ['two', 2],
+      ['ship', 2],
+    ]);
+    expect(wholeOf(chicken, all).legs).toEqual([]);
   });
 
   it('tells apart its branches, or its stages without them', () => {

@@ -39,6 +39,7 @@ export interface Found {
   campaign?: CampaignQuery['campaign'];
 }
 
+const amounts = new Intl.NumberFormat('es');
 const areas = new Intl.NumberFormat('es', { maximumFractionDigits: 0 });
 export const formatKm2 = (km2: number) => `${areas.format(km2)} km²`;
 const period = ({ from, to }: Years) => formatPeriod(from, to);
@@ -380,10 +381,35 @@ function compareRoute(
     [t.otherKinds, lines(one.otherKinds.map((other) => t.routeKinds[other])) || null],
     [t.spanishName, one.name],
     [t.englishName, one.englishName || null],
-    [t.resource, one.resource || null],
+    [
+      t.goods,
+      lines(
+        one.goods.map(({ name, direction, leg }) =>
+          [
+            name,
+            leg !== null && `${t.leg.toLowerCase()} ${leg}`,
+            direction !== 'NONE' && t.goodDirections[direction].toLowerCase(),
+          ]
+            .filter(Boolean)
+            .join(', '),
+        ),
+      ) || null,
+    ],
+    [
+      t.figures,
+      lines(
+        one.figures.map(
+          ({ quantity, unit, source, ...years }) =>
+            `${amounts.format(quantity)} ${unit}${some(years, one)}${source ? `, ${source.title}` : ''}`,
+        ),
+      ) || null,
+    ],
+    [t.causesOfRoute, one.causes.map((cause) => t.causes[cause]).join(', ') || null],
+    [t.routeWar, one.ofWarName],
+    [t.parentRoute, one.parentName],
     [t.import.fields.description, one.description || null],
     [t.years, period(one)],
-    [t.howItWas, one.journey ? t.isJourney : t.isInUse],
+    [t.howItWas, one.journey ? t.isJourney : one.legs.length ? t.isInUse : t.gathers],
     [
       t.participants,
       lines(
@@ -402,7 +428,7 @@ function compareRoute(
           (leg, i) =>
             `${t.leg} ${i + 1}${leg.departed ? '' : some(leg, one)}${describeTrip(leg, one)}: ${describeLeg(leg)}`,
         ),
-      ),
+      ) || null,
     ],
     [
       t.stops,

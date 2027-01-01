@@ -7,7 +7,27 @@ query Route($slug: String!) {
     name
     englishName
     description
-    resource
+    goods {
+      name
+      direction
+      leg
+    }
+    figures {
+      quantity
+      unit
+      from
+      to
+      source {
+        title
+        url
+        locator
+      }
+    }
+    causes
+    parentSlug
+    parentName
+    ofWarSlug
+    ofWarName
     from
     to
     legs {

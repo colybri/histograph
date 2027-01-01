@@ -656,9 +656,9 @@ async function applyRoute(
   await sql`
     INSERT INTO route_version
       (id, route_id, slug, kind, subtype, other_kinds, name_es, name_en, description, resource,
-        journey, calendar, valid, holds, change_id, layer, current)
+        journey, calendar, parent_id, war_id, causes, valid, holds, change_id, layer, current)
     SELECT change_id, ${route}, ${slug}, kind, subtype, other_kinds, name_es, name_en, description,
-      resource, journey, calendar,
+      resource, journey, calendar, parent_id, war_id, causes,
       ${valid}::daterange, holds, change_id, ${layer}, false
     FROM change_route WHERE change_id = ${id}
   `.execute(tx);
@@ -682,6 +682,20 @@ async function applyRoute(
     INSERT INTO route_stop (version_id, position, role, entity_id, name, location, dated)
     SELECT change_id, position, role, entity_id, name, location, dated
     FROM change_route_stop WHERE change_id = ${id}
+  `.execute(tx);
+  await sql`
+    INSERT INTO route_good (version_id, position, name, direction, leg)
+    SELECT change_id, position, name, direction, leg FROM change_route_good WHERE change_id = ${id}
+    -- The programs of before the goods only write this one.
+    UNION ALL SELECT change_id, 0, resource, 'none', NULL FROM change_route
+    WHERE change_id = ${id} AND resource <> ''
+      AND NOT EXISTS (SELECT FROM change_route_good WHERE change_id = ${id})
+  `.execute(tx);
+  await sql`
+    INSERT INTO route_figure
+      (version_id, position, quantity, unit, valid, source_title, source_url, locator)
+    SELECT change_id, position, quantity, unit, ${years}, source_title, source_url, locator
+    FROM change_route_figure WHERE change_id = ${id} AND NOT isempty(${years})
   `.execute(tx);
   await cite(tx, id, sql`route_version_id`, id, locator);
   await stackWhole(tx, 'route_version', route);

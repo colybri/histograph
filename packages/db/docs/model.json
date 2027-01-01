@@ -267,9 +267,12 @@
         "subtype": "Qué es dentro de su clase, como una calzada.",
         "other_kinds": "Las otras clases a las que también pertenece. Un río no tiene.",
         "description": "Lo que dice su ficha, en español.",
-        "resource": "Lo que más se llevaba por ella, en español.",
+        "resource": "La primera de sus mercancías. Se mantiene para los programas anteriores a ellas.",
         "journey": "Si es un recorrido que avanza, como un viaje, en vez de estar en uso durante unos años. Un río no puede serlo.",
-        "calendar": "El calendario de las fechas de sus tramos y de sus paradas."
+        "calendar": "El calendario de las fechas de sus tramos y de sus paradas.",
+        "parent_id": "La ruta mayor de la que es parte, por su `route_id`. Si esa sale del mapa, se queda sin ella.",
+        "war_id": "La guerra de la que fue parte. Solo en una militar.",
+        "causes": "Por qué se fue su gente: climática, económica, bélica o forzosa. Solo en una migración."
       }
     },
     "route_subtype": {
@@ -318,6 +321,25 @@
         "dated": "Cuándo pasó por allí, en EDTF y en el calendario de la ruta."
       }
     },
+    "route_good": {
+      "group": "rutas",
+      "text": "Una mercancía de una ruta, empezando por la principal.",
+      "columns": {
+        "name": "Qué se llevaba, en español.",
+        "direction": "A la ida, a la vuelta, en los dos sentidos o sin decir.",
+        "leg": "La posición del único tramo por el que iba. Vacío si iba por toda la ruta."
+      }
+    },
+    "route_figure": {
+      "group": "rutas",
+      "text": "Una cifra de una ruta, con sus años y, si no es la de la ruta, su fuente.",
+      "columns": {
+        "quantity": "Cuántos, o cuánto.",
+        "unit": "De qué, en español, como personas o toneladas.",
+        "source_title": "Título de su fuente. Vacío si es la de la ruta.",
+        "source_url": "Dirección web de su fuente."
+      }
+    },
     "route": {
       "group": "rutas",
       "text": "La versión actual de cada ruta.",
@@ -327,9 +349,12 @@
         "subtype_name": "El nombre de ese subtipo, en español.",
         "other_kinds": "Las otras clases a las que también pertenece.",
         "description": "Lo que dice su ficha.",
-        "resource": "Lo que más se llevaba por ella.",
+        "resource": "La primera de sus mercancías. Se mantiene para los programas anteriores a ellas.",
         "journey": "Si es un recorrido que avanza, como un viaje, en vez de estar en uso durante unos años. Un río no puede serlo.",
-        "calendar": "El calendario de las fechas de sus tramos y de sus paradas."
+        "calendar": "El calendario de las fechas de sus tramos y de sus paradas.",
+        "parent_id": "La ruta mayor de la que es parte, por su `route_id`. Si esa sale del mapa, se queda sin ella.",
+        "war_id": "La guerra de la que fue parte. Solo en una militar.",
+        "causes": "Por qué se fue su gente: climática, económica, bélica o forzosa. Solo en una migración."
       }
     },
     "resource_version": {
@@ -686,9 +711,12 @@
         "subtype": "Qué es dentro de su clase.",
         "other_kinds": "Las otras clases a las que también pertenece.",
         "description": "Lo que dirá su ficha.",
-        "resource": "Lo que más se llevaba por ella.",
+        "resource": "La primera de sus mercancías. Se mantiene para los programas anteriores a ellas.",
         "journey": "Si es un recorrido que avanza, como un viaje, en vez de estar en uso durante unos años. Un río no puede serlo.",
-        "calendar": "El calendario de las fechas de sus tramos y de sus paradas."
+        "calendar": "El calendario de las fechas de sus tramos y de sus paradas.",
+        "parent_id": "La ruta mayor de la que es parte, por su `route_id`. Si esa sale del mapa, se queda sin ella.",
+        "war_id": "La guerra de la que fue parte. Solo en una militar.",
+        "causes": "Por qué se fue su gente: climática, económica, bélica o forzosa. Solo en una migración."
       }
     },
     "change_route_leg": {
@@ -727,6 +755,26 @@
         "name": "Cómo se llama, en español, si no está en el mapa.",
         "location": "Dónde está, si no está en el mapa.",
         "dated": "Cuándo pasó por allí, en EDTF y en el calendario de la ruta."
+      }
+    },
+    "change_route_good": {
+      "group": "cambios",
+      "text": "Sus mercancías, en orden.",
+      "columns": {
+        "name": "Qué se llevaba, en español.",
+        "direction": "A la ida, a la vuelta, en los dos sentidos o sin decir.",
+        "leg": "La posición del único tramo por el que iba. Vacío si iba por toda la ruta."
+      }
+    },
+    "change_route_figure": {
+      "group": "cambios",
+      "text": "Sus cifras, en orden.",
+      "columns": {
+        "quantity": "Cuántos, o cuánto.",
+        "unit": "De qué, en español, como personas o toneladas.",
+        "source_title": "Título de su fuente. Vacío si es la de la ruta.",
+        "source_url": "Dirección web de su fuente.",
+        "valid": "Sus años. Vacío para todos los de la ruta."
       }
     },
     "change_resource": {
@@ -964,10 +1012,11 @@
     {
       "id": "rutas",
       "title": "Rutas",
-      "text": "Una ruta tiene una clase y, si se sabe, un subtipo. Se compone de tramos, con sus años o con sus fechas si es un recorrido que avanza. Sus participantes y sus paradas pueden ser entidades del mapa o solo un nombre.",
+      "text": "Una ruta tiene una clase y, si se sabe, un subtipo. Se compone de tramos, con sus años o con sus fechas si es un recorrido que avanza. Sus participantes y sus paradas pueden ser entidades del mapa o solo un nombre. Puede ser parte de otra ruta y tener mercancías y cifras.",
       "columns": [
         ["route_leg", "route_subtype"],
         ["route_version"],
+        ["route_good", "route_figure"],
         ["route_state", "route_stop"],
         ["entity"]
       ]
@@ -1096,8 +1145,22 @@
     },
     {
       "editor": "Ruta",
-      "change": ["change_route", "change_route_leg", "change_route_state", "change_route_stop"],
-      "version": ["route_version", "route_leg", "route_state", "route_stop"],
+      "change": [
+        "change_route",
+        "change_route_leg",
+        "change_route_state",
+        "change_route_stop",
+        "change_route_good",
+        "change_route_figure"
+      ],
+      "version": [
+        "route_version",
+        "route_leg",
+        "route_state",
+        "route_stop",
+        "route_good",
+        "route_figure"
+      ],
       "view": ["route"],
       "map": "Rutas y ríos"
     },

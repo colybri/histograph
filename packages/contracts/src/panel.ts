@@ -316,6 +316,8 @@ export type MergeChangeInput = {
   source: SourceInput;
 };
 
+export type MigrationCause = 'CLIMATIC' | 'ECONOMIC' | 'FORCED' | 'WAR';
+
 export type MismatchProblem =
   /** The state has the region, but not all its land. */
   | 'LEFT_OUT'
@@ -493,10 +495,18 @@ export type ResourceKind =
 export type RouteChangeInput = {
   /** The one of the dates of its legs and its stops. Gregorian without it. */
   calendar: Calendar | null | undefined;
+  /** Why its people left. Only in a migration. */
+  causes: Array<MigrationCause> | null | undefined;
   /** In Spanish. */
   description: string | null | undefined;
   englishName: string | null | undefined;
+  /** In order. */
+  figures: Array<RouteFigureInput> | null | undefined;
   from: number;
+  /** It only puts other routes together, so it has no legs of its own. */
+  gathers: boolean | null | undefined;
+  /** In order. */
+  goods: Array<RouteGoodInput> | null | undefined;
   /** False to take it from the map. */
   holds: boolean;
   /** Whether it advances, like a voyage, instead of being in use for some years. Then its legs have dates. A river cannot. */
@@ -508,7 +518,12 @@ export type RouteChangeInput = {
   note: string | null | undefined;
   /** The other classes that it also belongs to. A river has none. */
   otherKinds: Array<RouteKind> | null | undefined;
-  /** The main thing that was taken along it, in Spanish. */
+  /** The larger route that it is part of. A river has none. Its slug. */
+  parent: string | null | undefined;
+  /**
+   * The main thing that was taken along it, in Spanish.
+   * @deprecated It is the first of its `goods`.
+   */
   resource: string | null | undefined;
   /** Nothing for a new one. */
   slug: string | null | undefined;
@@ -520,6 +535,30 @@ export type RouteChangeInput = {
   /** One of the codes in `routeSubtypes`, of its class. Its name also works. */
   subtype: string | null | undefined;
   to: number;
+  /** The war that it was part of. Only in a military route. Its slug. */
+  war: string | null | undefined;
+};
+
+export type RouteFigureInput = {
+  /** Nothing for the first year of the route. */
+  from: number | null | undefined;
+  /** More than 0. */
+  quantity: number;
+  /** Nothing for the one of the route. */
+  source: SourceInput | null | undefined;
+  /** Nothing for the last one. */
+  to: number | null | undefined;
+  /** In Spanish, like «personas». */
+  unit: string;
+};
+
+export type RouteGoodInput = {
+  /** From where the route starts to where it ends, or the other way. None if nobody has said it. */
+  direction: LegDirection | null | undefined;
+  /** The place of the only leg that it went along, from 1. Nothing for all of them. */
+  leg: number | null | undefined;
+  /** In Spanish. */
+  name: string;
 };
 
 export type RouteKind =
@@ -1131,7 +1170,11 @@ export type ChangeQuery = {
         routeName: string;
         routeEnglishName: string | null;
         routeDescription: string | null;
-        resource: string | null;
+        causes: Array<MigrationCause>;
+        parentSlug: string | null;
+        parentName: string | null;
+        ofWarSlug: string | null;
+        ofWarName: string | null;
         holds: boolean;
         journey: boolean;
         routeCalendar: Calendar;
@@ -1147,6 +1190,14 @@ export type ChangeQuery = {
         sourceUrl: string | null;
         locator: string;
         note: string;
+        goods: Array<{ name: string; direction: LegDirection; leg: number | null }>;
+        figures: Array<{
+          quantity: number;
+          unit: string;
+          from: number;
+          to: number;
+          source: { title: string; url: string | null; locator: string } | null;
+        }>;
         legs: Array<{
           line: { type: 'LineString'; coordinates: number[][] };
           from: number;
@@ -2154,11 +2205,23 @@ export type RouteQuery = {
     name: string;
     englishName: string | null;
     description: string | null;
-    resource: string | null;
+    causes: Array<MigrationCause>;
+    parentSlug: string | null;
+    parentName: string | null;
+    ofWarSlug: string | null;
+    ofWarName: string | null;
     from: number;
     to: number;
     journey: boolean;
     calendar: Calendar;
+    goods: Array<{ name: string; direction: LegDirection; leg: number | null }>;
+    figures: Array<{
+      quantity: number;
+      unit: string;
+      from: number;
+      to: number;
+      source: { title: string; url: string | null; locator: string } | null;
+    }>;
     legs: Array<{
       line: { type: 'LineString'; coordinates: number[][] };
       from: number;
@@ -2465,7 +2528,7 @@ export const operations = {
     CampaignsQueryVariables
   >,
   Change:
-    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug addedBy name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeSubtype routeSubtypeName otherKinds routeName routeEnglishName routeDescription resource holds legs{line from to medium certainty direction importance branch stage departed{year month day}arrived{year month day}source{title url locator}}journey routeCalendar stops{role slug addedBy isNamed name longitude latitude date{year month day}}states{slug addedBy name isNamed role from to}}...on ResourceChange{resourceKind holds}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line medium departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
+    'query Change($id:ID!){proposedChange(id:$id){__typename id editable batchId slug addedBy name from to sourceTitle sourceUrl locator note ...on StateChange{isRegion isCulture newDescription englishName wikidataId borderPrecision areaKm2 borders}...on CityChange{isSite newDescription englishName wikidataId longitude latitude since}...on MergeChange{intoSlug intoName}...on NameChange{newName newEnglishName isGeneral}...on StagesChange{stages{name englishName from to parent description}}...on DisputeChange{disputeName disputeEnglishName holds borders parties{role name slug from to}}...on PlaceNameChange{placeKind placeName placeEnglishName longitude latitude usedBySlug usedByName refersToSlug refersToName holds}...on RouteChange{routeKind routeSubtype routeSubtypeName otherKinds routeName routeEnglishName routeDescription goods{name direction leg}figures{quantity unit from to source{title url locator}}causes parentSlug parentName ofWarSlug ofWarName holds legs{line from to medium certainty direction importance branch stage departed{year month day}arrived{year month day}source{title url locator}}journey routeCalendar stops{role slug addedBy isNamed name longitude latitude date{year month day}}states{slug addedBy name isNamed role from to}}...on ResourceChange{resourceKind holds}...on EventChange{eventKind forms eventName eventEnglishName holds longitude latitude citySlug cityName ofWarSlug ofWarName ofSiegeSlug ofSiegeName first{year month day}last{year month day}approximate calendar result participants{role name slug leaders won}}...on WarChange{warKind warName warEnglishName holds first{year month day}last{year month day}approximate calendar parentSlug parentName result sides{id name won members{name slug joined{year month day}withdrew{year month day}}}}...on CampaignChange{campaignName campaignEnglishName holds first{year month day}last{year month day}approximate calendar ofWarSlug ofWarName sideId sideName leaders result movements{name line medium departed{year month day}arrived{year month day}source{title url locator}}events{slug name first{year}}}...on DescriptionChange{description}...on KindChange{isRegion isCulture}...on ColourChange{colour{hue shade}}...on RelationChange{typeCode typeName holds objectSlug objectName}}}' as Operation<
       ChangeQuery,
       ChangeQueryVariables
     >,
@@ -2604,7 +2667,7 @@ export const operations = {
     RouteSubtypesQueryVariables
   >,
   Route:
-    'query Route($slug:String!){route(slug:$slug){kind subtype subtypeName otherKinds name englishName description resource from to legs{line from to medium certainty direction importance branch stage departed{year month day}arrived{year month day}source{title url locator}}journey calendar stops{role slug addedBy isNamed name longitude latitude date{year month day}}states{slug addedBy name isNamed role from to}}}' as Operation<
+    'query Route($slug:String!){route(slug:$slug){kind subtype subtypeName otherKinds name englishName description goods{name direction leg}figures{quantity unit from to source{title url locator}}causes parentSlug parentName ofWarSlug ofWarName from to legs{line from to medium certainty direction importance branch stage departed{year month day}arrived{year month day}source{title url locator}}journey calendar stops{role slug addedBy isNamed name longitude latitude date{year month day}}states{slug addedBy name isNamed role from to}}}' as Operation<
       RouteQuery,
       RouteQueryVariables
     >,

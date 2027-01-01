@@ -115,11 +115,17 @@ import {
   type RouteSubtype,
 } from './route-subtypes.ts';
 import {
+  figuresOfRoute,
+  figuresOfRouteChange,
   findRoute,
+  goodsOfRoute,
+  goodsOfRouteChange,
   legsOfRoute,
   legsOfRouteChange,
   listRoutes,
   type Route,
+  type RouteFigure,
+  type RouteGood,
   type RouteLeg,
   type RouteState,
   type RouteStop,
@@ -1105,6 +1111,48 @@ const RouteStopType = builder.objectRef<RouteStop>('RouteStop').implement({
     date: t.field({ type: EventDateType, nullable: true, resolve: ({ date }) => date }),
   }),
 });
+const OLD_RESOURCE = 'It is the first of its `goods`.';
+const PARENT = 'The larger route that it is part of. A river has none.';
+const ROUTE_WAR = 'The war that it was part of. Only in a military route.';
+const CAUSES_TEXT = 'Why its people left. Only in a migration.';
+const MigrationCauseType = builder.enumType('MigrationCause', {
+  values: {
+    CLIMATIC: { value: 'climatic' },
+    ECONOMIC: { value: 'economic' },
+    WAR: { value: 'war' },
+    FORCED: { value: 'forced' },
+  },
+} as const);
+const GOOD_DIRECTION =
+  'From where the route starts to where it ends, or the other way. None if nobody has said it.';
+const GOOD_LEG = 'The place of the only leg that it went along, from 1. Nothing for all of them.';
+const RouteGoodType = builder.objectRef<RouteGood>('RouteGood').implement({
+  description: 'Something that was taken along the route.',
+  fields: (t) => ({
+    name: t.exposeString('name', { description: 'In Spanish.' }),
+    direction: t.field({
+      type: LegDirection,
+      description: GOOD_DIRECTION,
+      resolve: ({ direction }) => direction,
+    }),
+    leg: t.exposeInt('leg', { nullable: true, description: GOOD_LEG }),
+  }),
+});
+const RouteFigureType = builder.objectRef<RouteFigure>('RouteFigure').implement({
+  description: 'How many went along the route, or how much, in those years.',
+  fields: (t) => ({
+    quantity: t.exposeFloat('quantity'),
+    unit: t.exposeString('unit', { description: 'In Spanish, like «personas».' }),
+    from: t.exposeInt('from'),
+    to: t.exposeInt('to'),
+    source: t.field({
+      type: MovementSourceType,
+      nullable: true,
+      description: 'Nothing for the one of the route.',
+      resolve: ({ source }) => source,
+    }),
+  }),
+});
 const SUBTYPE = 'One of the codes in `routeSubtypes`, of its class.';
 const OTHER_KINDS = 'The other classes that it also belongs to. A river has none.';
 const RouteType = builder.objectRef<Route>('Route').implement({
@@ -1125,6 +1173,7 @@ const RouteType = builder.objectRef<Route>('Route').implement({
     resource: t.exposeString('resource', {
       nullable: true,
       description: 'The main thing that was taken along it, in Spanish.',
+      deprecationReason: OLD_RESOURCE,
     }),
     from: t.exposeInt('from'),
     to: t.exposeInt('to'),
@@ -1149,6 +1198,27 @@ const RouteType = builder.objectRef<Route>('Route').implement({
       complexity: 50,
       description: 'In order.',
       resolve: ({ id }, _args, { database }) => stopsOfRoute(database, id),
+    }),
+    goods: t.field({
+      type: [RouteGoodType],
+      complexity: 50,
+      description: 'In order.',
+      resolve: ({ id }, _args, { database }) => goodsOfRoute(database, id),
+    }),
+    figures: t.field({
+      type: [RouteFigureType],
+      complexity: 50,
+      description: 'In order.',
+      resolve: ({ id }, _args, { database }) => figuresOfRoute(database, id),
+    }),
+    parentSlug: t.exposeString('parentSlug', { nullable: true, description: PARENT }),
+    parentName: t.exposeString('parentName', { nullable: true, description: 'In Spanish.' }),
+    ofWarSlug: t.exposeString('warSlug', { nullable: true, description: ROUTE_WAR }),
+    ofWarName: t.exposeString('warName', { nullable: true, description: 'In Spanish.' }),
+    causes: t.field({
+      type: [MigrationCauseType],
+      description: CAUSES_TEXT,
+      resolve: ({ causes }) => causes,
     }),
   }),
 });
@@ -1176,6 +1246,7 @@ builder.objectRef<RouteChange>('RouteChange').implement({
     resource: t.exposeString('resource', {
       nullable: true,
       description: 'The main thing that was taken along it, in Spanish.',
+      deprecationReason: OLD_RESOURCE,
     }),
     holds: t.exposeBoolean('routeHolds', {
       description: 'False to take the route from the map.',
@@ -1201,6 +1272,27 @@ builder.objectRef<RouteChange>('RouteChange').implement({
       complexity: 50,
       description: 'In order.',
       resolve: ({ id }, _args, { database }) => stopsOfRouteChange(database, id),
+    }),
+    goods: t.field({
+      type: [RouteGoodType],
+      complexity: 50,
+      description: 'In order.',
+      resolve: ({ id }, _args, { database }) => goodsOfRouteChange(database, id),
+    }),
+    figures: t.field({
+      type: [RouteFigureType],
+      complexity: 50,
+      description: 'In order.',
+      resolve: ({ id }, _args, { database }) => figuresOfRouteChange(database, id),
+    }),
+    parentSlug: t.exposeString('parentSlug', { nullable: true, description: PARENT }),
+    parentName: t.exposeString('parentName', { nullable: true, description: 'In Spanish.' }),
+    ofWarSlug: t.exposeString('ofWarSlug', { nullable: true, description: ROUTE_WAR }),
+    ofWarName: t.exposeString('ofWarName', { nullable: true, description: 'In Spanish.' }),
+    causes: t.field({
+      type: [MigrationCauseType],
+      description: CAUSES_TEXT,
+      resolve: ({ causes }) => causes,
     }),
   }),
 });
@@ -1836,6 +1928,22 @@ const RouteStopInput = builder.inputType('RouteStopInput', {
     date: t.field({ type: EventDateInput }),
   }),
 });
+const RouteGoodInput = builder.inputType('RouteGoodInput', {
+  fields: (t) => ({
+    name: t.string({ required: true, description: 'In Spanish.' }),
+    direction: t.field({ type: LegDirection, description: GOOD_DIRECTION }),
+    leg: t.int({ description: GOOD_LEG }),
+  }),
+});
+const RouteFigureInput = builder.inputType('RouteFigureInput', {
+  fields: (t) => ({
+    quantity: t.float({ required: true, description: 'More than 0.' }),
+    unit: t.string({ required: true, description: 'In Spanish, like «personas».' }),
+    from: t.int({ description: 'Nothing for the first year of the route.' }),
+    to: t.int({ description: 'Nothing for the last one.' }),
+    source: t.field({ type: SourceInput, description: 'Nothing for the one of the route.' }),
+  }),
+});
 const RouteChangeInput = builder.inputType('RouteChangeInput', {
   description: `All that the map will have of the route. ${YEAR}`,
   fields: (t) => ({
@@ -1846,7 +1954,10 @@ const RouteChangeInput = builder.inputType('RouteChangeInput', {
     name: t.string({ required: true, description: 'In Spanish.' }),
     englishName: t.string(),
     description: t.string({ description: 'In Spanish.' }),
-    resource: t.string({ description: 'The main thing that was taken along it, in Spanish.' }),
+    resource: t.string({
+      description: 'The main thing that was taken along it, in Spanish.',
+      deprecationReason: OLD_RESOURCE,
+    }),
     holds: t.boolean({ required: true, description: 'False to take it from the map.' }),
     from: t.int({ required: true }),
     to: t.int({ required: true }),
@@ -1862,6 +1973,14 @@ const RouteChangeInput = builder.inputType('RouteChangeInput', {
       description: `${ROUTE_CALENDAR} Gregorian without it.`,
     }),
     stops: t.field({ type: [RouteStopInput], description: 'In order.' }),
+    goods: t.field({ type: [RouteGoodInput], description: 'In order.' }),
+    figures: t.field({ type: [RouteFigureInput], description: 'In order.' }),
+    parent: t.string({ description: `${PARENT} Its slug.` }),
+    war: t.string({ description: `${ROUTE_WAR} Its slug.` }),
+    causes: t.field({ type: [MigrationCauseType], description: CAUSES_TEXT }),
+    gathers: t.boolean({
+      description: 'It only puts other routes together, so it has no legs of its own.',
+    }),
     source: t.field({ type: SourceInput, required: true }),
     note: t.string(),
   }),

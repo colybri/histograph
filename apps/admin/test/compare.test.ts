@@ -94,7 +94,7 @@ it('says that a route goes another way although the rest is the same', () => {
   const route = (coordinates: number[][]) => ({
     ...{ name: 'Vía', englishName: null, kind: 'ROAD', from: 100, to: 200, states: [] },
     ...{ subtypeName: 'Calzada', otherKinds: ['TRADE'], journey: false, calendar: 'GREGORIAN' },
-    stops: [],
+    ...{ stops: [], goods: [], figures: [], causes: [], ofWarName: null, parentName: null },
     legs: [
       {
         ...{ line: { type: 'LineString', coordinates }, from: 100, to: 200 },

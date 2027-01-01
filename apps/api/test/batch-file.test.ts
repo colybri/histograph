@@ -168,7 +168,13 @@ it('reads routes, with one or several legs and their states', () => {
   });
   const features = [
     route('LineString', south, {
-      ...{ kind: 'trade', states: 'rome | Bética', participants: 'Los fenicios', resource: 'Sal' },
+      ...{
+        kind: 'trade',
+        states: 'rome | Bética',
+        participants: 'Los fenicios',
+        resource: 'Sal | Oro',
+      },
+      ...{ causes: 'War|climatic' },
       ...{ subtype: 'Caravanera', otherKinds: 'cultural|Road', medium: 'sea' },
       ...{ certainty: 'supposed', direction: 'both', importance: '3' },
     }),
@@ -191,7 +197,7 @@ it('reads routes, with one or several legs and their states', () => {
         ...{ subtype: 'Caravanera', otherKinds: ['cultural', 'road'] },
         ...{
           kind: 'trade',
-          resource: 'Sal',
+          ...{ goods: [{ name: 'Sal' }, { name: 'Oro' }], causes: ['war', 'climatic'] },
           states: [{ slug: 'rome' }, { slug: 'Bética' }, { name: 'Los fenicios' }],
         },
         legs: [{ line: { type: 'LineString', coordinates: flat } }],
